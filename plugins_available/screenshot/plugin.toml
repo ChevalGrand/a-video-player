@@ -1,0 +1,7 @@
+name = "screenshot"
+version = "1.0.0"
+author = "VideoPlayerPro"
+description = "视频截图功能"
+website = ""
+min_player_version = "1.0.0"
+dependencies = []

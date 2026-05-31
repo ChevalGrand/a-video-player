@@ -1,0 +1,236 @@
+"""插件 API 接口 - 提供给插件调用的方法"""
+
+from typing import Callable, Any, Optional
+from abc import ABC, abstractmethod
+
+from eventbus import EventType
+
+
+class PlayerAPI(ABC):
+    """播放器 API 接口"""
+    
+    # === 播放控制 ===
+    
+    @abstractmethod
+    def play(self) -> None:
+        """播放"""
+        ...
+    
+    @abstractmethod
+    def pause(self) -> None:
+        """暂停"""
+        ...
+    
+    @abstractmethod
+    def stop(self) -> None:
+        """停止"""
+        ...
+    
+    @abstractmethod
+    def toggle_play_pause(self) -> None:
+        """切换播放/暂停"""
+        ...
+    
+    @abstractmethod
+    def seek(self, position_ms: int) -> None:
+        """跳转到指定位置"""
+        ...
+    
+    @abstractmethod
+    def seek_relative(self, offset_ms: int) -> None:
+        """相对跳转"""
+        ...
+    
+    @abstractmethod
+    def get_position(self) -> int:
+        """获取当前播放位置 (毫秒)"""
+        ...
+    
+    @abstractmethod
+    def get_duration(self) -> int:
+        """获取媒体时长 (毫秒)"""
+        ...
+    
+    @abstractmethod
+    def set_volume(self, volume: int) -> None:
+        """设置音量 (0-100)"""
+        ...
+    
+    @abstractmethod
+    def get_volume(self) -> int:
+        """获取当前音量"""
+        ...
+    
+    @abstractmethod
+    def set_speed(self, speed: float) -> None:
+        """设置播放速度"""
+        ...
+    
+    @abstractmethod
+    def get_speed(self) -> float:
+        """获取播放速度"""
+        ...
+    
+    # === 媒体信息 ===
+    
+    @abstractmethod
+    def get_current_media(self) -> Optional[str]:
+        """获取当前播放的媒体文件路径"""
+        ...
+    
+    @abstractmethod
+    def get_media_info(self) -> dict:
+        """获取媒体信息"""
+        ...
+    
+    @abstractmethod
+    def capture_frame(self, output_path: str = None) -> bool:
+        """截取当前帧"""
+        ...
+    
+    # === 播放列表 ===
+    
+    @abstractmethod
+    def get_playlist(self) -> list[str]:
+        """获取播放列表"""
+        ...
+    
+    @abstractmethod
+    def add_to_playlist(self, file_path: str) -> None:
+        """添加到播放列表"""
+        ...
+    
+    @abstractmethod
+    def remove_from_playlist(self, index: int) -> None:
+        """从播放列表移除"""
+        ...
+    
+    @abstractmethod
+    def play_at(self, index: int) -> None:
+        """播放指定索引的媒体"""
+        ...
+    
+    # === 事件订阅 ===
+    
+    @abstractmethod
+    def subscribe(self, event_type: EventType, handler: Callable, priority: int = 0) -> None:
+        """订阅事件"""
+        ...
+    
+    @abstractmethod
+    def unsubscribe(self, event_type: EventType, handler: Callable) -> None:
+        """取消订阅"""
+        ...
+    
+    @abstractmethod
+    def emit_event(self, event_type: EventType, data: dict = None) -> None:
+        """发布自定义事件"""
+        ...
+    
+    # === UI 扩展 ===
+    
+    @abstractmethod
+    def add_menu_item(self, menu_path: str, text: str, callback: Callable) -> None:
+        """添加菜单项"""
+        ...
+    
+    @abstractmethod
+    def add_toolbar_button(self, text: str, icon: str = None, callback: Callable = None) -> None:
+        """添加工具栏按钮"""
+        ...
+    
+    @abstractmethod
+    def add_settings_page(self, title: str, widget_factory: Callable) -> None:
+        """添加设置页面"""
+        ...
+    
+    @abstractmethod
+    def show_notification(self, message: str, timeout: int = 3000) -> None:
+        """显示通知"""
+        ...
+    
+    # === 配置 ===
+    
+    @abstractmethod
+    def get_config(self, key: str, default: Any = None) -> Any:
+        """获取配置值"""
+        ...
+    
+    @abstractmethod
+    def set_config(self, key: str, value: Any) -> None:
+        """设置配置值"""
+        ...
+    
+    @abstractmethod
+    def get_plugin_config(self, plugin_name: str) -> dict:
+        """获取插件专属配置"""
+        ...
+    
+    @abstractmethod
+    def save_plugin_config(self, plugin_name: str, config: dict) -> None:
+        """保存插件专属配置"""
+        ...
+    
+    # === OSD 显示 ===
+    
+    @abstractmethod
+    def show_osd(self, text: str,
+                 x: float = 0.95, y: float = 0.05,
+                 alignment: str = "right",
+                 osd_type: str = "custom",
+                 duration: int = 3000,
+                 show_progress: bool = False,
+                 progress_value: int = 0,
+                 progress_max: int = 100,
+                 persistent: bool = False) -> str:
+        """显示 OSD 信息
+        
+        Args:
+            text: 显示文本
+            x: x 坐标（0.0-1.0，相对于视频宽度）
+            y: y 坐标（0.0-1.0，相对于视频高度）
+            alignment: 对齐方式（left, center, right）
+            osd_type: OSD 类型（volume, playback_state, seek_progress, speed, file_info, subtitle, custom）
+            duration: 显示时长（毫秒），仅对临时类型有效
+            show_progress: 是否显示进度条
+            progress_value: 进度值
+            progress_max: 进度最大值
+            persistent: 是否持久显示
+        
+        Returns:
+            OSD ID，用于后续更新或移除
+        """
+        ...
+    
+    @abstractmethod
+    def update_osd(self, osd_id: str,
+                   text: str = None,
+                   progress_value: int = None,
+                   progress_max: int = None) -> None:
+        """更新 OSD 信息
+        
+        Args:
+            osd_id: OSD ID
+            text: 新的显示文本
+            progress_value: 新的进度值
+            progress_max: 新的进度最大值
+        """
+        ...
+    
+    @abstractmethod
+    def hide_osd(self, osd_id: str) -> None:
+        """隐藏 OSD
+        
+        Args:
+            osd_id: OSD ID
+        """
+        ...
+    
+    @abstractmethod
+    def clear_osd(self, osd_type: str = None) -> None:
+        """清除 OSD
+        
+        Args:
+            osd_type: 指定类型，None 表示清除所有
+        """
+        ...

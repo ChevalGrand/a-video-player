@@ -1,0 +1,7 @@
+name = "subtitle_loader"
+version = "1.0.0"
+author = "VideoPlayerPro"
+description = "字幕加载插件"
+website = ""
+min_player_version = "1.0.0"
+dependencies = []

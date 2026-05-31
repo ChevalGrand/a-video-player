@@ -1,0 +1,337 @@
+"""MPV 播放器封装"""
+
+import os
+import sys
+
+# 设置 MPV DLL 路径（必须在 import mpv 之前）
+def _setup_mpv_path():
+    """设置 MPV 可执行文件路径"""
+    if getattr(sys, 'frozen', False):
+        base_dir = os.path.dirname(sys.executable)
+    else:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        base_dir = os.path.join(base_dir, '..', '..')
+    
+    mpv_path = os.path.join(base_dir, 'libs', 'mpv')
+    if os.path.exists(mpv_path):
+        # 将 MPV 路径添加到 PATH
+        os.environ['PATH'] = mpv_path + os.pathsep + os.environ.get('PATH', '')
+        print(f"MPV path added: {mpv_path}")
+        return mpv_path
+    return None
+
+# 初始化时设置 MPV 路径
+_mpv_path = _setup_mpv_path()
+
+import mpv
+from typing import Optional
+
+from eventbus import EventBus, Event, EventType
+from core.player.playback_state import PlaybackState, MediaInfo
+
+
+class MPVPlayer:
+    """MPV 播放器封装类"""
+    
+    def __init__(self):
+        self._event_bus = EventBus()
+        self._state = PlaybackState.IDLE
+        self._media_info = MediaInfo()
+        self._volume = 80
+        self._speed = 1.0
+        self._duration = 0
+        self._position = 0
+        
+        self._init_mpv()
+    
+    def _init_mpv(self):
+        """初始化 MPV 实例"""
+        # 音频驱动降级策略
+        audio_drivers = ['wasapi', 'winmm', 'null']
+        
+        for ao in audio_drivers:
+            try:
+                self._player = mpv.MPV(
+                    hwdec='auto',
+                    vo='gpu',
+                    ao=ao,
+                    input_default_bindings=False,
+                    input_vo_keyboard=False,
+                    osd_level=0,
+                    keep_open='no',
+                    script_opts='osc=no',
+                    log_handler=print,
+                    loglevel='error'
+                )
+                print(f"[INFO] MPV initialized with audio driver: {ao}")
+                self._register_events()
+                return
+            except Exception as e:
+                print(f"[WARN] Failed to initialize with {ao}: {e}")
+                continue
+        
+        raise Exception("Failed to initialize MPV with any audio driver")
+    
+    def _register_events(self):
+        """注册 MPV 事件回调"""
+        @self._player.property_observer('pause')
+        def pause_observer(name, value):
+            print(f"[DEBUG] pause_observer called with value: {value}")
+            if value is None:
+                return
+            if value:
+                self._on_state_changed(PlaybackState.PAUSED)
+            else:
+                self._on_state_changed(PlaybackState.PLAYING)
+        
+        @self._player.property_observer('time-pos')
+        def time_observer(name, value):
+            if value is not None:
+                time_ms = int(value * 1000)
+                self._position = time_ms
+                self._event_bus.emit(Event(
+                    type=EventType.POSITION_CHANGED,
+                    data={"position": time_ms},
+                    source="mpv_player"
+                ))
+        
+        @self._player.property_observer('duration')
+        def duration_observer(name, value):
+            if value is not None:
+                duration_ms = int(value * 1000)
+                self._duration = duration_ms
+                self._media_info.duration = duration_ms
+                self._event_bus.emit(Event(
+                    type=EventType.DURATION_CHANGED,
+                    data={"duration": duration_ms},
+                    source="mpv_player"
+                ))
+        
+        @self._player.property_observer('eof-reached')
+        def eof_observer(name, value):
+            if value:
+                self._on_state_changed(PlaybackState.ENDED)
+        
+        @self._player.property_observer('width')
+        def width_observer(name, value):
+            if value is not None:
+                self._media_info.width = value
+        
+        @self._player.property_observer('height')
+        def height_observer(name, value):
+            if value is not None:
+                self._media_info.height = value
+        
+        @self._player.property_observer('video-format')
+        def codec_observer(name, value):
+            if value is not None:
+                self._media_info.codec = str(value)
+    
+    def _on_state_changed(self, state: PlaybackState):
+        """状态变化回调"""
+        print(f"[DEBUG] _on_state_changed() called with state: {state}, current state: {self._state}")
+        self._state = state
+        
+        # 使用 QTimer.singleShot 确保在主线程中发送事件
+        from PyQt6.QtCore import QTimer
+        QTimer.singleShot(0, lambda: self._emit_state_changed(state))
+        
+        print(f"[DEBUG] _on_state_changed() completed, new state: {self._state}")
+        
+        if state == PlaybackState.ENDED:
+            QTimer.singleShot(0, lambda: self._event_bus.emit(Event(
+                type=EventType.MEDIA_ENDED,
+                source="mpv_player"
+            )))
+    
+    def _emit_state_changed(self, state: PlaybackState):
+        """在主线程中发送状态变化事件"""
+        self._event_bus.emit(Event(
+            type=EventType.STATE_CHANGED,
+            data={"state": state},
+            source="mpv_player"
+        ))
+    
+    def set_hwnd(self, hwnd):
+        """设置视频输出窗口句柄"""
+        try:
+            self._player.wid = hwnd
+        except Exception as e:
+            print(f"MPV set_hwnd error: {e}")
+    
+    def open(self, file_path: str) -> bool:
+        """打开媒体文件"""
+        try:
+            self._event_bus.emit(Event(
+                type=EventType.MEDIA_OPENING,
+                data={"path": file_path},
+                source="mpv_player"
+            ))
+            
+            self._player.loadfile(file_path)
+            self._media_info = MediaInfo(file_path=file_path)
+            self._state = PlaybackState.OPENING
+            
+            self._event_bus.emit(Event(
+                type=EventType.MEDIA_OPENED,
+                data={"path": file_path},
+                source="mpv_player"
+            ))
+            return True
+        except Exception as e:
+            self._event_bus.emit(Event(
+                type=EventType.MEDIA_ERROR,
+                data={"error": str(e)},
+                source="mpv_player"
+            ))
+            print(f"MPV open error: {e}")
+            return False
+    
+    def play(self):
+        """播放"""
+        try:
+            print(f"[DEBUG] play() called, current state: {self._state}")
+            self._player.pause = False
+            self._state = PlaybackState.PLAYING
+            
+            # 使用 QTimer.singleShot 确保在主线程中发送事件
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(0, lambda: self._emit_state_changed(PlaybackState.PLAYING))
+            
+            print(f"[DEBUG] play() completed, new state: {self._state}")
+        except Exception as e:
+            print(f"MPV play error: {e}")
+    
+    def pause(self):
+        """暂停"""
+        try:
+            print(f"[DEBUG] pause() called, current state: {self._state}")
+            self._player.pause = True
+            self._state = PlaybackState.PAUSED
+            
+            # 使用 QTimer.singleShot 确保在主线程中发送事件
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(0, lambda: self._emit_state_changed(PlaybackState.PAUSED))
+            
+            print(f"[DEBUG] pause() completed, new state: {self._state}")
+        except Exception as e:
+            print(f"MPV pause error: {e}")
+    
+    def stop(self):
+        """停止"""
+        try:
+            self._player.stop()
+            self._state = PlaybackState.STOPPED
+            self._event_bus.emit(Event(
+                type=EventType.STOP,
+                source="mpv_player"
+            ))
+        except Exception as e:
+            print(f"MPV stop error: {e}")
+    
+    def toggle_play_pause(self):
+        """切换播放/暂停"""
+        if self._state == PlaybackState.PLAYING:
+            self.pause()
+        else:
+            self.play()
+    
+    def seek(self, position_ms: int):
+        """跳转到指定位置 (毫秒)"""
+        try:
+            self._player.seek(position_ms / 1000, reference='absolute')
+            self._event_bus.emit(Event(
+                type=EventType.SEEK,
+                data={"position": position_ms},
+                source="mpv_player"
+            ))
+        except Exception as e:
+            print(f"MPV seek error: {e}")
+    
+    def seek_relative(self, offset_ms: int):
+        """相对跳转 (毫秒)"""
+        try:
+            self._player.seek(offset_ms / 1000, reference='relative')
+        except Exception as e:
+            print(f"MPV seek_relative error: {e}")
+    
+    def set_volume(self, volume: int):
+        """设置音量 (0-100)"""
+        volume = max(0, min(100, volume))
+        try:
+            self._player.volume = volume
+            self._volume = volume
+            self._event_bus.emit(Event(
+                type=EventType.VOLUME_CHANGED,
+                data={"volume": volume},
+                source="mpv_player"
+            ))
+        except Exception as e:
+            print(f"MPV set_volume error: {e}")
+    
+    def get_volume(self) -> int:
+        """获取当前音量"""
+        return self._volume
+    
+    def set_speed(self, speed: float):
+        """设置播放速度"""
+        speed = max(0.25, min(4.0, speed))
+        try:
+            self._player.speed = speed
+            self._speed = speed
+            self._event_bus.emit(Event(
+                type=EventType.SPEED_CHANGED,
+                data={"speed": speed},
+                source="mpv_player"
+            ))
+        except Exception as e:
+            print(f"MPV set_speed error: {e}")
+    
+    def get_speed(self) -> float:
+        """获取播放速度"""
+        return self._speed
+    
+    def get_position(self) -> int:
+        """获取当前播放位置 (毫秒)"""
+        return self._position
+    
+    def get_duration(self) -> int:
+        """获取媒体时长 (毫秒)"""
+        return self._duration
+    
+    def get_state(self) -> PlaybackState:
+        """获取播放状态"""
+        return self._state
+    
+    def get_media_info(self) -> MediaInfo:
+        """获取媒体信息"""
+        return self._media_info
+    
+    def capture_frame(self, output_path: str = None) -> bool:
+        """截取当前帧"""
+        try:
+            if output_path:
+                self._player.screenshot_to_file(output_path, includes='video')
+                return True
+            return True
+        except Exception as e:
+            print(f"MPV capture_frame error: {e}")
+            return False
+    
+    def release(self):
+        """释放资源"""
+        try:
+            self._player.terminate()
+        except Exception as e:
+            print(f"MPV release error: {e}")
+
+
+_mpv_player: MPVPlayer | None = None
+
+
+def get_player() -> MPVPlayer:
+    """获取全局播放器实例"""
+    global _mpv_player
+    if _mpv_player is None:
+        _mpv_player = MPVPlayer()
+    return _mpv_player

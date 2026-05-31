@@ -1,0 +1,150 @@
+"""播放列表视图"""
+
+from PyQt6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
+    QPushButton, QLabel, QFileDialog, QAbstractItemView
+)
+from PyQt6.QtCore import Qt, pyqtSignal
+
+from core.playlist import get_playlist_manager
+
+
+class PlaylistView(QWidget):
+    """播放列表视图"""
+    
+    item_selected = pyqtSignal(int)  # 索引
+    files_dropped = pyqtSignal(list)  # 文件路径列表
+    
+    SUPPORTED_EXTENSIONS = {
+        ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm",
+        ".m4v", ".ts", ".mts", ".m2ts", ".vob", ".ogv", ".3gp",
+        ".mp3", ".wav", ".flac", ".aac", ".ogg", ".wma", ".m4a",
+    }
+    
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._playlist_manager = get_playlist_manager()
+        self._setup_ui()
+        self._connect_signals()
+        self._setup_drag_drop()
+    
+    def _setup_ui(self):
+        """初始化界面"""
+        self.setMinimumWidth(250)
+        
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(4)
+        
+        # 标题
+        title_layout = QHBoxLayout()
+        title_label = QLabel("播放列表")
+        title_label.setStyleSheet("font-weight: bold; font-size: 14px;")
+        title_layout.addWidget(title_label)
+        
+        self._count_label = QLabel("0 项")
+        self._count_label.setStyleSheet("color: #888888;")
+        title_layout.addWidget(self._count_label)
+        title_layout.addStretch()
+        layout.addLayout(title_layout)
+        
+        # 按钮栏
+        btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(4)
+        
+        self._btn_add = QPushButton("添加")
+        self._btn_add.setFixedHeight(28)
+        
+        self._btn_remove = QPushButton("移除")
+        self._btn_remove.setFixedHeight(28)
+        
+        self._btn_clear = QPushButton("清空")
+        self._btn_clear.setFixedHeight(28)
+        
+        btn_layout.addWidget(self._btn_add)
+        btn_layout.addWidget(self._btn_remove)
+        btn_layout.addWidget(self._btn_clear)
+        layout.addLayout(btn_layout)
+        
+        # 播放列表
+        self._list_widget = QListWidget()
+        self._list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self._list_widget.setAlternatingRowColors(True)
+        layout.addWidget(self._list_widget)
+    
+    def _connect_signals(self):
+        """连接信号"""
+        self._btn_add.clicked.connect(self._on_add_clicked)
+        self._btn_remove.clicked.connect(self._on_remove_clicked)
+        self._btn_clear.clicked.connect(self._on_clear_clicked)
+        self._list_widget.itemDoubleClicked.connect(self._on_item_double_clicked)
+    
+    def _setup_drag_drop(self):
+        """设置拖放"""
+        self._list_widget.setAcceptDrops(True)
+        self._list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.setAcceptDrops(True)
+    
+    def dragEnterEvent(self, event):
+        """拖入事件"""
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+    
+    def dropEvent(self, event):
+        """放下事件"""
+        files = []
+        for url in event.mimeData().urls():
+            path = url.toLocalFile()
+            if self._is_supported(path):
+                files.append(path)
+        if files:
+            self.files_dropped.emit(files)
+    
+    def _is_supported(self, file_path: str) -> bool:
+        """检查文件是否支持"""
+        import os
+        ext = os.path.splitext(file_path)[1].lower()
+        return ext in self.SUPPORTED_EXTENSIONS
+    
+    def _on_add_clicked(self):
+        """添加按钮点击"""
+        files, _ = QFileDialog.getOpenFileNames(
+            self,
+            "选择媒体文件",
+            "",
+            "媒体文件 (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.webm *.m4v *.ts *.mp3 *.wav *.flac *.aac *.ogg);;所有文件 (*)"
+        )
+        if files:
+            self.files_dropped.emit(files)
+    
+    def _on_remove_clicked(self):
+        """移除按钮点击"""
+        current_row = self._list_widget.currentRow()
+        if current_row >= 0:
+            self._playlist_manager.remove(current_row)
+            self.refresh()
+    
+    def _on_clear_clicked(self):
+        """清空按钮点击"""
+        self._playlist_manager.clear()
+        self.refresh()
+    
+    def _on_item_double_clicked(self, item: QListWidgetItem):
+        """项目双击"""
+        row = self._list_widget.row(item)
+        self.item_selected.emit(row)
+    
+    def refresh(self):
+        """刷新列表"""
+        self._list_widget.clear()
+        items = self._playlist_manager.get_items()
+        for item in items:
+            list_item = QListWidgetItem(item.title)
+            if item.is_current:
+                list_item.setForeground(Qt.GlobalColor.cyan)
+            self._list_widget.addItem(list_item)
+        self._count_label.setText(f"{len(items)} 项")
+    
+    def set_current_index(self, index: int):
+        """设置当前选中项"""
+        self._list_widget.setCurrentRow(index)

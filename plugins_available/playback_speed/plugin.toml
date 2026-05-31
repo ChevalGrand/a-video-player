@@ -1,0 +1,7 @@
+name = "playback_speed"
+version = "1.0.0"
+author = "VideoPlayerPro"
+description = "播放速度控制插件"
+website = ""
+min_player_version = "1.0.0"
+dependencies = []

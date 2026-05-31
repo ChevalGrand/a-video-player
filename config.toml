@@ -1,0 +1,128 @@
+[general]
+language = "zh_CN"
+theme = "dark"
+start_fullscreen = false
+restore_position = true
+check_updates = true
+
+[player]
+hardware_acceleration = true
+video_output = "auto"
+audio_output = "auto"
+default_volume = 80
+volume_step = 5
+seek_step_ms = 5000
+long_seek_step_ms = 30000
+
+[playlist]
+auto_play_next = true
+loop_mode = "none"
+shuffle = false
+save_history = true
+max_history = 100
+
+[shortcuts]
+play_pause = "Space"
+stop = "S"
+seek_forward = "Right"
+seek_backward = "Left"
+long_seek_forward = "Ctrl+Right"
+long_seek_backward = "Ctrl+Left"
+volume_up = "Up"
+volume_down = "Down"
+mute = "M"
+fullscreen = "F"
+fullscreen_exit = "Escape"
+next = "N"
+previous = "P"
+screenshot = "F12"
+
+[osd]
+enabled = true
+default_duration = 3000
+
+[osd.style]
+font_family = "Microsoft YaHei"
+font_size = 14
+background_color = "rgba(0, 0, 0, 150)"
+text_color = "white"
+border_radius = 5
+
+[osd.types.volume]
+enabled = true
+x = 0.95
+y = 0.05
+alignment = "right"
+duration = 2000
+show_icon = true
+show_progress_bar = true
+
+[osd.types.playback_state]
+enabled = true
+x = 0.5
+y = 0.5
+alignment = "center"
+duration = 1000
+show_icon = true
+show_progress_bar = false
+
+[osd.types.seek_progress]
+enabled = true
+x = 0.05
+y = 0.95
+alignment = "left"
+duration = 2000
+show_icon = true
+show_progress_bar = true
+
+[osd.types.speed]
+enabled = true
+x = 0.95
+y = 0.1
+alignment = "right"
+duration = 2000
+show_icon = true
+show_progress_bar = false
+
+[osd.types.file_info]
+enabled = false
+x = 0.05
+y = 0.05
+alignment = "left"
+duration = 5000
+show_icon = true
+show_progress_bar = false
+
+[osd.types.subtitle]
+enabled = true
+x = 0.5
+y = 0.9
+alignment = "center"
+duration = 5000
+show_icon = false
+show_progress_bar = false
+
+[plugins]
+install_dir = "data/plugins"
+
+[plugins.enabled]
+subtitle_loader = false
+
+[plugins.config.screenshot]
+save_directory = "./screenshots"
+filename_pattern = "{title}_{timestamp}"
+format = "png"
+quality = 95
+
+[recent]
+files = [
+    "F:/新建文件夹/202604131050.mp4",
+    "F:/4K60_S+_011_002_converted.mp4",
+    "F:/CHROME_DOWNLOAD/[2160p] Diamond version/[2160p] Black version.mp4",
+    "F:/4K60_S+_011_002.mp4",
+]
+max_count = 20
+
+[developer]
+log_level = "info"
+log_file = "data/player.log"
