@@ -1,18 +1,25 @@
 """进度条控件"""
 
 from PyQt6.QtWidgets import QSlider, QStyle, QStyleOptionSlider
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal, QTimer
 
 
 class ProgressSlider(QSlider):
     """进度条控件 - 支持点击跳转和拖动调整"""
     
-    seek_requested = pyqtSignal(int)  # 毫秒
+    seek_requested = pyqtSignal(int)      # 毫秒（释放时触发）
+    position_preview = pyqtSignal(int)    # 毫秒（拖动时触发，用于预览）
     
     def __init__(self, parent=None):
         super().__init__(Qt.Orientation.Horizontal, parent)
         self._is_dragging = False
+        self._last_preview_value = 0
         self.setRange(0, 0)
+        
+        # 节流定时器
+        self._preview_timer = QTimer()
+        self._preview_timer.setSingleShot(True)
+        self._preview_timer.timeout.connect(self._emit_preview)
     
     def _value_from_position(self, x: int) -> int:
         """根据鼠标 x 坐标计算对应的值"""
@@ -50,6 +57,7 @@ class ProgressSlider(QSlider):
             value = self._value_from_position(int(event.position().x()))
             self.setValue(value)
             self._is_dragging = True
+            # 点击时立即 seek
             self.seek_requested.emit(value)
             event.accept()
         else:
@@ -60,7 +68,10 @@ class ProgressSlider(QSlider):
         if self._is_dragging:
             value = self._value_from_position(int(event.position().x()))
             self.setValue(value)
-            self.seek_requested.emit(value)
+            # 使用节流机制，限制预览频率
+            self._last_preview_value = value
+            if not self._preview_timer.isActive():
+                self._preview_timer.start(100)  # 100ms 节流
             event.accept()
         else:
             super().mouseMoveEvent(event)
@@ -69,9 +80,16 @@ class ProgressSlider(QSlider):
         """鼠标释放事件"""
         if event.button() == Qt.MouseButton.LeftButton and self._is_dragging:
             self._is_dragging = False
+            self._preview_timer.stop()
+            # 释放时发送 seek
+            self.seek_requested.emit(self.value())
             event.accept()
         else:
             super().mouseReleaseEvent(event)
+    
+    def _emit_preview(self):
+        """发出预览信号"""
+        self.position_preview.emit(self._last_preview_value)
     
     def update_position(self, position_ms: int):
         """更新位置（不触发信号，拖动时忽略更新）"""

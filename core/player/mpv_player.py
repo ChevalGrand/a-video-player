@@ -57,7 +57,15 @@ class MPVPlayer:
                     ao=ao,
                     input_default_bindings=False,
                     input_vo_keyboard=False,
-                    osd_level=0,
+                    osd_level=1,
+                    osd_font_size=24,
+                    osd_color='#FFFFFF',
+                    osd_border_color='#000000',
+                    osd_border_size=2,
+                    osd_margin_x=20,
+                    osd_margin_y=20,
+                    osd_align_x='right',
+                    osd_align_y='top',
                     keep_open='no',
                     script_opts='osc=no',
                     log_handler=print,
@@ -317,6 +325,18 @@ class MPVPlayer:
         except Exception as e:
             print(f"MPV capture_frame error: {e}")
             return False
+    
+    def show_osd(self, text: str, duration: int = 2000):
+        """显示 OSD 信息
+        
+        Args:
+            text: 显示文本
+            duration: 显示时长（毫秒）
+        """
+        try:
+            self._player.show_text(text, duration=duration)
+        except Exception as e:
+            print(f"MPV show_osd error: {e}")
     
     def release(self):
         """释放资源"""

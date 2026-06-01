@@ -144,39 +144,23 @@ class PlayerAPIImpl(PlayerAPI):
                  progress_max: int = 100,
                  persistent: bool = False) -> str:
         """显示 OSD 信息"""
-        from ui.widgets.osd_widget import OSDType
-        osd_type_enum = OSDType(osd_type) if osd_type in [t.value for t in OSDType] else OSDType.CUSTOM
-        return self._window._video_widget.show_osd(
-            text=text, osd_type=osd_type_enum,
-            x=x, y=y, alignment=alignment,
-            duration=duration, show_progress=show_progress,
-            progress_value=progress_value, progress_max=progress_max,
-            persistent=persistent
-        )
+        self._player.show_osd(text, duration=duration)
+        return ""
     
     def update_osd(self, osd_id: str,
                    text: str = None,
                    progress_value: int = None,
                    progress_max: int = None) -> None:
         """更新 OSD"""
-        self._window._video_widget.update_osd(
-            osd_id, text=text,
-            progress_value=progress_value,
-            progress_max=progress_max
-        )
+        pass
     
     def hide_osd(self, osd_id: str) -> None:
         """隐藏 OSD"""
-        self._window._video_widget.hide_osd(osd_id)
+        pass
     
     def clear_osd(self, osd_type: str = None) -> None:
         """清除 OSD"""
-        from ui.widgets.osd_widget import OSDType
-        if osd_type:
-            osd_type_enum = OSDType(osd_type) if osd_type in [t.value for t in OSDType] else None
-            self._window._video_widget.clear_osd(osd_type_enum)
-        else:
-            self._window._video_widget.clear_osd()
+        pass
 
 
 class MainWindow(QMainWindow):
@@ -654,20 +638,11 @@ class MainWindow(QMainWindow):
     
     def _on_seek(self, position_ms: int):
         """跳转"""
-        self._player.seek(position_ms)
+        # 检查是否有视频在播放
+        if self._player.get_duration() <= 0:
+            return
         
-        # 显示跳转进度 OSD
-        duration = self._player.get_duration()
-        if duration > 0:
-            progress = int(position_ms / duration * 100)
-            text = f"⏭ {self._format_time(position_ms)} / {self._format_time(duration)}"
-            self._video_widget.show_osd(
-                text=text,
-                osd_type="seek_progress",
-                show_progress=True,
-                progress_value=progress,
-                progress_max=100
-            )
+        self._player.seek(position_ms)
     
     def _on_volume_changed(self, volume: int):
         """音量变化"""
@@ -681,10 +656,7 @@ class MainWindow(QMainWindow):
         self._player.set_speed(speed)
         
         # 显示速度 OSD
-        self._video_widget.show_osd(
-            text=f"⏩ {speed}x",
-            osd_type="speed"
-        )
+        self._player.show_osd(f"⏩ {speed}x", duration=2000)
     
     def _show_volume_osd(self, volume: int):
         """显示音量 OSD"""
@@ -705,13 +677,8 @@ class MainWindow(QMainWindow):
         
         text = f"{icon} {bar} {volume}%"
         
-        self._video_widget.show_osd(
-            text=text,
-            osd_type="volume",
-            show_progress=True,
-            progress_value=volume,
-            progress_max=100
-        )
+        # 使用 MPV OSD 显示
+        self._player.show_osd(text, duration=2000)
     
     def _on_next(self):
         """下一个"""
@@ -921,11 +888,11 @@ class MainWindow(QMainWindow):
         if state == PlaybackState.PLAYING:
             self._status_label.setText("正在播放")
             if osd_enabled and playback_state_enabled:
-                self._video_widget.show_osd("▶ 播放", osd_type="playback_state")
+                self._player.show_osd("▶ 播放", duration=1000)
         elif state == PlaybackState.PAUSED:
             self._status_label.setText("已暂停")
             if osd_enabled and playback_state_enabled:
-                self._video_widget.show_osd("⏸ 暂停", osd_type="playback_state")
+                self._player.show_osd("⏸ 暂停", duration=1000)
         elif state == PlaybackState.STOPPED:
             self._status_label.setText("已停止")
         elif state == PlaybackState.ENDED:

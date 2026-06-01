@@ -130,6 +130,7 @@ class ControlBar(QWidget):
         self._btn_speed.clicked.connect(self._on_speed_clicked)
         
         self._progress.seek_requested.connect(self.seek_requested.emit)
+        self._progress.position_preview.connect(self._on_position_preview)
         self._volume_slider.valueChanged.connect(self._on_volume_changed)
     
     def _on_play_clicked(self):
@@ -169,6 +170,12 @@ class ControlBar(QWidget):
         self._volume_label.setText(f"{value}%")
         self.volume_changed.emit(value)
     
+    def _on_position_preview(self, position_ms: int):
+        """位置预览（拖动进度条时）"""
+        self._time_current.setText(self._format_time(position_ms))
+        # 发出 seek 请求，实现画面预览
+        self.seek_requested.emit(position_ms)
+    
     def update_state(self, state: PlaybackState):
         """更新播放状态"""
         self._is_playing = state == PlaybackState.PLAYING
@@ -180,7 +187,9 @@ class ControlBar(QWidget):
     def update_position(self, position_ms: int):
         """更新播放位置"""
         self._progress.update_position(position_ms)
-        self._time_current.setText(self._format_time(position_ms))
+        # 只在非拖动状态更新时间标签
+        if not self._progress._is_dragging:
+            self._time_current.setText(self._format_time(position_ms))
     
     def update_duration(self, duration_ms: int):
         """更新时长"""

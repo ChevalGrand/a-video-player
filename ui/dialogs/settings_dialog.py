@@ -36,7 +36,6 @@ class SettingsDialog(QDialog):
         self._tab_widget.addTab(self._create_general_tab(), "常规")
         self._tab_widget.addTab(self._create_player_tab(), "播放器")
         self._tab_widget.addTab(self._create_shortcuts_tab(), "快捷键")
-        self._tab_widget.addTab(self._create_osd_tab(), "OSD 显示")
         self._tab_widget.addTab(self._create_plugins_tab(), "插件")
         layout.addWidget(self._tab_widget)
         
@@ -193,125 +192,6 @@ class SettingsDialog(QDialog):
         
         return tab
     
-    def _create_osd_tab(self) -> QWidget:
-        """创建 OSD 显示设置标签页"""
-        tab = QWidget()
-        layout = QVBoxLayout(tab)
-        
-        # 全局设置
-        global_group = QGroupBox("全局设置")
-        global_layout = QFormLayout(global_group)
-        
-        self._check_osd_enabled = QCheckBox("启用 OSD 显示")
-        global_layout.addRow(self._check_osd_enabled)
-        
-        layout.addWidget(global_group)
-        
-        # 音量 OSD
-        volume_group = QGroupBox("音量变化")
-        volume_layout = QFormLayout(volume_group)
-        
-        self._check_osd_volume_enabled = QCheckBox("显示音量 OSD")
-        volume_layout.addRow(self._check_osd_volume_enabled)
-        
-        self._spin_osd_volume_x = QSpinBox()
-        self._spin_osd_volume_x.setRange(0, 100)
-        self._spin_osd_volume_x.setSuffix("%")
-        volume_layout.addRow("X 坐标:", self._spin_osd_volume_x)
-        
-        self._spin_osd_volume_y = QSpinBox()
-        self._spin_osd_volume_y.setRange(0, 100)
-        self._spin_osd_volume_y.setSuffix("%")
-        volume_layout.addRow("Y 坐标:", self._spin_osd_volume_y)
-        
-        self._combo_osd_volume_align = QComboBox()
-        self._combo_osd_volume_align.addItems(["左对齐", "居中", "右对齐"])
-        volume_layout.addRow("对齐方式:", self._combo_osd_volume_align)
-        
-        self._spin_osd_volume_duration = QSpinBox()
-        self._spin_osd_volume_duration.setRange(500, 10000)
-        self._spin_osd_volume_duration.setSingleStep(500)
-        self._spin_osd_volume_duration.setSuffix(" 毫秒")
-        volume_layout.addRow("显示时长:", self._spin_osd_volume_duration)
-        
-        self._check_osd_volume_progress = QCheckBox("显示进度条")
-        volume_layout.addRow(self._check_osd_volume_progress)
-        
-        layout.addWidget(volume_group)
-        
-        # 播放状态 OSD
-        state_group = QGroupBox("播放状态")
-        state_layout = QFormLayout(state_group)
-        
-        self._check_osd_state_enabled = QCheckBox("显示播放状态 OSD")
-        state_layout.addRow(self._check_osd_state_enabled)
-        
-        self._spin_osd_state_x = QSpinBox()
-        self._spin_osd_state_x.setRange(0, 100)
-        self._spin_osd_state_x.setSuffix("%")
-        state_layout.addRow("X 坐标:", self._spin_osd_state_x)
-        
-        self._spin_osd_state_y = QSpinBox()
-        self._spin_osd_state_y.setRange(0, 100)
-        self._spin_osd_state_y.setSuffix("%")
-        state_layout.addRow("Y 坐标:", self._spin_osd_state_y)
-        
-        self._combo_osd_state_align = QComboBox()
-        self._combo_osd_state_align.addItems(["左对齐", "居中", "右对齐"])
-        state_layout.addRow("对齐方式:", self._combo_osd_state_align)
-        
-        self._spin_osd_state_duration = QSpinBox()
-        self._spin_osd_state_duration.setRange(500, 10000)
-        self._spin_osd_state_duration.setSingleStep(500)
-        self._spin_osd_state_duration.setSuffix(" 毫秒")
-        state_layout.addRow("显示时长:", self._spin_osd_state_duration)
-        
-        layout.addWidget(state_group)
-        
-        # 跳转进度 OSD
-        seek_group = QGroupBox("跳转进度")
-        seek_layout = QFormLayout(seek_group)
-        
-        self._check_osd_seek_enabled = QCheckBox("显示跳转进度 OSD")
-        seek_layout.addRow(self._check_osd_seek_enabled)
-        
-        self._spin_osd_seek_x = QSpinBox()
-        self._spin_osd_seek_x.setRange(0, 100)
-        self._spin_osd_seek_x.setSuffix("%")
-        seek_layout.addRow("X 坐标:", self._spin_osd_seek_x)
-        
-        self._spin_osd_seek_y = QSpinBox()
-        self._spin_osd_seek_y.setRange(0, 100)
-        self._spin_osd_seek_y.setSuffix("%")
-        seek_layout.addRow("Y 坐标:", self._spin_osd_seek_y)
-        
-        self._combo_osd_seek_align = QComboBox()
-        self._combo_osd_seek_align.addItems(["左对齐", "居中", "右对齐"])
-        seek_layout.addRow("对齐方式:", self._combo_osd_seek_align)
-        
-        self._spin_osd_seek_duration = QSpinBox()
-        self._spin_osd_seek_duration.setRange(500, 10000)
-        self._spin_osd_seek_duration.setSingleStep(500)
-        self._spin_osd_seek_duration.setSuffix(" 毫秒")
-        seek_layout.addRow("显示时长:", self._spin_osd_seek_duration)
-        
-        self._check_osd_seek_progress = QCheckBox("显示进度条")
-        seek_layout.addRow(self._check_osd_seek_progress)
-        
-        layout.addWidget(seek_group)
-        
-        # 恢复默认按钮
-        btn_layout = QHBoxLayout()
-        btn_layout.addStretch()
-        
-        self._btn_reset_osd = QPushButton("恢复默认 OSD 设置")
-        self._btn_reset_osd.clicked.connect(self._on_reset_osd)
-        btn_layout.addWidget(self._btn_reset_osd)
-        
-        layout.addLayout(btn_layout)
-        
-        return tab
-    
     def _create_plugins_tab(self) -> QWidget:
         """创建插件管理标签页"""
         tab = QWidget()
@@ -369,9 +249,6 @@ class SettingsDialog(QDialog):
         
         # 快捷键设置
         self._load_shortcuts()
-        
-        # OSD 设置
-        self._load_osd_settings()
         
         # 插件列表
         self._load_plugins()
@@ -508,50 +385,6 @@ class SettingsDialog(QDialog):
             if key in default_shortcuts:
                 self._shortcuts_table.item(row, 1).setText(default_shortcuts[key])
     
-    def _on_reset_osd(self):
-        """重置 OSD 设置"""
-        from core.config.defaults import DEFAULTS
-        default_osd = DEFAULTS.get("osd", {})
-        
-        # 全局设置
-        self._check_osd_enabled.setChecked(default_osd.get("enabled", True))
-        
-        # 音量 OSD
-        volume_defaults = default_osd.get("types", {}).get("volume", {})
-        self._check_osd_volume_enabled.setChecked(volume_defaults.get("enabled", True))
-        self._spin_osd_volume_x.setValue(int(volume_defaults.get("x", 0.95) * 100))
-        self._spin_osd_volume_y.setValue(int(volume_defaults.get("y", 0.05) * 100))
-        
-        align = volume_defaults.get("alignment", "right")
-        align_map = {"left": 0, "center": 1, "right": 2}
-        self._combo_osd_volume_align.setCurrentIndex(align_map.get(align, 2))
-        
-        self._spin_osd_volume_duration.setValue(volume_defaults.get("duration", 2000))
-        self._check_osd_volume_progress.setChecked(volume_defaults.get("show_progress_bar", True))
-        
-        # 播放状态 OSD
-        state_defaults = default_osd.get("types", {}).get("playback_state", {})
-        self._check_osd_state_enabled.setChecked(state_defaults.get("enabled", True))
-        self._spin_osd_state_x.setValue(int(state_defaults.get("x", 0.5) * 100))
-        self._spin_osd_state_y.setValue(int(state_defaults.get("y", 0.5) * 100))
-        
-        align = state_defaults.get("alignment", "center")
-        self._combo_osd_state_align.setCurrentIndex(align_map.get(align, 1))
-        
-        self._spin_osd_state_duration.setValue(state_defaults.get("duration", 1000))
-        
-        # 跳转进度 OSD
-        seek_defaults = default_osd.get("types", {}).get("seek_progress", {})
-        self._check_osd_seek_enabled.setChecked(seek_defaults.get("enabled", True))
-        self._spin_osd_seek_x.setValue(int(seek_defaults.get("x", 0.05) * 100))
-        self._spin_osd_seek_y.setValue(int(seek_defaults.get("y", 0.95) * 100))
-        
-        align = seek_defaults.get("alignment", "left")
-        self._combo_osd_seek_align.setCurrentIndex(align_map.get(align, 0))
-        
-        self._spin_osd_seek_duration.setValue(seek_defaults.get("duration", 2000))
-        self._check_osd_seek_progress.setChecked(seek_defaults.get("show_progress_bar", True))
-    
     def _on_plugin_toggled(self, plugin_name: str, state: int):
         """插件启用状态变化"""
         enabled = state == Qt.CheckState.Checked.value
@@ -584,9 +417,6 @@ class SettingsDialog(QDialog):
             shortcut = self._shortcuts_table.item(row, 1).text()
             shortcuts[key] = shortcut
         self._config.set("shortcuts", shortcuts)
-        
-        # OSD 设置
-        self._save_osd_settings()
         
         # 保存到文件
         self._config.save()
