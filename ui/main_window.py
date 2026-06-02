@@ -111,10 +111,10 @@ class PlayerAPIImpl(PlayerAPI):
     
     # === 视频滤镜 ===
     
-    def set_brightness(self, value: int) -> None:
+    def set_brightness(self, value: float) -> None:
         self._player.set_brightness(value)
     
-    def get_brightness(self) -> int:
+    def get_brightness(self) -> float:
         return self._player.get_brightness()
     
     def set_contrast(self, value: float) -> None:
@@ -129,10 +129,10 @@ class PlayerAPIImpl(PlayerAPI):
     def get_saturation(self) -> float:
         return self._player.get_saturation()
     
-    def set_hue(self, value: int) -> None:
+    def set_hue(self, value: float) -> None:
         self._player.set_hue(value)
     
-    def get_hue(self) -> int:
+    def get_hue(self) -> float:
         return self._player.get_hue()
     
     def reset_filters(self) -> None:

@@ -44,11 +44,11 @@ class VideoFilterDialog(QDialog):
         contrast_layout = QHBoxLayout(contrast_group)
         
         self._contrast_slider = QSlider(Qt.Orientation.Horizontal)
-        self._contrast_slider.setRange(0, 200)  # 0-2.0 映射到 0-200
+        self._contrast_slider.setRange(-100, 100)
         self._contrast_slider.valueChanged.connect(self._on_contrast_changed)
         contrast_layout.addWidget(self._contrast_slider)
         
-        self._contrast_label = QLabel("1.0")
+        self._contrast_label = QLabel("0")
         self._contrast_label.setFixedWidth(40)
         contrast_layout.addWidget(self._contrast_label)
         
@@ -59,11 +59,11 @@ class VideoFilterDialog(QDialog):
         saturation_layout = QHBoxLayout(saturation_group)
         
         self._saturation_slider = QSlider(Qt.Orientation.Horizontal)
-        self._saturation_slider.setRange(0, 300)  # 0-3.0 映射到 0-300
+        self._saturation_slider.setRange(-100, 100)
         self._saturation_slider.valueChanged.connect(self._on_saturation_changed)
         saturation_layout.addWidget(self._saturation_slider)
         
-        self._saturation_label = QLabel("1.0")
+        self._saturation_label = QLabel("0")
         self._saturation_label.setFixedWidth(40)
         saturation_layout.addWidget(self._saturation_label)
         
@@ -74,7 +74,7 @@ class VideoFilterDialog(QDialog):
         hue_layout = QHBoxLayout(hue_group)
         
         self._hue_slider = QSlider(Qt.Orientation.Horizontal)
-        self._hue_slider.setRange(-180, 180)
+        self._hue_slider.setRange(-100, 100)
         self._hue_slider.valueChanged.connect(self._on_hue_changed)
         hue_layout.addWidget(self._hue_slider)
         
@@ -106,17 +106,18 @@ class VideoFilterDialog(QDialog):
         saturation = self._api.get_saturation()
         hue = self._api.get_hue()
         
-        self._brightness_slider.setValue(brightness)
-        self._brightness_label.setText(str(brightness))
+        # 所有值都是 -100 到 100
+        self._brightness_slider.setValue(int(brightness))
+        self._brightness_label.setText(f"{int(brightness)}")
         
-        self._contrast_slider.setValue(int(contrast * 100))
-        self._contrast_label.setText(f"{contrast:.1f}")
+        self._contrast_slider.setValue(int(contrast))
+        self._contrast_label.setText(f"{int(contrast)}")
         
-        self._saturation_slider.setValue(int(saturation * 100))
-        self._saturation_label.setText(f"{saturation:.1f}")
+        self._saturation_slider.setValue(int(saturation))
+        self._saturation_label.setText(f"{int(saturation)}")
         
-        self._hue_slider.setValue(hue)
-        self._hue_label.setText(str(hue))
+        self._hue_slider.setValue(int(hue))
+        self._hue_label.setText(f"{int(hue)}")
     
     def _on_brightness_changed(self, value: int):
         """亮度变化"""
@@ -125,15 +126,13 @@ class VideoFilterDialog(QDialog):
     
     def _on_contrast_changed(self, value: int):
         """对比度变化"""
-        actual = value / 100.0
-        self._api.set_contrast(actual)
-        self._contrast_label.setText(f"{actual:.1f}")
+        self._api.set_contrast(value)
+        self._contrast_label.setText(str(value))
     
     def _on_saturation_changed(self, value: int):
         """饱和度变化"""
-        actual = value / 100.0
-        self._api.set_saturation(actual)
-        self._saturation_label.setText(f"{actual:.1f}")
+        self._api.set_saturation(value)
+        self._saturation_label.setText(str(value))
     
     def _on_hue_changed(self, value: int):
         """色相变化"""

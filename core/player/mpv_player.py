@@ -42,6 +42,12 @@ class MPVPlayer:
         self._duration = 0
         self._position = 0
         
+        # 视频滤镜状态
+        self._brightness = 0.0
+        self._contrast = 1.0
+        self._saturation = 1.0
+        self._hue = 0.0
+        
         self._init_mpv()
     
     def _init_mpv(self):
@@ -392,68 +398,67 @@ class MPVPlayer:
     
     # === 视频滤镜 ===
     
-    def set_brightness(self, value: int):
+    def set_brightness(self, value: float):
         """设置亮度 (-100 到 100)"""
+        self._brightness = max(-100, min(100, float(value)))
         try:
-            self._player.brightness = max(-100, min(100, value))
+            self._player.brightness = self._brightness
         except Exception as e:
             print(f"MPV set_brightness error: {e}")
     
-    def get_brightness(self) -> int:
+    def get_brightness(self) -> float:
         """获取亮度"""
-        try:
-            return int(self._player.brightness or 0)
-        except:
-            return 0
+        return self._brightness
     
     def set_contrast(self, value: float):
-        """设置对比度 (0 到 2)"""
+        """设置对比度 (-100 到 100)"""
+        self._contrast = max(-100, min(100, float(value)))
         try:
-            self._player.contrast = max(0, min(2, value))
+            self._player.contrast = self._contrast
         except Exception as e:
             print(f"MPV set_contrast error: {e}")
     
     def get_contrast(self) -> float:
         """获取对比度"""
-        try:
-            return float(self._player.contrast or 1.0)
-        except:
-            return 1.0
+        return self._contrast
     
     def set_saturation(self, value: float):
-        """设置饱和度 (0 到 3)"""
+        """设置饱和度 (-100 到 100)"""
+        self._saturation = max(-100, min(100, float(value)))
         try:
-            self._player.saturation = max(0, min(3, value))
+            self._player.saturation = self._saturation
         except Exception as e:
             print(f"MPV set_saturation error: {e}")
     
     def get_saturation(self) -> float:
         """获取饱和度"""
-        try:
-            return float(self._player.saturation or 1.0)
-        except:
-            return 1.0
+        return self._saturation
     
-    def set_hue(self, value: int):
-        """设置色相 (-180 到 180)"""
+    def set_hue(self, value: float):
+        """设置色相 (-100 到 100)"""
+        self._hue = max(-100, min(100, float(value)))
         try:
-            self._player.hue = max(-180, min(180, value))
+            self._player.hue = self._hue
         except Exception as e:
             print(f"MPV set_hue error: {e}")
     
-    def get_hue(self) -> int:
+    def get_hue(self) -> float:
         """获取色相"""
-        try:
-            return int(self._player.hue or 0)
-        except:
-            return 0
+        return self._hue
     
     def reset_filters(self):
         """重置所有滤镜"""
-        self.set_brightness(0)
-        self.set_contrast(1.0)
-        self.set_saturation(1.0)
-        self.set_hue(0)
+        self._brightness = 0.0
+        self._contrast = 0.0
+        self._saturation = 0.0
+        self._hue = 0.0
+        try:
+            self._player.brightness = 0
+            self._player.contrast = 0
+            self._player.saturation = 0
+            self._player.hue = 0
+        except Exception as e:
+            print(f"MPV reset_filters error: {e}")
     
     # === AB 循环 ===
     

@@ -1,6 +1,6 @@
 # Video Player Pro - 项目状态文档
 
-> 最后更新：2026-06-01
+> 最后更新：2026-06-02
 
 ---
 
@@ -23,6 +23,7 @@
 ```txt
 PyQt6>=6.5.0
 python-mpv>=1.0.0
+Pillow>=10.0.0
 tomli>=2.0.0;python_version<"3.11"
 tomli-w>=1.0.0
 ```
@@ -67,17 +68,43 @@ tomli-w>=1.0.0
 | 播放状态 OSD | ✅ | `ui/main_window.py` | 播放/暂停时显示 |
 | 跳转进度 OSD | ✅ | `ui/main_window.py` | 跳转时显示 |
 | 速度变化 OSD | ✅ | `ui/main_window.py` | 速度变化时显示 |
-| 插件 OSD API | ✅ | `plugins/plugin_api.py` | show_osd/show_ass_osd |
+| 插件 OSD API | ✅ | `plugins/plugin_api.py` | show_osd / show_ass_osd |
+
+**OSD 技术方案**：
+- 简单文本使用 MPV 原生 `show_text` 方法
+- 自定义样式使用 ASS 叠加层（`mpv_osd_renderer.py`）
+- 支持自定义位置、字体、颜色
+
+### Phase 3：高级播放功能 ✅
+
+| 模块 | 状态 | 文件 | 说明 |
+|------|------|------|------|
+| 音轨选择 | ✅ | `ui/dialogs/audio_subtitle_dialog.py` | 多音轨切换 |
+| 字幕轨选择 | ✅ | `ui/dialogs/audio_subtitle_dialog.py` | 多字幕切换、显示/隐藏 |
+| 视频滤镜 | ✅ | `ui/dialogs/video_filter_dialog.py` | 亮度/对比度/饱和度/色相 |
+| AB 循环播放 | ✅ | `ui/main_window.py` | Ctrl+Shift+A/B/C |
+| 书签功能 | ✅ | `core/bookmark_manager.py` | 添加/删除/跳转/分类 |
+| 配置持久化 | ✅ | `ui/main_window.py` | 视频滤镜、播放器状态自动保存 |
+
+**视频滤镜范围**（MPV 官方规范）：
+
+| 滤镜 | 范围 | 默认值 |
+|------|------|--------|
+| 亮度 (brightness) | -100 到 100 | 0 |
+| 对比度 (contrast) | -100 到 100 | 0 |
+| 饱和度 (saturation) | -100 到 100 | 0 |
+| 色相 (hue) | -100 到 100 | 0 |
 
 ### 内置插件
 
-| 插件 | 状态 | 说明 |
-|------|------|------|
-| screenshot | ✅ | 截图功能 |
-| playback_speed | ✅ | 播放速度控制 |
-| subtitle_loader | ✅ | 字幕加载（基础功能） |
-| system_time | ✅ | 系统时间显示 |
-| play_timer | ✅ | 播放计时器 |
+| 插件 | 状态 | 文件 | 说明 |
+|------|------|------|------|
+| screenshot | ✅ | `plugins_available/screenshot/` | 截图功能 |
+| playback_speed | ✅ | `plugins_available/playback_speed/` | 播放速度控制 |
+| subtitle_loader | ✅ | `plugins_available/subtitle_loader/` | 字幕加载 |
+| system_time | ✅ | `plugins_available/system_time/` | 系统时间显示（ASS OSD） |
+| play_timer | ✅ | `plugins_available/play_timer/` | 播放计时器（ASS OSD） |
+| osd_test | ✅ | `plugins_available/osd_test/` | OSD 样式测试 |
 
 ---
 
@@ -100,6 +127,7 @@ video_player_pro/
 │   │   ├── __init__.py
 │   │   ├── playlist_manager.py      # 播放列表管理器
 │   │   └── playlist_model.py        # 播放列表数据模型
+│   ├── bookmark_manager.py          # 书签管理器
 │   └── config/
 │       ├── __init__.py
 │       ├── config_manager.py        # 配置管理器
@@ -126,7 +154,10 @@ video_player_pro/
 │   │   └── progress_slider.py       # 进度条
 │   ├── dialogs/
 │   │   ├── settings_dialog.py       # 设置对话框
-│   │   └── media_info_dialog.py     # 媒体信息对话框
+│   │   ├── media_info_dialog.py     # 媒体信息对话框
+│   │   ├── audio_subtitle_dialog.py # 音轨/字幕选择对话框
+│   │   ├── video_filter_dialog.py   # 视频滤镜对话框
+│   │   └── bookmark_dialog.py       # 书签对话框
 │   └── styles/
 │       └── theme.py                 # 暗色主题
 │
@@ -135,7 +166,8 @@ video_player_pro/
 │   ├── playback_speed/
 │   ├── subtitle_loader/
 │   ├── system_time/
-│   └── play_timer/
+│   ├── play_timer/
+│   └── osd_test/
 │
 ├── libs/
 │   └── mpv/
@@ -144,6 +176,7 @@ video_player_pro/
 └── data/                            # 数据目录
     ├── thumbnails/
     ├── plugins/
+    ├── bookmarks/                   # 书签数据
     └── play_timer/                  # 计时器数据
 ```
 
@@ -158,7 +191,8 @@ video_player_pro/
 | 架构模式 | MVC + Event-Driven | 核心用 MVC，插件用事件驱动 |
 | 配置格式 | TOML | 可读性好、支持注释 |
 | 插件系统 | 动态导入 + 事件订阅 | 灵活扩展 |
-| OSD 方案 | ASS 叠加层 | 支持自定义样式、不闪烁 |
+| OSD 方案 | MPV 原生 + ASS 叠加层 | 简单文本用原生，自定义样式用 ASS |
+| 视频滤镜 | MPV 属性直接设置 | 范围 -100 到 100 |
 
 ### 播放核心迁移记录
 
@@ -179,32 +213,14 @@ video_player_pro/
 
 ## 七、后续开发计划
 
-### Phase 3：OSD 样式优化（进行中）
-
-| 功能 | 优先级 | 状态 | 说明 |
-|------|--------|------|------|
-| ASS 样式测试 | P1 | 进行中 | 测试字体、颜色、阴影、描边等 |
-| OSD 背景色 | P1 | 待实现 | 半透明背景 |
-| OSD 位置配置 | P1 | 待实现 | 用户自定义位置 |
-| OSD 样式持久化 | P1 | 待实现 | 配置文件保存 |
-
-### Phase 4：高级播放功能
+### Phase 4：用户体验优化
 
 | 功能 | 优先级 | 预计时间 | 说明 |
 |------|--------|----------|------|
-| 音轨/字幕轨选择 | P2 | 1 周 | 多音轨/字幕切换 |
-| 视频滤镜 | P2 | 1 周 | 亮度、对比度、饱和度 |
-| AB 循环播放 | P3 | 3 天 | 学习场景 |
-| 书签功能 | P3 | 3 天 | 标记播放位置 |
+| 快捷键自定义 | P3 | 3 天 | 图形化配置界面 |
+| 主题切换 | P3 | 2 天 | 亮色/暗色主题切换 |
 
-### Phase 5：用户体验优化
-
-| 功能 | 优先级 | 预计时间 | 说明 |
-|------|--------|----------|------|
-| 快捷键自定义 | P3 | 3 天 | 图形化配置 |
-| 主题切换 | P3 | 2 天 | 亮色/暗色主题 |
-
-### Phase 6：打包发布
+### Phase 5：打包发布
 
 | 功能 | 优先级 | 预计时间 | 说明 |
 |------|--------|----------|------|
@@ -234,6 +250,10 @@ video_player_pro/
 | `Ctrl+S` | 保存播放列表 |
 | `Ctrl+L` | 显示/隐藏播放列表 |
 | `Ctrl+,` | 设置 |
+| `Ctrl+B` | 添加书签 |
+| `Ctrl+Shift+A` | 设置 AB 循环 A 点 |
+| `Ctrl+Shift+B` | 设置 AB 循环 B 点 |
+| `Ctrl+Shift+C` | 清除 AB 循环 |
 
 ---
 
@@ -329,6 +349,34 @@ api.get_duration()       # 毫秒
 api.capture_frame(output_path)
 ```
 
+#### 音轨/字幕
+
+```python
+api.get_audio_tracks()
+api.get_subtitle_tracks()
+api.set_audio_track(track_id)
+api.set_subtitle_track(track_id)
+api.get_subtitle_visibility()
+api.set_subtitle_visibility(visible)
+```
+
+#### 视频滤镜
+
+```python
+api.set_brightness(value)   # -100 到 100
+api.set_contrast(value)     # -100 到 100
+api.set_saturation(value)   # -100 到 100
+api.set_hue(value)          # -100 到 100
+api.reset_filters()
+```
+
+#### AB 循环
+
+```python
+api.set_ab_loop(a_pos_ms, b_pos_ms)
+api.clear_ab_loop()
+```
+
 #### 播放列表
 
 ```python
@@ -405,3 +453,4 @@ python main.py "path/to/video.mp4"
 | 0.3.0 | 2026-05-30 | 简化 OSD 系统，使用 MPV 原生 OSD |
 | 0.4.0 | 2026-05-31 | 进度条优化，添加预览功能 |
 | 0.5.0 | 2026-06-01 | ASS OSD 系统，系统时间/计时器插件 |
+| 0.6.0 | 2026-06-02 | 高级播放功能：音轨/字幕/滤镜/AB循环/书签 |

@@ -131,18 +131,18 @@ class PlayerAPI(ABC):
     # === 视频滤镜 ===
     
     @abstractmethod
-    def set_brightness(self, value: int) -> None:
+    def set_brightness(self, value: float) -> None:
         """设置亮度 (-100 到 100)"""
         ...
     
     @abstractmethod
-    def get_brightness(self) -> int:
+    def get_brightness(self) -> float:
         """获取亮度"""
         ...
     
     @abstractmethod
     def set_contrast(self, value: float) -> None:
-        """设置对比度 (0 到 2)"""
+        """设置对比度 (-100 到 100)"""
         ...
     
     @abstractmethod
@@ -152,7 +152,7 @@ class PlayerAPI(ABC):
     
     @abstractmethod
     def set_saturation(self, value: float) -> None:
-        """设置饱和度 (0 到 3)"""
+        """设置饱和度 (-100 到 100)"""
         ...
     
     @abstractmethod
@@ -161,12 +161,12 @@ class PlayerAPI(ABC):
         ...
     
     @abstractmethod
-    def set_hue(self, value: int) -> None:
-        """设置色相 (-180 到 180)"""
+    def set_hue(self, value: float) -> None:
+        """设置色相 (-100 到 100)"""
         ...
     
     @abstractmethod
-    def get_hue(self) -> int:
+    def get_hue(self) -> float:
         """获取色相"""
         ...
     
