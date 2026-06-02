@@ -339,6 +339,148 @@ class MPVPlayer:
         except Exception as e:
             print(f"MPV show_osd error: {e}")
     
+    # === 音轨/字幕 ===
+    
+    def get_tracks(self) -> list[dict]:
+        """获取所有轨道列表"""
+        try:
+            tracks = self._player.track_list
+            if tracks is None:
+                return []
+            return list(tracks)
+        except Exception as e:
+            print(f"MPV get_tracks error: {e}")
+            return []
+    
+    def get_audio_tracks(self) -> list[dict]:
+        """获取音频轨道列表"""
+        tracks = self.get_tracks()
+        return [t for t in tracks if t.get('type') == 'audio']
+    
+    def get_subtitle_tracks(self) -> list[dict]:
+        """获取字幕轨道列表"""
+        tracks = self.get_tracks()
+        return [t for t in tracks if t.get('type') == 'sub']
+    
+    def set_audio_track(self, track_id: int):
+        """设置音频轨道"""
+        try:
+            self._player.audio_id = track_id
+        except Exception as e:
+            print(f"MPV set_audio_track error: {e}")
+    
+    def set_subtitle_track(self, track_id: int):
+        """设置字幕轨道"""
+        try:
+            self._player.sub_id = track_id
+        except Exception as e:
+            print(f"MPV set_subtitle_track error: {e}")
+    
+    def get_subtitle_visibility(self) -> bool:
+        """获取字幕可见性"""
+        try:
+            return bool(self._player.sub_visibility)
+        except:
+            return True
+    
+    def set_subtitle_visibility(self, visible: bool):
+        """设置字幕可见性"""
+        try:
+            self._player.sub_visibility = 1 if visible else 0
+        except Exception as e:
+            print(f"MPV set_subtitle_visibility error: {e}")
+    
+    # === 视频滤镜 ===
+    
+    def set_brightness(self, value: int):
+        """设置亮度 (-100 到 100)"""
+        try:
+            self._player.brightness = max(-100, min(100, value))
+        except Exception as e:
+            print(f"MPV set_brightness error: {e}")
+    
+    def get_brightness(self) -> int:
+        """获取亮度"""
+        try:
+            return int(self._player.brightness or 0)
+        except:
+            return 0
+    
+    def set_contrast(self, value: float):
+        """设置对比度 (0 到 2)"""
+        try:
+            self._player.contrast = max(0, min(2, value))
+        except Exception as e:
+            print(f"MPV set_contrast error: {e}")
+    
+    def get_contrast(self) -> float:
+        """获取对比度"""
+        try:
+            return float(self._player.contrast or 1.0)
+        except:
+            return 1.0
+    
+    def set_saturation(self, value: float):
+        """设置饱和度 (0 到 3)"""
+        try:
+            self._player.saturation = max(0, min(3, value))
+        except Exception as e:
+            print(f"MPV set_saturation error: {e}")
+    
+    def get_saturation(self) -> float:
+        """获取饱和度"""
+        try:
+            return float(self._player.saturation or 1.0)
+        except:
+            return 1.0
+    
+    def set_hue(self, value: int):
+        """设置色相 (-180 到 180)"""
+        try:
+            self._player.hue = max(-180, min(180, value))
+        except Exception as e:
+            print(f"MPV set_hue error: {e}")
+    
+    def get_hue(self) -> int:
+        """获取色相"""
+        try:
+            return int(self._player.hue or 0)
+        except:
+            return 0
+    
+    def reset_filters(self):
+        """重置所有滤镜"""
+        self.set_brightness(0)
+        self.set_contrast(1.0)
+        self.set_saturation(1.0)
+        self.set_hue(0)
+    
+    # === AB 循环 ===
+    
+    def set_ab_loop(self, a_pos_ms: int = -1, b_pos_ms: int = -1):
+        """设置 AB 循环
+        
+        Args:
+            a_pos_ms: A 点位置（毫秒），-1 表示清除
+            b_pos_ms: B 点位置（毫秒），-1 表示清除
+        """
+        try:
+            if a_pos_ms >= 0:
+                self._player.ab_loop_a = a_pos_ms / 1000.0
+            else:
+                self._player.ab_loop_a = -1
+            
+            if b_pos_ms >= 0:
+                self._player.ab_loop_b = b_pos_ms / 1000.0
+            else:
+                self._player.ab_loop_b = -1
+        except Exception as e:
+            print(f"MPV set_ab_loop error: {e}")
+    
+    def clear_ab_loop(self):
+        """清除 AB 循环"""
+        self.set_ab_loop(-1, -1)
+    
     def release(self):
         """释放资源"""
         try:

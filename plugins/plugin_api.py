@@ -88,6 +88,110 @@ class PlayerAPI(ABC):
         """截取当前帧"""
         ...
     
+    # === 音轨/字幕 ===
+    
+    @abstractmethod
+    def get_audio_tracks(self) -> list[dict]:
+        """获取音频轨道列表
+        
+        Returns:
+            list[dict]: 轨道列表，每个元素包含 id, type, lang, title 等
+        """
+        ...
+    
+    @abstractmethod
+    def get_subtitle_tracks(self) -> list[dict]:
+        """获取字幕轨道列表
+        
+        Returns:
+            list[dict]: 轨道列表，每个元素包含 id, type, lang, title 等
+        """
+        ...
+    
+    @abstractmethod
+    def set_audio_track(self, track_id: int) -> None:
+        """设置音频轨道"""
+        ...
+    
+    @abstractmethod
+    def set_subtitle_track(self, track_id: int) -> None:
+        """设置字幕轨道"""
+        ...
+    
+    @abstractmethod
+    def get_subtitle_visibility(self) -> bool:
+        """获取字幕可见性"""
+        ...
+    
+    @abstractmethod
+    def set_subtitle_visibility(self, visible: bool) -> None:
+        """设置字幕可见性"""
+        ...
+    
+    # === 视频滤镜 ===
+    
+    @abstractmethod
+    def set_brightness(self, value: int) -> None:
+        """设置亮度 (-100 到 100)"""
+        ...
+    
+    @abstractmethod
+    def get_brightness(self) -> int:
+        """获取亮度"""
+        ...
+    
+    @abstractmethod
+    def set_contrast(self, value: float) -> None:
+        """设置对比度 (0 到 2)"""
+        ...
+    
+    @abstractmethod
+    def get_contrast(self) -> float:
+        """获取对比度"""
+        ...
+    
+    @abstractmethod
+    def set_saturation(self, value: float) -> None:
+        """设置饱和度 (0 到 3)"""
+        ...
+    
+    @abstractmethod
+    def get_saturation(self) -> float:
+        """获取饱和度"""
+        ...
+    
+    @abstractmethod
+    def set_hue(self, value: int) -> None:
+        """设置色相 (-180 到 180)"""
+        ...
+    
+    @abstractmethod
+    def get_hue(self) -> int:
+        """获取色相"""
+        ...
+    
+    @abstractmethod
+    def reset_filters(self) -> None:
+        """重置所有滤镜"""
+        ...
+    
+    # === AB 循环 ===
+    
+    @abstractmethod
+    def set_ab_loop(self, a_pos_ms: int = -1, b_pos_ms: int = -1) -> None:
+        """设置 AB 循环
+        
+        Args:
+            a_pos_ms: A 点位置（毫秒），-1 表示清除
+            b_pos_ms: B 点位置（毫秒），-1 表示清除
+        """
+        ...
+    
+    @abstractmethod
+    def clear_ab_loop(self) -> None:
+        """清除 AB 循环"""
+        ...
+    
     # === 播放列表 ===
     
     @abstractmethod

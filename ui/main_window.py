@@ -14,6 +14,7 @@ from core.player import MPVPlayer, PlaybackState
 from core.player.mpv_osd_renderer import MPVOSDRenderer
 from core.config import get_config
 from core.playlist import get_playlist_manager
+from core.bookmark_manager import BookmarkManager
 from plugins import PluginManager, PlayerAPI
 
 from ui.widgets.video_widget import VideoWidget
@@ -87,6 +88,63 @@ class PlayerAPIImpl(PlayerAPI):
     
     def capture_frame(self, output_path: str = None) -> bool:
         return self._player.capture_frame(output_path)
+    
+    # === 音轨/字幕 ===
+    
+    def get_audio_tracks(self) -> list[dict]:
+        return self._player.get_audio_tracks()
+    
+    def get_subtitle_tracks(self) -> list[dict]:
+        return self._player.get_subtitle_tracks()
+    
+    def set_audio_track(self, track_id: int) -> None:
+        self._player.set_audio_track(track_id)
+    
+    def set_subtitle_track(self, track_id: int) -> None:
+        self._player.set_subtitle_track(track_id)
+    
+    def get_subtitle_visibility(self) -> bool:
+        return self._player.get_subtitle_visibility()
+    
+    def set_subtitle_visibility(self, visible: bool) -> None:
+        self._player.set_subtitle_visibility(visible)
+    
+    # === 视频滤镜 ===
+    
+    def set_brightness(self, value: int) -> None:
+        self._player.set_brightness(value)
+    
+    def get_brightness(self) -> int:
+        return self._player.get_brightness()
+    
+    def set_contrast(self, value: float) -> None:
+        self._player.set_contrast(value)
+    
+    def get_contrast(self) -> float:
+        return self._player.get_contrast()
+    
+    def set_saturation(self, value: float) -> None:
+        self._player.set_saturation(value)
+    
+    def get_saturation(self) -> float:
+        return self._player.get_saturation()
+    
+    def set_hue(self, value: int) -> None:
+        self._player.set_hue(value)
+    
+    def get_hue(self) -> int:
+        return self._player.get_hue()
+    
+    def reset_filters(self) -> None:
+        self._player.reset_filters()
+    
+    # === AB 循环 ===
+    
+    def set_ab_loop(self, a_pos_ms: int = -1, b_pos_ms: int = -1) -> None:
+        self._player.set_ab_loop(a_pos_ms, b_pos_ms)
+    
+    def clear_ab_loop(self) -> None:
+        self._player.clear_ab_loop()
     
     def get_playlist(self) -> list[str]:
         return self._playlist_manager.get_playlist()
@@ -195,6 +253,7 @@ class MainWindow(QMainWindow):
         self._config = get_config()
         self._player = MPVPlayer()
         self._playlist_manager = get_playlist_manager()
+        self._bookmark_manager = BookmarkManager()
         
         # 初始化 ASS OSD 渲染器
         self._osd_renderer = MPVOSDRenderer(self._player._player)
@@ -217,6 +276,8 @@ class MainWindow(QMainWindow):
         self._connect_signals()
         self._apply_theme()
         self._load_plugins()
+        self._load_video_filters()
+        self._load_player_state()
     
     def _init_ui(self):
         """初始化界面"""
@@ -359,6 +420,48 @@ class MainWindow(QMainWindow):
         fullscreen_action.triggered.connect(self._toggle_fullscreen)
         play_menu.addAction(fullscreen_action)
         
+        play_menu.addSeparator()
+        
+        # 音轨/字幕
+        audio_sub_action = QAction("音轨/字幕(&A)", self)
+        audio_sub_action.triggered.connect(self._on_audio_subtitle)
+        play_menu.addAction(audio_sub_action)
+        
+        # 视频滤镜
+        video_filter_action = QAction("视频滤镜(&V)", self)
+        video_filter_action.triggered.connect(self._on_video_filter)
+        play_menu.addAction(video_filter_action)
+        
+        play_menu.addSeparator()
+        
+        # AB 循环
+        ab_loop_a_action = QAction("设置 A 点(&A)", self)
+        ab_loop_a_action.setShortcut("Ctrl+Shift+A")
+        ab_loop_a_action.triggered.connect(self._on_set_ab_loop_a)
+        play_menu.addAction(ab_loop_a_action)
+        
+        ab_loop_b_action = QAction("设置 B 点(&B)", self)
+        ab_loop_b_action.setShortcut("Ctrl+Shift+B")
+        ab_loop_b_action.triggered.connect(self._on_set_ab_loop_b)
+        play_menu.addAction(ab_loop_b_action)
+        
+        ab_loop_clear_action = QAction("清除循环(&C)", self)
+        ab_loop_clear_action.setShortcut("Ctrl+Shift+C")
+        ab_loop_clear_action.triggered.connect(self._on_clear_ab_loop)
+        play_menu.addAction(ab_loop_clear_action)
+        
+        play_menu.addSeparator()
+        
+        # 书签
+        bookmark_add_action = QAction("添加书签(&B)", self)
+        bookmark_add_action.setShortcut("Ctrl+B")
+        bookmark_add_action.triggered.connect(self._on_add_bookmark)
+        play_menu.addAction(bookmark_add_action)
+        
+        bookmark_list_action = QAction("书签列表(&K)", self)
+        bookmark_list_action.triggered.connect(self._on_show_bookmarks)
+        play_menu.addAction(bookmark_list_action)
+        
         # 视图菜单
         view_menu = menubar.addMenu("视图(&V)")
         
@@ -458,6 +561,40 @@ class MainWindow(QMainWindow):
         
         enabled_plugins = self._config.get("plugins.enabled", {})
         self._plugin_manager.load_enabled_plugins(enabled_plugins)
+    
+    def _load_video_filters(self):
+        """加载视频滤镜配置"""
+        brightness = self._config.get("player.video_filters.brightness", 0)
+        contrast = self._config.get("player.video_filters.contrast", 1.0)
+        saturation = self._config.get("player.video_filters.saturation", 1.0)
+        hue = self._config.get("player.video_filters.hue", 0)
+        
+        self._player.set_brightness(brightness)
+        self._player.set_contrast(contrast)
+        self._player.set_saturation(saturation)
+        self._player.set_hue(hue)
+    
+    def _save_video_filters(self):
+        """保存视频滤镜配置"""
+        self._config.set("player.video_filters.brightness", self._player.get_brightness())
+        self._config.set("player.video_filters.contrast", self._player.get_contrast())
+        self._config.set("player.video_filters.saturation", self._player.get_saturation())
+        self._config.set("player.video_filters.hue", self._player.get_hue())
+        self._config.save()
+    
+    def _load_player_state(self):
+        """加载播放器状态"""
+        volume = self._config.get("player.last_state.volume", 80)
+        speed = self._config.get("player.last_state.speed", 1.0)
+        
+        self._player.set_volume(volume)
+        self._player.set_speed(speed)
+    
+    def _save_player_state(self):
+        """保存播放器状态"""
+        self._config.set("player.last_state.volume", self._player.get_volume())
+        self._config.set("player.last_state.speed", self._player.get_speed())
+        self._config.save()
     
     def _show_video_context_menu(self, pos):
         """显示视频右键菜单"""
@@ -704,6 +841,91 @@ class MainWindow(QMainWindow):
         
         # 使用 MPV OSD 显示
         self._player.show_osd(text, duration=2000)
+    
+    # === 音轨/字幕/滤镜/循环 ===
+    
+    def _on_audio_subtitle(self):
+        """音轨/字幕设置"""
+        from ui.dialogs import AudioSubtitleDialog
+        dialog = AudioSubtitleDialog(self._plugin_api, self)
+        dialog.exec()
+    
+    def _on_video_filter(self):
+        """视频滤镜设置"""
+        from ui.dialogs import VideoFilterDialog
+        dialog = VideoFilterDialog(self._plugin_api, self)
+        dialog.exec()
+        # 保存视频滤镜配置
+        self._save_video_filters()
+    
+    def _on_set_ab_loop_a(self):
+        """设置 AB 循环 A 点"""
+        position = self._player.get_position()
+        self._player.set_ab_loop(a_pos_ms=position)
+        self._player.show_osd(f"🔄 A 点: {self._format_time(position)}", duration=2000)
+    
+    def _on_set_ab_loop_b(self):
+        """设置 AB 循环 B 点"""
+        position = self._player.get_position()
+        self._player.set_ab_loop(b_pos_ms=position)
+        self._player.show_osd(f"🔄 B 点: {self._format_time(position)}", duration=2000)
+    
+    def _on_clear_ab_loop(self):
+        """清除 AB 循环"""
+        self._player.clear_ab_loop()
+        self._player.show_osd("🔄 循环已清除", duration=2000)
+    
+    # === 书签 ===
+    
+    def _on_add_bookmark(self):
+        """添加书签"""
+        current_media = self._plugin_api.get_current_media()
+        if not current_media:
+            self.statusBar().showMessage("请先播放视频", 3000)
+            return
+        
+        position = self._player.get_position()
+        
+        # 弹出输入框
+        from PyQt6.QtWidgets import QInputDialog
+        name, ok = QInputDialog.getText(
+            self,
+            "添加书签",
+            "书签名称（可选）：",
+            text=f"书签 {self._format_time(position)}"
+        )
+        
+        if ok:
+            bookmark = self._bookmark_manager.add_bookmark(
+                current_media, position, name=name
+            )
+            self.statusBar().showMessage(
+                f"书签已添加: {bookmark.name} @ {self._format_time(position)}", 
+                3000
+            )
+    
+    def _on_show_bookmarks(self):
+        """显示书签列表"""
+        current_media = self._plugin_api.get_current_media()
+        if not current_media:
+            self.statusBar().showMessage("请先播放视频", 3000)
+            return
+        
+        from ui.dialogs import BookmarkDialog
+        
+        def on_bookmark_selected(position_ms: int):
+            """跳转到书签位置"""
+            self._player.seek(position_ms)
+        
+        dialog = BookmarkDialog(
+            self._bookmark_manager,
+            current_media,
+            current_position=self._player.get_position(),
+            format_time=self._format_time,
+            parent=self
+        )
+        dialog.bookmark_selected.connect(on_bookmark_selected)
+        dialog.exec()
     
     def _on_next(self):
         """下一个"""
@@ -990,6 +1212,10 @@ class MainWindow(QMainWindow):
     
     def closeEvent(self, event: QCloseEvent):
         """关闭事件"""
+        # 保存播放器状态和滤镜配置
+        self._save_player_state()
+        self._save_video_filters()
+        
         # 先卸载插件
         self._plugin_manager.unload_all()
         

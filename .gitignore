@@ -49,4 +49,4 @@ config.toml.bak
 *.dll.bak
 
 #data
-data/play_timer/
+data/
