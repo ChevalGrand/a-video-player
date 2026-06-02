@@ -109,6 +109,7 @@ install_dir = "data/plugins"
 subtitle_loader = false
 system_time = true
 play_timer = true
+osd_test = true
 
 [plugins.config.screenshot]
 save_directory = "./screenshots"

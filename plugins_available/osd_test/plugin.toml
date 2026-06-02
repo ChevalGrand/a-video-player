@@ -1,0 +1,4 @@
+name = "osd_test"
+version = "1.0.0"
+author = "VideoPlayerPro"
+description = "OSD 样式测试插件 - 测试 ASS OSD 的各种样式"
