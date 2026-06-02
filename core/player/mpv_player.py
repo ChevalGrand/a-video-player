@@ -123,8 +123,24 @@ class MPVPlayer:
         
         @self._player.property_observer('eof-reached')
         def eof_observer(name, value):
+            print(f"[DEBUG] eof_observer called with value: {value}")
             if value:
                 self._on_state_changed(PlaybackState.ENDED)
+        
+        # 监听 end-file 事件（视频播放结束）
+        @self._player.event_callback('end-file')
+        def on_end_file(event):
+            try:
+                event_dict = event.as_dict()
+                reason = event_dict.get('reason', '')
+                print(f"[DEBUG] end-file event: reason={reason}")
+                
+                # reason=b'eof' 表示正常播放结束
+                if reason == b'eof':
+                    print(f"[DEBUG] Normal playback end detected")
+                    self._on_state_changed(PlaybackState.ENDED)
+            except Exception as e:
+                print(f"[DEBUG] end-file callback error: {e}")
         
         @self._player.property_observer('width')
         def width_observer(name, value):
@@ -146,25 +162,19 @@ class MPVPlayer:
         print(f"[DEBUG] _on_state_changed() called with state: {state}, current state: {self._state}")
         self._state = state
         
-        # 使用 QTimer.singleShot 确保在主线程中发送事件
-        from PyQt6.QtCore import QTimer
-        QTimer.singleShot(0, lambda: self._emit_state_changed(state))
-        
-        print(f"[DEBUG] _on_state_changed() completed, new state: {self._state}")
-        
-        if state == PlaybackState.ENDED:
-            QTimer.singleShot(0, lambda: self._event_bus.emit(Event(
-                type=EventType.MEDIA_ENDED,
-                source="mpv_player"
-            )))
-    
-    def _emit_state_changed(self, state: PlaybackState):
-        """在主线程中发送状态变化事件"""
+        # 直接发送事件
         self._event_bus.emit(Event(
             type=EventType.STATE_CHANGED,
             data={"state": state},
             source="mpv_player"
         ))
+        
+        if state == PlaybackState.ENDED:
+            print(f"[DEBUG] Sending MEDIA_ENDED event")
+            self._event_bus.emit(Event(
+                type=EventType.MEDIA_ENDED,
+                source="mpv_player"
+            ))
     
     def set_hwnd(self, hwnd):
         """设置视频输出窗口句柄"""
@@ -208,9 +218,12 @@ class MPVPlayer:
             self._player.pause = False
             self._state = PlaybackState.PLAYING
             
-            # 使用 QTimer.singleShot 确保在主线程中发送事件
-            from PyQt6.QtCore import QTimer
-            QTimer.singleShot(0, lambda: self._emit_state_changed(PlaybackState.PLAYING))
+            # 直接发送事件
+            self._event_bus.emit(Event(
+                type=EventType.STATE_CHANGED,
+                data={"state": PlaybackState.PLAYING},
+                source="mpv_player"
+            ))
             
             print(f"[DEBUG] play() completed, new state: {self._state}")
         except Exception as e:
@@ -223,9 +236,12 @@ class MPVPlayer:
             self._player.pause = True
             self._state = PlaybackState.PAUSED
             
-            # 使用 QTimer.singleShot 确保在主线程中发送事件
-            from PyQt6.QtCore import QTimer
-            QTimer.singleShot(0, lambda: self._emit_state_changed(PlaybackState.PAUSED))
+            # 直接发送事件
+            self._event_bus.emit(Event(
+                type=EventType.STATE_CHANGED,
+                data={"state": PlaybackState.PAUSED},
+                source="mpv_player"
+            ))
             
             print(f"[DEBUG] pause() completed, new state: {self._state}")
         except Exception as e:

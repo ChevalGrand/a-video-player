@@ -1,0 +1,3481 @@
+MPV path added: F:\Document\python1\video_player_pro\core\player\..\..\libs\mpv
+debug ytdl_hook loading @ytdl_hook.lua
+
+debug select loading mp.defaults
+
+[INFO] MPV initialized with audio driver: wasapi
+debug console loading mp.defaults
+
+debug auto_profiles loading mp.defaults
+
+[DEBUG] pause_observer called with value: False
+[DEBUG] _on_state_changed() called with state: PlaybackState.PLAYING, current state: PlaybackState.IDLE
+[DEBUG] _on_state_changed() completed, new state: PlaybackState.PLAYING
+[DEBUG] eof_observer called with value: None
+debug select loading @select.lua
+
+debug positioning loading mp.defaults
+
+debug console loading @console.lua
+
+debug ytdl_hook reading options for ytdl_hook
+
+debug ytdl_hook script-opts/ytdl_hook.conf not found.
+
+debug stats loading mp.defaults
+
+debug auto_profiles loading @auto_profiles.lua
+
+debug positioning loading @positioning.lua
+
+debug stats loading @stats.lua
+
+debug commands loading mp.defaults
+
+debug select reading options for select
+
+debug select script-opts/select.conf not found.
+
+debug positioning reading options for positioning
+
+debug positioning script-opts/positioning.conf not found.
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_positioning", contents="", flags="default"]
+
+debug commands loading @commands.lua
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_select", contents="", flags="default"]
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_select", flags="allow-hide-cursor+allow-vo-dragging"]
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_positioning", flags="allow-hide-cursor+allow-vo-dragging"]
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_forced_select", contents="", flags="force"]
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_forced_positioning", contents="", flags="force"]
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_forced_select", flags="allow-hide-cursor+allow-vo-dragging"]
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_forced_positioning", flags="allow-hide-cursor+allow-vo-dragging"]
+
+debug commands reading options for commands
+
+debug commands script-opts/commands.conf not found.
+
+v cplayer Set property: mpv-version-tuple="(0, 41, 0)" -> -3
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_commands", contents="", flags="default"]
+
+debug console reading options for console
+
+debug console script-opts/console.conf not found.
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_commands", flags="allow-hide-cursor+allow-vo-dragging"]
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_forced_commands", contents="", flags="force"]
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_forced_commands", flags="allow-hide-cursor+allow-vo-dragging"]
+
+debug auto_profiles Destroying client handle...
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_console", contents="", flags="default"]
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_console", flags="allow-hide-cursor+allow-vo-dragging"]
+
+[SystemTime] 插件已加载
+debug stats reading options for stats
+
+Plugin loaded: system_time v1.0.0
+debug stats script-opts/stats.conf not found.
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_forced_console", contents="", flags="force"]
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_forced_console", flags="allow-hide-cursor+allow-vo-dragging"]
+
+v cplayer Done loading scripts.
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_stats", contents="", flags="default"]
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_stats", flags="allow-hide-cursor+allow-vo-dragging"]
+
+debug cplayer Run command: define-section, flags=64, args=[name="input_forced_stats", contents="", flags="force"]
+
+debug cplayer Run command: enable-section, flags=64, args=[name="input_forced_stats", flags="allow-hide-cursor+allow-vo-dragging"]
+
+debug osd/libass ASS library version: 0x1704000 (runtime 0x1704000)
+
+v osd/libass libass API version: 0x1704000
+
+v osd/libass libass source: meson, commit: 0.17.4-29-gc425f6d7ec9ca7e5dfa3f8bbed29a6ddbf39a596
+
+v osd/libass Shaper: FriBidi 1.0.16 (SIMPLE) HarfBuzz-ng 14.2.0 (COMPLEX)
+
+v osd/libass Setting up fonts...
+
+v osd/libass Using font provider directwrite (with GDI)
+
+v osd/libass Done.
+
+[PlayTimer] 插件已加载
+Plugin loaded: play_timer v1.0.0
+[OSDTest] 插件已加载
+Plugin loaded: osd_test v1.0.0
+v cplayer Set property: brightness="0.0" -> 1
+
+v cplayer Set property: contrast="0.0" -> 1
+
+v cplayer Set property: saturation="0.0" -> 1
+
+v cplayer Set property: hue="0.0" -> 1
+
+v cplayer Set property: volume="80" -> 1
+
+v cplayer Set property: speed="1.0" -> 1
+
+v cplayer Set property: wid="3081254" -> 1
+
+debug cplayer Run command: loadfile, flags=64, args=[url="F:/新建文件夹/202604131050.mp4", flags="replace", index="-1", options=""]
+
+[DEBUG] play() called, current state: PlaybackState.OPENING
+[DEBUG] play() completed, new state: PlaybackState.PLAYING
+v cplayer Running hook: auto_profiles/on_before_start_file
+
+v cplayer Failed sending hook command auto_profiles/on_before_start_file. Removing hook.
+
+debug global state path: 'watch_later' -> '-'
+
+[PlayTimer] 开始计时
+v cplayer Running hook: auto_profiles/on_load
+
+v cplayer Failed sending hook command auto_profiles/on_load. Removing hook.
+
+v cplayer Running hook: ytdl_hook/on_load
+
+v cplayer Running hook: ytdl_hook/on_load
+
+v ytdl_hook playlist hook
+
+v ifo_dvdnav Opening F:\新建文件夹\202604131050.mp4
+
+v cplayer Set property: pause="no" -> 1
+
+v bdmv/bluray Opening F:\新建文件夹\202604131050.mp4
+
+v file Opening F:\新建文件夹\202604131050.mp4
+
+debug file resize stream to 131072 bytes, drop 0 bytes
+
+debug file Stream opened successfully.
+
+v demux Trying demuxers for level=normal.
+
+debug demux Trying demuxer: directory (force-level: normal)
+
+debug demux Trying demuxer: disc (force-level: normal)
+
+debug demux Trying demuxer: edl (force-level: normal)
+
+debug demux Trying demuxer: cue (force-level: normal)
+
+debug demux Trying demuxer: rawaudio (force-level: normal)
+
+debug demux Trying demuxer: rawvideo (force-level: normal)
+
+debug demux Trying demuxer: mkv (force-level: normal)
+
+debug demux Trying demuxer: libarchive (force-level: normal)
+
+debug demux Trying demuxer: subrandr (force-level: normal)
+
+debug demux Trying demuxer: lavf (force-level: normal)
+
+v lavf Found 'mov,mp4,m4a,3gp,3g2,mj2' at score=100 size=2048.
+
+v demux Detected file format: mov,mp4,m4a,3gp,3g2,mj2 (libavformat)
+
+v cplayer Opening done: F:\新建文件夹\202604131050.mp4
+
+v find_files Loading external files in F:\新建文件夹\
+
+v cplayer Running hook: auto_profiles/on_preloaded
+
+v cplayer Failed sending hook command auto_profiles/on_preloaded. Removing hook.
+
+v cplayer Running hook: ytdl_hook/on_preloaded
+
+v cplayer Running hook: auto_profiles/on_loaded
+
+v cplayer Failed sending hook command auto_profiles/on_loaded. Removing hook.
+
+v lavf select track 0
+
+v lavf select track 1
+
+info cplayer ● Video  --vid=1  (h264 1920x1080 30.0221 fps 12785 kbps) [default]
+
+info cplayer ● Audio  --aid=1  (aac 2ch 44100 Hz 129 kbps) [default]
+
+v vo/gpu Probing for best GPU context.
+
+v vo/gpu/auto Initializing GPU context 'auto'
+
+v vo/gpu/d3d11 Initializing GPU context 'd3d11'
+
+v vo/gpu/d3d11 Using Direct3D 11 feature level 12_1
+
+v vo/gpu/d3d11 Device Name: Intel(R) Iris(R) Xe Graphics
+
+v vo/gpu/d3d11 Device ID: 8086:46a6 (rev 0c)
+
+v vo/gpu/d3d11 Subsystem ID: 1028:0b56
+
+v vo/gpu/d3d11 LUID: 0000000000015a0a
+
+v vo/gpu/d3d11 Initializing SPIR-V compiler 'shaderc'
+
+v vo/gpu/d3d11 Using Direct3D 11.1 runtime
+
+v vo/gpu/d3d11 Maximum Texture2D size: 16384x16384
+
+v vo/gpu/d3d11 D3DCompiler version: 10.0.26100.4351
+
+v vo/gpu/win32 DPI detected from the new API: 120
+
+v vo/gpu/win32 display-fps: 165.006567
+
+v vo/gpu/win32 color-profile: C:\WINDOWS\system32\spool\drivers\color\sRGB Color Space Profile.icm
+
+v vo/gpu/d3d11 Using DXGI 1.2+
+
+v vo/gpu/d3d11 Queried output: \\.\DISPLAY1, 1920x1080 @ 8 bits, colorspace: RGB_FULL_G22_NONE_P709 (0)
+
+v vo/gpu/d3d11 Selected swapchain format R8G8B8A8_UNORM (28), attempting to utilize it.
+
+v vo/gpu/d3d11 Selected swapchain color space RGB_FULL_G22_NONE_P709 (0), attempting to utilize it.
+
+v vo/gpu/d3d11 Swapchain capabilities for color space RGB_FULL_G22_NONE_P709 (0): normal: yes, overlay: yes
+
+v vo/gpu/d3d11 Swapchain successfully configured to color space RGB_FULL_G22_NONE_P709 (0)!
+
+v vo/gpu/d3d11 Using flip-model presentation
+
+debug vo/gpu/d3d11 Texture formats:
+
+debug vo/gpu/d3d11   NAME       COMP*TYPE SIZE           DEPTH PER COMP.
+
+debug vo/gpu/d3d11   r8         1*unorm   1B    LF CR ST {8}
+
+debug vo/gpu/d3d11   rg8        2*unorm   2B    LF CR ST {8 8}
+
+debug vo/gpu/d3d11   rgba8      4*unorm   4B    LF CR ST {8 8 8 8}
+
+debug vo/gpu/d3d11   r16        1*unorm   2B    LF CR ST {16}
+
+debug vo/gpu/d3d11   rg16       2*unorm   4B    LF CR ST {16 16}
+
+debug vo/gpu/d3d11   rgba16     4*unorm   8B    LF CR ST {16 16 16 16}
+
+debug vo/gpu/d3d11   r32ui      1*uint    4B          ST {32}
+
+debug vo/gpu/d3d11   rg32ui     2*uint    8B          ST {32 32}
+
+debug vo/gpu/d3d11   rgb32ui    3*uint   12B             {32 32 32}
+
+debug vo/gpu/d3d11   rgba32ui   4*uint   16B          ST {32 32 32 32}
+
+debug vo/gpu/d3d11   r16hf      1*float   2B    LF CR ST {16}
+
+debug vo/gpu/d3d11   rg16hf     2*float   4B    LF CR ST {16 16}
+
+debug vo/gpu/d3d11   rgba16hf   4*float   8B    LF CR ST {16 16 16 16}
+
+debug vo/gpu/d3d11   r32f       1*float   4B    LF CR ST {32}
+
+debug vo/gpu/d3d11   rg32f      2*float   8B    LF CR ST {32 32}
+
+debug vo/gpu/d3d11   rgb32f     3*float  12B    LF       {32 32 32}
+
+debug vo/gpu/d3d11   rgba32f    4*float  16B    LF CR ST {32 32 32 32}
+
+debug vo/gpu/d3d11   rgb10_a2   4*unorm   4B    LF CR ST {10 10 10 2}
+
+debug vo/gpu/d3d11   bgra8      4*unorm   4B    LF CR ST {8 8 8 8}
+
+debug vo/gpu/d3d11   bgrx8      3*unorm   4B    LF CR    {8 8 8}
+
+debug vo/gpu/d3d11  LA = LUMINANCE_ALPHA hack format
+
+debug vo/gpu/d3d11  LF = linear filterable
+
+debug vo/gpu/d3d11  CR = can be used for render targets
+
+debug vo/gpu/d3d11  ST = can be used for storable images
+
+debug vo/gpu/d3d11 Image formats:
+
+debug vo/gpu/d3d11   yuv444p => 3 planes 1x1 8/0 [r8/r8/r8] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv420p => 3 planes 2x2 8/0 [r8/r8/r8] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   gray => 1 planes 1x1 8/0 [r8] (r) [unorm]
+
+debug vo/gpu/d3d11   gray16 => 1 planes 1x1 16/0 [r16] (r) [unorm]
+
+debug vo/gpu/d3d11   uyvy422
+
+debug vo/gpu/d3d11   nv12 => 2 planes 2x2 8/0 [r8/rg8] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   p010 => 2 planes 2x2 16/6 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   argb => 1 planes 1x1 8/0 [rgba8] (argb) [unorm]
+
+debug vo/gpu/d3d11   bgra => 1 planes 1x1 8/0 [rgba8] (bgra) [unorm]
+
+debug vo/gpu/d3d11   abgr => 1 planes 1x1 8/0 [rgba8] (abgr) [unorm]
+
+debug vo/gpu/d3d11   rgba => 1 planes 1x1 8/0 [rgba8] (rgba) [unorm]
+
+debug vo/gpu/d3d11   bgr24
+
+debug vo/gpu/d3d11   rgb24
+
+debug vo/gpu/d3d11   x2rgb10
+
+debug vo/gpu/d3d11   x2bgr10 => 1 planes 1x1 10/0 [rgb10_a2] (rgb) [unknown]
+
+debug vo/gpu/d3d11   rgbaf16 => 1 planes 1x1 16/0 [rgba16hf] (rgba) [float]
+
+debug vo/gpu/d3d11   0rgb => 1 planes 1x1 8/0 [rgba8] (_rgb) [unorm]
+
+debug vo/gpu/d3d11   bgr0 => 1 planes 1x1 8/0 [rgba8] (bgr) [unorm]
+
+debug vo/gpu/d3d11   0bgr => 1 planes 1x1 8/0 [rgba8] (_bgr) [unorm]
+
+debug vo/gpu/d3d11   rgb0 => 1 planes 1x1 8/0 [rgba8] (rgb) [unorm]
+
+debug vo/gpu/d3d11   rgba64 => 1 planes 1x1 16/0 [rgba16] (rgba) [unorm]
+
+debug vo/gpu/d3d11   rgb565
+
+debug vo/gpu/d3d11   pal8
+
+debug vo/gpu/d3d11   vdpau
+
+debug vo/gpu/d3d11   d3d11
+
+debug vo/gpu/d3d11   dxva2_vld
+
+debug vo/gpu/d3d11   mmal
+
+debug vo/gpu/d3d11   mediacodec
+
+debug vo/gpu/d3d11   cuda
+
+debug vo/gpu/d3d11   yap8 => 2 planes 1x1 8/0 [r8/r8] (r/a) [unorm]
+
+debug vo/gpu/d3d11   yap16 => 2 planes 1x1 16/0 [r16/r16] (r/a) [unorm]
+
+debug vo/gpu/d3d11   grayaf32 => 2 planes 1x1 32/0 [r32f/r32f] (r/a) [float]
+
+debug vo/gpu/d3d11   yuv444pf => 3 planes 1x1 32/0 [r32f/r32f/r32f] (r/g/b) [float]
+
+debug vo/gpu/d3d11   yuva444pf => 4 planes 1x1 32/0 [r32f/r32f/r32f/r32f] (r/g/b/a) [float]
+
+debug vo/gpu/d3d11   yuv420pf => 3 planes 2x2 32/0 [r32f/r32f/r32f] (r/g/b) [float]
+
+debug vo/gpu/d3d11   yuva420pf => 4 planes 2x2 32/0 [r32f/r32f/r32f/r32f] (r/g/b/a) [float]
+
+debug vo/gpu/d3d11   yuv422pf => 3 planes 2x1 32/0 [r32f/r32f/r32f] (r/g/b) [float]
+
+debug vo/gpu/d3d11   yuva422pf => 4 planes 2x1 32/0 [r32f/r32f/r32f/r32f] (r/g/b/a) [float]
+
+debug vo/gpu/d3d11   yuv440pf => 3 planes 1x2 32/0 [r32f/r32f/r32f] (r/g/b) [float]
+
+debug vo/gpu/d3d11   yuva440pf => 4 planes 1x2 32/0 [r32f/r32f/r32f/r32f] (r/g/b/a) [float]
+
+debug vo/gpu/d3d11   yuv410pf => 3 planes 4x4 32/0 [r32f/r32f/r32f] (r/g/b) [float]
+
+debug vo/gpu/d3d11   yuva410pf => 4 planes 4x4 32/0 [r32f/r32f/r32f/r32f] (r/g/b/a) [float]
+
+debug vo/gpu/d3d11   yuv411pf => 3 planes 4x1 32/0 [r32f/r32f/r32f] (r/g/b) [float]
+
+debug vo/gpu/d3d11   yuva411pf => 4 planes 4x1 32/0 [r32f/r32f/r32f/r32f] (r/g/b/a) [float]
+
+debug vo/gpu/d3d11   y1 => 1 planes 1x1 8/-7 [r8] (r) [unorm]
+
+debug vo/gpu/d3d11   gbrp1 => 3 planes 1x1 8/-7 [r8/r8/r8] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp2 => 3 planes 1x1 8/-6 [r8/r8/r8] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp3 => 3 planes 1x1 8/-5 [r8/r8/r8] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp4 => 3 planes 1x1 8/-4 [r8/r8/r8] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp5 => 3 planes 1x1 8/-3 [r8/r8/r8] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp6 => 3 planes 1x1 8/-2 [r8/r8/r8] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   vdpau_output
+
+debug vo/gpu/d3d11   vaapi
+
+debug vo/gpu/d3d11   videotoolbox
+
+debug vo/gpu/d3d11   vulkan
+
+debug vo/gpu/d3d11   drm_prime
+
+debug vo/gpu/d3d11   yuyv422
+
+debug vo/gpu/d3d11   yuv422p => 3 planes 2x1 8/0 [r8/r8/r8] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv410p => 3 planes 4x4 8/0 [r8/r8/r8] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv411p => 3 planes 4x1 8/0 [r8/r8/r8] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   monow
+
+debug vo/gpu/d3d11   monob
+
+debug vo/gpu/d3d11   yuvj422p => 3 planes 2x1 8/0 [r8/r8/r8] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   uyyvyy411
+
+debug vo/gpu/d3d11   bgr8
+
+debug vo/gpu/d3d11   bgr4
+
+debug vo/gpu/d3d11   bgr4_byte
+
+debug vo/gpu/d3d11   rgb8
+
+debug vo/gpu/d3d11   rgb4
+
+debug vo/gpu/d3d11   rgb4_byte
+
+debug vo/gpu/d3d11   nv21 => 2 planes 2x2 8/0 [r8/rg8] (r/bg) [unorm]
+
+debug vo/gpu/d3d11   gray16be
+
+debug vo/gpu/d3d11   yuv440p => 3 planes 1x2 8/0 [r8/r8/r8] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuvj440p => 3 planes 1x2 8/0 [r8/r8/r8] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuva420p => 4 planes 2x2 8/0 [r8/r8/r8/r8] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   rgb48be
+
+debug vo/gpu/d3d11   rgb48
+
+debug vo/gpu/d3d11   rgb565be
+
+debug vo/gpu/d3d11   rgb555be
+
+debug vo/gpu/d3d11   rgb555
+
+debug vo/gpu/d3d11   bgr565be
+
+debug vo/gpu/d3d11   bgr565
+
+debug vo/gpu/d3d11   bgr555be
+
+debug vo/gpu/d3d11   bgr555
+
+debug vo/gpu/d3d11   yuv420p16 => 3 planes 2x2 16/0 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv420p16be
+
+debug vo/gpu/d3d11   yuv422p16 => 3 planes 2x1 16/0 [r16/r16/r16] (r/g/b) [unorm]
+
+[DEBUG] time-pos=0.0, core_idle=True, eof_reached=False
+[DEBUG] Player idle detected in time_observer!
+[DEBUG] _on_state_changed() called with state: PlaybackState.ENDED, current state: PlaybackState.PLAYING
+[DEBUG] _on_state_changed() completed, new state: PlaybackState.ENDED
+[DEBUG] eof_observer called with value: False
+debug vo/gpu/d3d11   yuv422p16be
+
+debug vo/gpu/d3d11   yuv444p16 => 3 planes 1x1 16/0 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv444p16be
+
+debug vo/gpu/d3d11   rgb444
+
+debug vo/gpu/d3d11   rgb444be
+
+debug vo/gpu/d3d11   bgr444
+
+debug vo/gpu/d3d11   bgr444be
+
+debug vo/gpu/d3d11   ya8 => 1 planes 1x1 8/0 [rg8] (ra) [unorm]
+
+debug vo/gpu/d3d11   bgr48be
+
+debug vo/gpu/d3d11   bgr48
+
+debug vo/gpu/d3d11   yuv420p9be
+
+debug vo/gpu/d3d11   yuv420p9 => 3 planes 2x2 16/-7 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv420p10be
+
+debug vo/gpu/d3d11   yuv420p10 => 3 planes 2x2 16/-6 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv422p10be
+
+debug vo/gpu/d3d11   yuv422p10 => 3 planes 2x1 16/-6 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv444p9be
+
+debug vo/gpu/d3d11   yuv444p9 => 3 planes 1x1 16/-7 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv444p10be
+
+debug vo/gpu/d3d11   yuv444p10 => 3 planes 1x1 16/-6 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv422p9be
+
+debug vo/gpu/d3d11   yuv422p9 => 3 planes 2x1 16/-7 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   gbrp => 3 planes 1x1 8/0 [r8/r8/r8] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp9be
+
+debug vo/gpu/d3d11   gbrp9 => 3 planes 1x1 16/-7 [r16/r16/r16] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp10be
+
+debug vo/gpu/d3d11   gbrp10 => 3 planes 1x1 16/-6 [r16/r16/r16] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp16be
+
+debug vo/gpu/d3d11   gbrp16 => 3 planes 1x1 16/0 [r16/r16/r16] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   yuva422p => 4 planes 2x1 8/0 [r8/r8/r8/r8] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva444p => 4 planes 1x1 8/0 [r8/r8/r8/r8] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva420p9be
+
+debug vo/gpu/d3d11   yuva420p9 => 4 planes 2x2 16/-7 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva422p9be
+
+debug vo/gpu/d3d11   yuva422p9 => 4 planes 2x1 16/-7 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva444p9be
+
+debug vo/gpu/d3d11   yuva444p9 => 4 planes 1x1 16/-7 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva420p10be
+
+debug vo/gpu/d3d11   yuva420p10 => 4 planes 2x2 16/-6 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva422p10be
+
+debug vo/gpu/d3d11   yuva422p10 => 4 planes 2x1 16/-6 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva444p10be
+
+debug vo/gpu/d3d11   yuva444p10 => 4 planes 1x1 16/-6 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva420p16be
+
+debug vo/gpu/d3d11   yuva420p16 => 4 planes 2x2 16/0 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva422p16be
+
+debug vo/gpu/d3d11   yuva422p16 => 4 planes 2x1 16/0 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva444p16be
+
+debug vo/gpu/d3d11   yuva444p16 => 4 planes 1x1 16/0 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   xyz12
+
+debug vo/gpu/d3d11   xyz12be
+
+debug vo/gpu/d3d11   nv16 => 2 planes 2x1 8/0 [r8/rg8] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   nv20 => 2 planes 2x1 16/-6 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   nv20be
+
+debug vo/gpu/d3d11   rgba64be
+
+debug vo/gpu/d3d11   bgra64be
+
+debug vo/gpu/d3d11   bgra64 => 1 planes 1x1 16/0 [rgba16] (bgra) [unorm]
+
+debug vo/gpu/d3d11   yvyu422
+
+debug vo/gpu/d3d11   ya16be
+
+debug vo/gpu/d3d11   ya16 => 1 planes 1x1 16/0 [rg16] (ra) [unorm]
+
+debug vo/gpu/d3d11   gbrap => 4 planes 1x1 8/0 [r8/r8/r8/r8] (g/b/r/a) [unorm]
+
+debug vo/gpu/d3d11   gbrap16be
+
+debug vo/gpu/d3d11   gbrap16 => 4 planes 1x1 16/0 [r16/r16/r16/r16] (g/b/r/a) [unorm]
+
+debug vo/gpu/d3d11   qsv
+
+debug vo/gpu/d3d11   d3d11va_vld
+
+debug vo/gpu/d3d11   yuv420p12be
+
+debug vo/gpu/d3d11   yuv420p12 => 3 planes 2x2 16/-4 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv420p14be
+
+debug vo/gpu/d3d11   yuv420p14 => 3 planes 2x2 16/-2 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv422p12be
+
+debug vo/gpu/d3d11   yuv422p12 => 3 planes 2x1 16/-4 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv422p14be
+
+debug vo/gpu/d3d11   yuv422p14 => 3 planes 2x1 16/-2 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv444p12be
+
+debug vo/gpu/d3d11   yuv444p12 => 3 planes 1x1 16/-4 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv444p14be
+
+debug vo/gpu/d3d11   yuv444p14 => 3 planes 1x1 16/-2 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   gbrp12be
+
+debug vo/gpu/d3d11   gbrp12 => 3 planes 1x1 16/-4 [r16/r16/r16] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp14be
+
+debug vo/gpu/d3d11   gbrp14 => 3 planes 1x1 16/-2 [r16/r16/r16] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   yuvj411p => 3 planes 4x1 8/0 [r8/r8/r8] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   bayer_bggr8
+
+debug vo/gpu/d3d11   bayer_rggb8
+
+debug vo/gpu/d3d11   bayer_gbrg8
+
+debug vo/gpu/d3d11   bayer_grbg8
+
+debug vo/gpu/d3d11   bayer_bggr16
+
+debug vo/gpu/d3d11   bayer_bggr16be
+
+debug vo/gpu/d3d11   bayer_rggb16
+
+debug vo/gpu/d3d11   bayer_rggb16be
+
+debug vo/gpu/d3d11   bayer_gbrg16
+
+debug vo/gpu/d3d11   bayer_gbrg16be
+
+debug vo/gpu/d3d11   bayer_grbg16
+
+debug vo/gpu/d3d11   bayer_grbg16be
+
+debug vo/gpu/d3d11   yuv440p10 => 3 planes 1x2 16/-6 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv440p10be
+
+debug vo/gpu/d3d11   yuv440p12 => 3 planes 1x2 16/-4 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv440p12be
+
+debug vo/gpu/d3d11   ayuv64 => 1 planes 1x1 16/0 [rgba16] (argb) [unorm]
+
+debug vo/gpu/d3d11   ayuv64be
+
+debug vo/gpu/d3d11   p010be
+
+debug vo/gpu/d3d11   gbrap12be
+
+debug vo/gpu/d3d11   gbrap12 => 4 planes 1x1 16/-4 [r16/r16/r16/r16] (g/b/r/a) [unorm]
+
+debug vo/gpu/d3d11   gbrap10be
+
+debug vo/gpu/d3d11   gbrap10 => 4 planes 1x1 16/-6 [r16/r16/r16/r16] (g/b/r/a) [unorm]
+
+debug vo/gpu/d3d11   gray12be
+
+debug vo/gpu/d3d11   gray12 => 1 planes 1x1 16/-4 [r16] (r) [unorm]
+
+debug vo/gpu/d3d11   gray10be
+
+debug vo/gpu/d3d11   gray10 => 1 planes 1x1 16/-6 [r16] (r) [unorm]
+
+debug vo/gpu/d3d11   p016 => 2 planes 2x2 16/0 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   p016be
+
+debug vo/gpu/d3d11   gray9be
+
+debug vo/gpu/d3d11   gray9 => 1 planes 1x1 16/-7 [r16] (r) [unorm]
+
+debug vo/gpu/d3d11   gbrpf32be
+
+debug vo/gpu/d3d11   gbrpf32 => 3 planes 1x1 32/0 [r32f/r32f/r32f] (g/b/r) [float]
+
+debug vo/gpu/d3d11   gbrapf32be
+
+debug vo/gpu/d3d11   gbrapf32 => 4 planes 1x1 32/0 [r32f/r32f/r32f/r32f] (g/b/r/a) [float]
+
+debug vo/gpu/d3d11   opencl
+
+debug vo/gpu/d3d11   gray14be
+
+debug vo/gpu/d3d11   gray14 => 1 planes 1x1 16/-2 [r16] (r) [unorm]
+
+debug vo/gpu/d3d11   grayf32be
+
+debug vo/gpu/d3d11   grayf32 => 1 planes 1x1 32/0 [r32f] (r) [float]
+
+debug vo/gpu/d3d11   yuva422p12be
+
+debug vo/gpu/d3d11   yuva422p12 => 4 planes 2x1 16/-4 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   yuva444p12be
+
+debug vo/gpu/d3d11   yuva444p12 => 4 planes 1x1 16/-4 [r16/r16/r16/r16] (r/g/b/a) [unorm]
+
+debug vo/gpu/d3d11   nv24 => 2 planes 1x1 8/0 [r8/rg8] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   nv42 => 2 planes 1x1 8/0 [r8/rg8] (r/bg) [unorm]
+
+debug vo/gpu/d3d11   y210be
+
+debug vo/gpu/d3d11   y210
+
+debug vo/gpu/d3d11   x2rgb10be
+
+debug vo/gpu/d3d11   x2bgr10be
+
+debug vo/gpu/d3d11   p210be
+
+debug vo/gpu/d3d11   p210 => 2 planes 2x1 16/6 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   p410be
+
+debug vo/gpu/d3d11   p410 => 2 planes 1x1 16/6 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   p216be
+
+debug vo/gpu/d3d11   p216 => 2 planes 2x1 16/0 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   p416be
+
+debug vo/gpu/d3d11   p416 => 2 planes 1x1 16/0 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   vuya => 1 planes 1x1 8/0 [rgba8] (bgra) [unorm]
+
+debug vo/gpu/d3d11   rgbaf16be
+
+debug vo/gpu/d3d11   vuyx => 1 planes 1x1 8/0 [rgba8] (bgr) [unorm]
+
+debug vo/gpu/d3d11   p012 => 2 planes 2x2 16/4 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   p012be
+
+debug vo/gpu/d3d11   y212be
+
+debug vo/gpu/d3d11   y212
+
+debug vo/gpu/d3d11   xv30be
+
+debug vo/gpu/d3d11   xv30
+
+debug vo/gpu/d3d11   xv36be
+
+debug vo/gpu/d3d11   xv36 => 1 planes 1x1 16/4 [rgba16] (grb) [unorm]
+
+debug vo/gpu/d3d11   rgbf32be
+
+debug vo/gpu/d3d11   rgbf32
+
+debug vo/gpu/d3d11   rgbaf32be
+
+debug vo/gpu/d3d11   rgbaf32
+
+debug vo/gpu/d3d11   p212be
+
+debug vo/gpu/d3d11   p212 => 2 planes 2x1 16/4 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   p412be
+
+debug vo/gpu/d3d11   p412 => 2 planes 1x1 16/4 [r16/rg16] (r/gb) [unorm]
+
+debug vo/gpu/d3d11   gbrap14be
+
+debug vo/gpu/d3d11   gbrap14 => 4 planes 1x1 16/-2 [r16/r16/r16/r16] (g/b/r/a) [unorm]
+
+debug vo/gpu/d3d11   d3d12
+
+debug vo/gpu/d3d11   ayuv => 1 planes 1x1 8/0 [rgba8] (argb) [unorm]
+
+debug vo/gpu/d3d11   uyva => 1 planes 1x1 8/0 [rgba8] (grba) [unorm]
+
+debug vo/gpu/d3d11   vyu444
+
+debug vo/gpu/d3d11   v30xbe
+
+debug vo/gpu/d3d11   v30x
+
+debug vo/gpu/d3d11   rgbf16be
+
+debug vo/gpu/d3d11   rgbf16
+
+debug vo/gpu/d3d11   rgba128be
+
+debug vo/gpu/d3d11   rgba128
+
+debug vo/gpu/d3d11   rgb96be
+
+debug vo/gpu/d3d11   rgb96
+
+debug vo/gpu/d3d11   y216be
+
+debug vo/gpu/d3d11   y216
+
+debug vo/gpu/d3d11   xv48be
+
+debug vo/gpu/d3d11   xv48 => 1 planes 1x1 16/0 [rgba16] (grb) [unorm]
+
+debug vo/gpu/d3d11   gbrpf16be
+
+debug vo/gpu/d3d11   gbrpf16 => 3 planes 1x1 16/0 [r16hf/r16hf/r16hf] (g/b/r) [float]
+
+debug vo/gpu/d3d11   gbrapf16be
+
+debug vo/gpu/d3d11   gbrapf16 => 4 planes 1x1 16/0 [r16hf/r16hf/r16hf/r16hf] (g/b/r/a) [float]
+
+debug vo/gpu/d3d11   grayf16be
+
+debug vo/gpu/d3d11   grayf16 => 1 planes 1x1 16/0 [r16hf] (r) [float]
+
+debug vo/gpu/d3d11   amf
+
+debug vo/gpu/d3d11   gray32be
+
+debug vo/gpu/d3d11   gray32 => 1 planes 1x1 32/0 [r32ui] (r) [uint ]
+
+debug vo/gpu/d3d11   yaf32be
+
+debug vo/gpu/d3d11   yaf32 => 1 planes 1x1 32/0 [rg32f] (ra) [float]
+
+debug vo/gpu/d3d11   yaf16be
+
+debug vo/gpu/d3d11   yaf16 => 1 planes 1x1 16/0 [rg16hf] (ra) [float]
+
+debug vo/gpu/d3d11   gbrap32be
+
+debug vo/gpu/d3d11   gbrap32 => 4 planes 1x1 32/0 [r32ui/r32ui/r32ui/r32ui] (g/b/r/a) [uint ]
+
+debug vo/gpu/d3d11   yuv444p10msbbe
+
+debug vo/gpu/d3d11   yuv444p10msb => 3 planes 1x1 16/6 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   yuv444p12msbbe
+
+debug vo/gpu/d3d11   yuv444p12msb => 3 planes 1x1 16/4 [r16/r16/r16] (r/g/b) [unorm]
+
+debug vo/gpu/d3d11   gbrp10msbbe
+
+debug vo/gpu/d3d11   gbrp10msb => 3 planes 1x1 16/6 [r16/r16/r16] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   gbrp12msbbe
+
+debug vo/gpu/d3d11   gbrp12msb => 3 planes 1x1 16/4 [r16/r16/r16] (g/b/r) [unorm]
+
+debug vo/gpu/d3d11   ohcodec
+
+v vo/gpu Testing FBO format rgba16hf
+
+debug vo/gpu Resizing texture: 16x16
+
+v vo/gpu Using FBO format rgba16hf.
+
+debug global cache path: '' -> '-'
+
+v vo/gpu Resize: 681x326
+
+v vo/gpu Reported display depth: 8
+
+v vo/gpu Assuming 165.006567 FPS for display sync.
+
+v vd Container reported FPS: 30.022124
+
+v vd Codec list:
+
+v vd     h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+
+v vd     h264_qsv (h264) - H264 video (Intel Quick Sync Video acceleration)
+
+v vd     h264_amf (h264) - H264 AMD AMF video decoder
+
+v vd     h264_cuvid (h264) - Nvidia CUVID H264 decoder
+
+v vd Opening decoder h264
+
+v vd Looking at hwdec h264-d3d11va...
+
+v vo/gpu Loading hwdec drivers for format: 'd3d11'
+
+v vo/gpu Loading hwdec driver 'd3d11va'
+
+v vo/gpu Loading hwdec driver 'd3d11-egl'
+
+v vo/gpu Loading failed.
+
+v vd Trying hardware decoding via h264-d3d11va.
+
+v vd Requesting 4 threads for decoding.
+
+v vd Selected decoder: h264 - H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10
+
+v vf User filter list:
+
+v vf   (empty)
+
+v ad Codec list:
+
+v ad     aac - AAC (Advanced Audio Coding)
+
+v ad     aac_fixed (aac) - AAC (Advanced Audio Coding)
+
+v ad Opening decoder aac
+
+v ad Requesting 1 threads for decoding.
+
+v ad Selected decoder: aac - AAC (Advanced Audio Coding)
+
+v af User filter list:
+
+v af   (empty)
+
+v cplayer Starting playback...
+
+debug osd/libass ASS library version: 0x1704000 (runtime 0x1704000)
+
+v osd/libass libass API version: 0x1704000
+
+v osd/libass libass source: meson, commit: 0.17.4-29-gc425f6d7ec9ca7e5dfa3f8bbed29a6ddbf39a596
+
+v osd/libass Shaper: FriBidi 1.0.16 (SIMPLE) HarfBuzz-ng 14.2.0 (COMPLEX)
+
+v osd/libass Setting up fonts...
+
+v osd/libass Using font provider directwrite (with GDI)
+
+v osd/libass Done.
+
+v af [in] 44100Hz stereo 2ch floatp
+
+v af [userspeed] 44100Hz stereo 2ch floatp
+
+v af [userspeed] (disabled)
+
+v af [convert] 44100Hz stereo 2ch floatp
+
+v vd Pixel formats supported by decoder: vulkan cuda dxva2_vld d3d11va_vld d3d11 d3d12 vaapi yuv420p
+
+v vd Codec profile: High (0x64)
+
+v vd Requesting pixfmt 'd3d11' from decoder.
+
+debug ffmpeg/video h264: Decoder GUIDs reported as supported:
+
+debug ffmpeg/video h264: {ee27417f-5e28-4e65-beea-1d26b508adc9} 103 106
+
+debug ffmpeg/video h264: {bf22ad00-03ea-4690-8077-473346209b7e} 103 106
+
+debug ffmpeg/video h264: {1b81bea4-a0c7-11d3-b984-00c04f2e73c5} 103 106
+
+debug ffmpeg/video h264: {e07ec519-e651-4cd6-ac84-1370cceec851} 103 106
+
+debug ffmpeg/video h264: {bcc5db6d-a2b6-4af0-ace4-adb1f787bc89} 103 106
+
+debug ffmpeg/video h264: {1b81be94-a0c7-11d3-b984-00c04f2e73c5} 103 106
+
+debug ffmpeg/video h264: {1b81bea2-a0c7-11d3-b984-00c04f2e73c5} 103 106
+
+debug ffmpeg/video h264: {1b81be68-a0c7-11d3-b984-00c04f2e73c5} 100 103 106
+
+debug ffmpeg/video h264: {d79be8da-0cf1-4c81-b82a-69a4e236f43d} 103 106
+
+debug ffmpeg/video h264: {f9aaccbb-c2b6-4cfc-8779-5707b1760552} 103 106
+
+debug ffmpeg/video h264: {705b9d82-76cf-49d6-b7e6-ac8872db013c} 103 106
+
+debug ffmpeg/video h264: {c528916c-c0af-4645-8cb2-372b6d4adc2a} 100 103 106
+
+debug ffmpeg/video h264: {91cd2d6e-897b-4fa1-b0d7-51dc88010e0a} 100 103 106 107
+
+debug ffmpeg/video h264: {97688186-56a8-4094-b543-fc9daaa49f4b} 103 106
+
+debug ffmpeg/video h264: {1424d4dc-7cf5-4bb1-9cd7-b63717a72a6b} 103 106
+
+debug ffmpeg/video h264: {c346e8a3-cbed-4d27-87cc-a70eb4dc8c27} 103 106
+
+debug ffmpeg/video h264: {ffc79924-5eaf-4666-a736-06190f281443} 103 106
+
+debug ffmpeg/video h264: {464bdb3c-91c4-4e9b-896f-225496ac4ed6} 103 106
+
+debug ffmpeg/video h264: {9b31316b-f204-455d-8a8c-9345dca77c01} 103 106
+
+debug ffmpeg/video h264: {afe4285c-ab63-4b2d-8278-e6baacea2ce9} 103 106
+
+debug ffmpeg/video h264: {277de9c5-ed83-48dd-ab8f-ac2d24b22943} 103 106
+
+debug ffmpeg/video h264: {04c5ba10-4e9a-4b8e-8dbf-4f4b48afa27c} 103 106
+
+debug ffmpeg/video h264: {0acef8bc-285f-415d-ab22-7bf2527a3d2e} 103 106
+
+debug ffmpeg/video h264: {24d19fca-c5a2-4b8e-9f93-f8f6ef15c890} 103 106
+
+debug ffmpeg/video h264: {353aca91-d945-4c13-ae7e-469060fac8d8} 103 106
+
+debug ffmpeg/video h264: {28566328-f041-4466-8b14-8f5831e78f8b} 103 106
+
+debug ffmpeg/video h264: {6b4a94db-54fe-4ae1-9be4-7a7dad004600} 103 104 106
+
+debug ffmpeg/video h264: {b8b28e0c-ecab-4217-8c82-eaaa9755aaf0} 103 106
+
+debug ffmpeg/video h264: {8732ecfd-9747-4897-b42a-e534f9ff2b7a} 103 106
+
+debug ffmpeg/video h264: {e139b5ca-47b2-40e1-af1c-ad71a67a1836} 103 106 108
+
+debug ffmpeg/video h264: {056a6e36-f3a8-4d00-9663-7e9430358bf9} 103 106 107
+
+debug ffmpeg/video h264: {5415a68c-231e-46f4-878b-5e9a22e967e9} 103 106
+
+debug ffmpeg/video h264: {161be912-44c2-49c0-b61e-d946852b32a1} 103 106
+
+debug ffmpeg/video h264: {d6d6bc4f-d51a-4712-97e8-750917c860fd} 103 106
+
+debug ffmpeg/video h264: {7fef652d-3233-44df-acf7-ecfb584dab35} 103 106
+
+debug ffmpeg/video h264: {87b2ae39-c9a5-4c53-86b8-a52d7edba488} 103 106
+
+debug ffmpeg/video h264: {10e19ac8-bf39-4443-bec3-1b0cbfe4c7aa} 101 103 106
+
+debug ffmpeg/video h264: {2dec00c7-21ee-4bf8-8f0e-773f11f126a2} 103 106
+
+debug ffmpeg/video h264: {c35153a0-23c0-4a81-b3bb-6a1326f2b76b} 103 106
+
+debug ffmpeg/video h264: {a33fd0ec-a9d3-4c21-9276-c241cc90f6c7} 103 106
+
+debug ffmpeg/video h264: {310e59d2-7ea4-47bb-b319-500e78855336} 101 103 106
+
+debug ffmpeg/video h264: {036dff40-94a6-45b3-a0b3-71f0cdf35129} 103 106
+
+debug ffmpeg/video h264: {8c56eb1e-2b47-466f-8d33-7dbcd63f3df2} 103 106
+
+debug ffmpeg/video h264: {5b11d51b-2f4c-4452-bcc3-09f2a1160cc0} 103 106
+
+debug ffmpeg/video h264: {75fc75f7-c589-4a07-a25b-72e03b0383b3} 103 104 106
+
+debug ffmpeg/video h264: {107af0e0-ef1a-4d19-aba8-67a163073d13} 103 104 106
+
+debug ffmpeg/video h264: {9cc55490-e37c-4932-8684-4920f9f6409c} 103 104 106
+
+debug ffmpeg/video h264: {0bac4fe5-1532-4429-a854-f84de04953db} 103 104 106 107 108
+
+debug ffmpeg/video h264: {4008018f-f537-4b36-98cf-61af8a2c1a33} 100 103 106 107
+
+debug ffmpeg/video h264: {0dabeffa-4458-4602-bc03-0795659d617c} 100 101 103 104 106 107 108
+
+debug ffmpeg/video h264: {1a72925f-0c2c-4f15-96fb-b17d1473603f} 103 105 106
+
+debug ffmpeg/video h264: {55bcac81-f311-4093-a7d0-1cbc0b849bee} 103 104 105 106 107 108 109
+
+debug ffmpeg/video h264: {9798634d-fe9d-48e5-b4da-dbec45b3df01} 100 101 102 103 104 105 106 107 108 109
+
+debug ffmpeg/video h264: {e484dcb8-cac9-4859-99f5-5c0d45069089} 103 104 106 107 108
+
+debug ffmpeg/video h264: {41a5af96-e415-4b0c-9d03-907858e23e78} 100 103 106 107
+
+debug ffmpeg/video h264: {6a6a81ba-912a-485d-b57f-ccd2d37b8d94} 100 101 103 104 106 107 108
+
+debug ffmpeg/video h264: {e4e3cf5b-97d2-4658-aacb-366e3ee2ceee} 103 106
+
+debug ffmpeg/video h264: {fd9d9559-0fd3-4917-a9a7-07e714ee9ef9} 103 104 106
+
+debug ffmpeg/video h264: {0e4bc693-5d2c-4936-b125-aefe32b16d8a} 103 106
+
+debug ffmpeg/video h264: {2f08b5b1-dbc2-4d48-883a-4e7b8174cff6} 103 104 106
+
+debug ffmpeg/video h264: {5467807a-295d-445d-bd2e-cba8c2457c3d} 100 103 106 107
+
+debug ffmpeg/video h264: {ae0d4e15-2360-40a8-bf82-028e6a0dd827} 100 101 103 104 106 107 108
+
+debug ffmpeg/video h264: {8ff8a3aa-c456-4132-b6ef-69d9dd72571d} 103 105 106
+
+debug ffmpeg/video h264: {c23dd857-874b-423c-b6e0-82ceaa9b118a} 103 104 105 106 107 108 109
+
+debug ffmpeg/video h264: {5b08e35d-0c66-4c51-a6f1-89d00cb2c197} 100 101 102 103 104 105 106 107 108 109
+
+debug ffmpeg/video h264: {07cfaffb-5a2e-4b99-b62a-e4ca53b6d5aa} 103 106
+
+debug ffmpeg/video h264: {463707f8-a1d0-4585-876d-83aa6d60b89e} 103 106
+
+debug ffmpeg/video h264: {a4c749ef-6ecf-48aa-8448-50a7a1165ff7} 103 104 105 106
+
+debug ffmpeg/video h264: {76988a52-df13-419a-8e64-ffcf4a336cf5} 103 106
+
+debug ffmpeg/video h264: {68a21c7b-d58f-4e74-9993-e4b8172b19a0} 100 103 106
+
+debug ffmpeg/video h264: {80a3a7bd-89d8-4497-a2b8-2126af7e6eb8} 103 104 105 106
+
+debug ffmpeg/video h264: {1d5c4d76-b55a-4430-904c-3383a7ae3b16} 101 103 106
+
+debug ffmpeg/video h264: {a7f759dd-5f54-4d7f-8291-42e883c546fe} 103 104 105 106
+
+debug ffmpeg/video h264: {f34fa92f-dc79-474c-b0db-b7bd4522df77} 101 102 103 106
+
+debug ffmpeg/video h264: {b8be4ccb-cf53-46ba-8d59-d6b8a6da5d2a} 103 104 106
+
+debug ffmpeg/video h264: {ca44afc5-e1d0-42e6-9154-b127186d4d40} 103 106
+
+debug ffmpeg/video h264: {f9a16190-3fb4-4dc5-9846-c8751f83d6d7} 103 104 106
+
+debug ffmpeg/video h264: {50925b7b-e931-4978-a12a-586630f095f9} 103 106
+
+debug ffmpeg/video h264: {b69c20e0-2508-8790-0305-875499e0a2d0} 103 106
+
+debug ffmpeg/video h264: {49761bec-4b63-4349-a5ff-87ffdf088466} 103 106
+
+debug ffmpeg/video h264: Reinit context to 1920x1088, pix_fmt: d3d11
+
+info vd Using hardware decoding (d3d11va).
+
+v vd Decoder format: 1920x1080 d3d11[nv12] bt.709/bt.709/bt.1886/limited/auto CL=mpeg2/4/h264 crop=1920x1080+0+0 A=none
+
+v vf [in] 1920x1080 d3d11[nv12] bt.709/bt.709/bt.1886/limited/display CL=mpeg2/4/h264 crop=1920x1080+0+0 A=none
+
+v vf [userdeint] 1920x1080 d3d11[nv12] bt.709/bt.709/bt.1886/limited/display CL=mpeg2/4/h264 crop=1920x1080+0+0 A=none
+
+v vf [userdeint] (disabled)
+
+v vf [autovflip] 1920x1080 d3d11[nv12] bt.709/bt.709/bt.1886/limited/display CL=mpeg2/4/h264 crop=1920x1080+0+0 A=none
+
+v vf [autovflip] (disabled)
+
+v vf [autorotate] 1920x1080 d3d11[nv12] bt.709/bt.709/bt.1886/limited/display CL=mpeg2/4/h264 crop=1920x1080+0+0 A=none
+
+v vf [autorotate] (disabled)
+
+v vf [convert] 1920x1080 d3d11[nv12] bt.709/bt.709/bt.1886/limited/display CL=mpeg2/4/h264 crop=1920x1080+0+0 A=none
+
+v vo/gpu Loading hwdec drivers for format: 'd3d11'
+
+v vo/gpu Loading hwdec driver 'd3d11-egl'
+
+v vo/gpu Loading failed.
+
+debug hwupload looking at format d3d11/nv12
+
+debug hwupload   supports: nv12 p010 bgra x2bgr10 rgbaf16 vuyx yuyv422 y210 xv30 p012 y216 xv48 y212 xv36 yuv420p
+
+debug hwupload looking at format d3d11/p010
+
+debug hwupload   supports: nv12 p010 bgra x2bgr10 rgbaf16 vuyx yuyv422 y210 xv30 p012 y216 xv48 y212 xv36 yuv420p
+
+debug hwupload looking at format d3d11/bgra
+
+debug hwupload   supports: nv12 p010 bgra x2bgr10 rgbaf16 vuyx yuyv422 y210 xv30 p012 y216 xv48 y212 xv36 yuv420p
+
+debug hwupload looking at format d3d11/x2bgr10
+
+debug hwupload   supports: nv12 p010 bgra x2bgr10 rgbaf16 vuyx yuyv422 y210 xv30 p012 y216 xv48 y212 xv36 yuv420p
+
+debug hwupload looking at format d3d11/rgbaf16
+
+debug hwupload   supports: nv12 p010 bgra x2bgr10 rgbaf16 vuyx yuyv422 y210 xv30 p012 y216 xv48 y212 xv36 yuv420p
+
+debug hwupload looking at format d3d11/vuyx
+
+debug hwupload   not supported by VO
+
+debug hwupload looking at format d3d11/yuyv422
+
+debug hwupload   not supported by VO
+
+debug hwupload looking at format d3d11/y210
+
+debug hwupload   not supported by VO
+
+debug hwupload looking at format d3d11/xv30
+
+debug hwupload   not supported by VO
+
+debug hwupload looking at format d3d11/p012
+
+debug hwupload   not supported by VO
+
+debug hwupload looking at format d3d11/y216
+
+debug hwupload   not supported by VO
+
+debug hwupload looking at format d3d11/xv48
+
+debug hwupload   not supported by VO
+
+debug hwupload looking at format d3d11/y212
+
+debug hwupload   not supported by VO
+
+debug hwupload looking at format d3d11/xv36
+
+debug hwupload   not supported by VO
+
+debug hwupload looking at format d3d11/yuv420p
+
+debug hwupload   not supported by VO
+
+v vf [out] 1920x1080 d3d11[nv12] bt.709/bt.709/bt.1886/limited/display CL=mpeg2/4/h264 crop=1920x1080+0+0 A=none
+
+v ao Trying audio driver 'wasapi'
+
+v ao/wasapi requested format: 44100 Hz, stereo channels, floatp
+
+debug ao/wasapi Init wasapi
+
+debug ao/wasapi Find device ''
+
+v ao/wasapi No device specified. Selecting default.
+
+v ao/wasapi Selecting device '{e4c24386-c173-45ea-bae4-3260bd7ca506}' (耳机 (EDIFIER W860NB Pro))
+
+v ao/wasapi Monitoring changes in device {0.0.0.00000000}.{e4c24386-c173-45ea-bae4-3260bd7ca506}
+
+debug ao/wasapi Init wasapi thread
+
+debug ao/wasapi Activating pAudioClient interface
+
+debug ao/wasapi Probing formats
+
+v ao/wasapi Trying stereo float (32/32 bits) @ 48000hz (shared) -> ok
+
+v ao/wasapi Accepted as stereo float @ 48000hz -> stereo float (32/32 bits) @ 48000hz (shared)
+
+debug ao/wasapi Fixing format
+
+debug ao/wasapi IAudioClient::GetDevicePeriod
+
+v ao/wasapi Device period: default 10000 us, minimum 3000 us
+
+debug ao/wasapi IAudioClient::Initialize
+
+debug ao/wasapi IAudioClient::Initialize pRenderClient
+
+debug ao/wasapi IAudioClient::Initialize IAudioClient_SetEventHandle
+
+debug ao/wasapi IAudioClient::Initialize IAudioClient_GetBufferSize
+
+v ao/wasapi Buffer frame count: 1056 (22000 us)
+
+v ao/wasapi IAudioClock::GetFrequency gave a frequency of 384000.
+
+debug ao/wasapi IAudioClient::Initialize pAudioVolume
+
+debug ao/wasapi Entering dispatch loop
+
+debug ao/wasapi Init wasapi done
+
+v ao/wasapi device buffer: 1056 samples.
+
+v ao/wasapi using soft-buffer of 9600 samples.
+
+info cplayer AO: [wasapi] 48000Hz stereo 2ch float
+
+v cplayer AO: Description: Windows WASAPI audio output (event mode)
+
+v autoconvert inserting resampler
+
+v swresample format change, reinitializing resampler
+
+v swresample 44100Hz stereo floatp -> 48000Hz stereo float
+
+v af [out] 48000Hz stereo 2ch float
+
+info cplayer VO: [gpu] 1920x1080 d3d11[nv12]
+
+v cplayer VO: Description: Shader-based GPU Renderer
+
+v vo/gpu reconfig to 1920x1080 d3d11[nv12] bt.709/bt.709/bt.1886/limited/display CL=mpeg2/4/h264 crop=1920x1080+0+0 A=none
+
+debug vo/gpu max content size: 1920x1020
+
+debug vo/gpu monitor size: 1920x1080
+
+v vo/gpu Resize: 681x326
+
+v vo/gpu Window size: 681x326 (Borders: l=0 t=0 r=0 b=0)
+
+v vo/gpu Video source: 1920x1080 (1:1)
+
+v vo/gpu Video display: (0, 0) 1920x1080 -> (51, 0) 579x326
+
+v vo/gpu Video scale: 0.301563/0.301852
+
+v vo/gpu OSD borders: l=51 t=0 r=51 b=0
+
+v vo/gpu Video borders: l=51 t=0 r=51 b=0
+
+v vo/gpu Reported display depth: 8
+
+v vo/gpu Testing FBO format rgba16hf
+
+debug vo/gpu Resizing texture: 16x16
+
+v vo/gpu Using FBO format rgba16hf.
+
+warn cplayer Invalid video timestamp: 0.000000 -> 0.000000
+
+v vo/gpu Resize: 681x326
+
+v vo/gpu Window size: 681x326 (Borders: l=0 t=0 r=0 b=0)
+
+v vo/gpu Video source: 1920x1080 (1:1)
+
+v vo/gpu Video display: (0, 0) 1920x1080 -> (51, 0) 579x326
+
+v vo/gpu Video scale: 0.301563/0.301852
+
+v vo/gpu OSD borders: l=51 t=0 r=51 b=0
+
+v vo/gpu Video borders: l=51 t=0 r=51 b=0
+
+v vo/gpu Reported display depth: 8
+
+debug vo/gpu Resizing texture: 960x1080
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a vertex shader in 79253800ns
+
+v vo/gpu/d3d11 shaderc: 77794000ns, SPIRV-Cross: 376200ns, D3DCompile: 1083600ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) in vec2 vertex_position;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 vertex_texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(location=1) out vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  8] void main() {
+
+debug vo/gpu/d3d11 [  9] gl_Position = vec4(vertex_position, 1.0, 1.0);
+
+debug vo/gpu/d3d11 [ 10] texcoord0 = vertex_texcoord0;
+
+debug vo/gpu/d3d11 [ 11] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] static float4 gl_Position;
+
+debug vo/gpu/d3d11 [  2] static float2 _18;
+
+debug vo/gpu/d3d11 [  3] static float2 _27;
+
+debug vo/gpu/d3d11 [  4] static float2 _28;
+
+debug vo/gpu/d3d11 [  5]
+
+debug vo/gpu/d3d11 [  6] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [  7] {
+
+debug vo/gpu/d3d11 [  8]     float2 _18 : TEXCOORD0;
+
+debug vo/gpu/d3d11 [  9]     float2 _28 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 10] };
+
+debug vo/gpu/d3d11 [ 11]
+
+debug vo/gpu/d3d11 [ 12] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 13] {
+
+debug vo/gpu/d3d11 [ 14]     float2 _27 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 15]     float4 gl_Position : SV_Position;
+
+debug vo/gpu/d3d11 [ 16] };
+
+debug vo/gpu/d3d11 [ 17]
+
+debug vo/gpu/d3d11 [ 18] void vert_main()
+
+debug vo/gpu/d3d11 [ 19] {
+
+debug vo/gpu/d3d11 [ 20]     gl_Position = float4(_18, 1.0f, 1.0f);
+
+debug vo/gpu/d3d11 [ 21]     _27 = _28;
+
+debug vo/gpu/d3d11 [ 22]     gl_Position.y = -gl_Position.y;
+
+debug vo/gpu/d3d11 [ 23] }
+
+debug vo/gpu/d3d11 [ 24]
+
+debug vo/gpu/d3d11 [ 25] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 26] {
+
+debug vo/gpu/d3d11 [ 27]     _18 = stage_input._18;
+
+debug vo/gpu/d3d11 [ 28]     _28 = stage_input._28;
+
+debug vo/gpu/d3d11 [ 29]     vert_main();
+
+debug vo/gpu/d3d11 [ 30]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 31]     stage_output.gl_Position = gl_Position;
+
+debug vo/gpu/d3d11 [ 32]     stage_output._27 = _27;
+
+debug vo/gpu/d3d11 [ 33]     return stage_output;
+
+debug vo/gpu/d3d11 [ 34] }
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a fragment shader in 8253400ns
+
+v vo/gpu/d3d11 shaderc: 2842200ns, SPIRV-Cross: 333000ns, D3DCompile: 5078200ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) out vec4 out_color;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(std140, binding=0) uniform UBO {
+
+debug vo/gpu/d3d11 [  8] layout(offset=0) vec2 texture_size0;
+
+debug vo/gpu/d3d11 [  9] layout(offset=16) mat2 texture_rot0;
+
+debug vo/gpu/d3d11 [ 10] layout(offset=48) vec2 texture_off0;
+
+debug vo/gpu/d3d11 [ 11] layout(offset=56) vec2 pixel_size0;
+
+debug vo/gpu/d3d11 [ 12] };
+
+debug vo/gpu/d3d11 [ 13] layout(binding=0) uniform sampler2D lut;
+
+debug vo/gpu/d3d11 [ 14] layout(binding=1) uniform sampler2D texture0;
+
+debug vo/gpu/d3d11 [ 15] void main() {
+
+debug vo/gpu/d3d11 [ 16] vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 17] // upscaling plane 1
+
+debug vo/gpu/d3d11 [ 18] #undef tex
+
+debug vo/gpu/d3d11 [ 19] #undef texmap
+
+debug vo/gpu/d3d11 [ 20] #define tex texture0
+
+debug vo/gpu/d3d11 [ 21] #define texmap texmap0
+
+debug vo/gpu/d3d11 [ 22] vec2 pos = texcoord0;
+
+debug vo/gpu/d3d11 [ 23] vec2 size = texture_size0;
+
+debug vo/gpu/d3d11 [ 24] vec2 pt = pixel_size0;
+
+debug vo/gpu/d3d11 [ 25] // first pass
+
+debug vo/gpu/d3d11 [ 26] color = vec4(0.0);
+
+debug vo/gpu/d3d11 [ 27] {
+
+debug vo/gpu/d3d11 [ 28] vec2 dir = vec2(0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 29] pt *= dir;
+
+debug vo/gpu/d3d11 [ 30] float fcoord = dot(fract(pos * size - vec2(0.5)), dir);
+
+debug vo/gpu/d3d11 [ 31] vec2 base = pos - fcoord * pt - pt * vec2(2.0);
+
+debug vo/gpu/d3d11 [ 32] vec4 c;
+
+debug vo/gpu/d3d11 [ 33] float ypos = LUT_POS(fcoord, 256.0);
+
+debug vo/gpu/d3d11 [ 34] float weights[6];
+
+debug vo/gpu/d3d11 [ 35] c = texture(lut, vec2(0.250000, ypos));
+
+debug vo/gpu/d3d11 [ 36] weights[0] = c[0];
+
+debug vo/gpu/d3d11 [ 37] weights[1] = c[1];
+
+debug vo/gpu/d3d11 [ 38] weights[2] = c[2];
+
+debug vo/gpu/d3d11 [ 39] weights[3] = c[3];
+
+debug vo/gpu/d3d11 [ 40] c = texture(lut, vec2(0.750000, ypos));
+
+debug vo/gpu/d3d11 [ 41] weights[4] = c[0];
+
+debug vo/gpu/d3d11 [ 42] weights[5] = c[1];
+
+debug vo/gpu/d3d11 [ 43] // scaler samples
+
+debug vo/gpu/d3d11 [ 44] c = texture(tex, base + pt * vec2(0.0));
+
+debug vo/gpu/d3d11 [ 45] color += vec4(weights[0]) * c;
+
+debug vo/gpu/d3d11 [ 46] c = texture(tex, base + pt * vec2(1.0));
+
+debug vo/gpu/d3d11 [ 47] color += vec4(weights[1]) * c;
+
+debug vo/gpu/d3d11 [ 48] c = texture(tex, base + pt * vec2(2.0));
+
+debug vo/gpu/d3d11 [ 49] color += vec4(weights[2]) * c;
+
+debug vo/gpu/d3d11 [ 50] c = texture(tex, base + pt * vec2(3.0));
+
+debug vo/gpu/d3d11 [ 51] color += vec4(weights[3]) * c;
+
+debug vo/gpu/d3d11 [ 52] c = texture(tex, base + pt * vec2(4.0));
+
+debug vo/gpu/d3d11 [ 53] color += vec4(weights[4]) * c;
+
+debug vo/gpu/d3d11 [ 54] c = texture(tex, base + pt * vec2(5.0));
+
+debug vo/gpu/d3d11 [ 55] color += vec4(weights[5]) * c;
+
+debug vo/gpu/d3d11 [ 56] }
+
+debug vo/gpu/d3d11 [ 57] color *= 1.000000;
+
+debug vo/gpu/d3d11 [ 58] out_color = color;
+
+debug vo/gpu/d3d11 [ 59] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] cbuffer _21_23 : register(b0)
+
+debug vo/gpu/d3d11 [  2] {
+
+debug vo/gpu/d3d11 [  3]     float2 _23_m0 : packoffset(c0);
+
+debug vo/gpu/d3d11 [  4]     row_major float2x2 _23_m1 : packoffset(c1);
+
+debug vo/gpu/d3d11 [  5]     float2 _23_m2 : packoffset(c3);
+
+debug vo/gpu/d3d11 [  6]     float2 _23_m3 : packoffset(c3.z);
+
+debug vo/gpu/d3d11 [  7] };
+
+debug vo/gpu/d3d11 [  8]
+
+debug vo/gpu/d3d11 [  9] Texture2D<float4> _70 : register(t0);
+
+debug vo/gpu/d3d11 [ 10] SamplerState __70_sampler : register(s0);
+
+debug vo/gpu/d3d11 [ 11] Texture2D<float4> _112 : register(t1);
+
+debug vo/gpu/d3d11 [ 12] SamplerState __112_sampler : register(s1);
+
+debug vo/gpu/d3d11 [ 13]
+
+debug vo/gpu/d3d11 [ 14] static float2 _17;
+
+debug vo/gpu/d3d11 [ 15] static float4 _202;
+
+debug vo/gpu/d3d11 [ 16]
+
+debug vo/gpu/d3d11 [ 17] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [ 18] {
+
+debug vo/gpu/d3d11 [ 19]     float2 _17 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 20] };
+
+debug vo/gpu/d3d11 [ 21]
+
+debug vo/gpu/d3d11 [ 22] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 23] {
+
+debug vo/gpu/d3d11 [ 24]     float4 _202 : SV_Target0;
+
+debug vo/gpu/d3d11 [ 25] };
+
+debug vo/gpu/d3d11 [ 26]
+
+debug vo/gpu/d3d11 [ 27] void frag_main()
+
+debug vo/gpu/d3d11 [ 28] {
+
+debug vo/gpu/d3d11 [ 29]     float2 _38 = _23_m3 * float2(0.0f, 1.0f);
+
+debug vo/gpu/d3d11 [ 30]     float2 _47 = frac((_17 * _23_m0) - 0.5f.xx);
+
+debug vo/gpu/d3d11 [ 31]     float _49 = _47.y;
+
+debug vo/gpu/d3d11 [ 32]     float2 _55 = _17 - (_38 * _49);
+
+debug vo/gpu/d3d11 [ 33]     float2 _60 = _55 - (_23_m3 * float2(0.0f, 2.0f));
+
+debug vo/gpu/d3d11 [ 34]     float _65 = lerp(0.001953125f, 0.998046875f, _49);
+
+debug vo/gpu/d3d11 [ 35]     float4 _75 = _70.Sample(__70_sampler, float2(0.25f, _65));
+
+debug vo/gpu/d3d11 [ 36]     float4 _103 = _70.Sample(__70_sampler, float2(0.75f, _65));
+
+debug vo/gpu/d3d11 [ 37]     _202 = ((((((_75.x.xxxx * _112.Sample(__112_sampler, _60)) + (_75.y.xxxx * _112.Sample(__112_sampler, _60 + _38))) + (_75.z.xxxx * _112.Sample(__112_sampler, _55))) + (_75.w.xxxx * _112.Sample(__112_sampler, _60 + (_23_m3 * float2(0.0f, 3.0f))))) + (_103.x.xxxx * _112.Sample(__112_sampler, _60 + (_23_m3 * float2(0.0f, 4.0f))))) + (_103.y.xxxx * _112.Sample(__112_sampler, _60 + (_23_m3 * float2(0.0f, 5.0f))))) * 1.0f;
+
+debug vo/gpu/d3d11 [ 38] }
+
+debug vo/gpu/d3d11 [ 39]
+
+debug vo/gpu/d3d11 [ 40] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 41] {
+
+debug vo/gpu/d3d11 [ 42]     _17 = stage_input._17;
+
+debug vo/gpu/d3d11 [ 43]     frag_main();
+
+debug vo/gpu/d3d11 [ 44]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 45]     stage_output._202 = _202;
+
+debug vo/gpu/d3d11 [ 46]     return stage_output;
+
+debug vo/gpu/d3d11 [ 47] }
+
+debug vo/gpu Resizing texture: 1920x1080
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a vertex shader in 2474100ns
+
+v vo/gpu/d3d11 shaderc: 1321300ns, SPIRV-Cross: 112700ns, D3DCompile: 1040100ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) in vec2 vertex_position;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 vertex_texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(location=1) out vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  8] void main() {
+
+debug vo/gpu/d3d11 [  9] gl_Position = vec4(vertex_position, 1.0, 1.0);
+
+debug vo/gpu/d3d11 [ 10] texcoord0 = vertex_texcoord0;
+
+debug vo/gpu/d3d11 [ 11] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] static float4 gl_Position;
+
+debug vo/gpu/d3d11 [  2] static float2 _18;
+
+debug vo/gpu/d3d11 [  3] static float2 _27;
+
+debug vo/gpu/d3d11 [  4] static float2 _28;
+
+debug vo/gpu/d3d11 [  5]
+
+debug vo/gpu/d3d11 [  6] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [  7] {
+
+debug vo/gpu/d3d11 [  8]     float2 _18 : TEXCOORD0;
+
+debug vo/gpu/d3d11 [  9]     float2 _28 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 10] };
+
+debug vo/gpu/d3d11 [ 11]
+
+debug vo/gpu/d3d11 [ 12] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 13] {
+
+debug vo/gpu/d3d11 [ 14]     float2 _27 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 15]     float4 gl_Position : SV_Position;
+
+debug vo/gpu/d3d11 [ 16] };
+
+debug vo/gpu/d3d11 [ 17]
+
+debug vo/gpu/d3d11 [ 18] void vert_main()
+
+debug vo/gpu/d3d11 [ 19] {
+
+debug vo/gpu/d3d11 [ 20]     gl_Position = float4(_18, 1.0f, 1.0f);
+
+debug vo/gpu/d3d11 [ 21]     _27 = _28;
+
+debug vo/gpu/d3d11 [ 22]     gl_Position.y = -gl_Position.y;
+
+debug vo/gpu/d3d11 [ 23] }
+
+debug vo/gpu/d3d11 [ 24]
+
+debug vo/gpu/d3d11 [ 25] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 26] {
+
+debug vo/gpu/d3d11 [ 27]     _18 = stage_input._18;
+
+debug vo/gpu/d3d11 [ 28]     _28 = stage_input._28;
+
+debug vo/gpu/d3d11 [ 29]     vert_main();
+
+debug vo/gpu/d3d11 [ 30]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 31]     stage_output.gl_Position = gl_Position;
+
+debug vo/gpu/d3d11 [ 32]     stage_output._27 = _27;
+
+debug vo/gpu/d3d11 [ 33]     return stage_output;
+
+debug vo/gpu/d3d11 [ 34] }
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a fragment shader in 6971700ns
+
+v vo/gpu/d3d11 shaderc: 2878900ns, SPIRV-Cross: 316300ns, D3DCompile: 3776500ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) out vec4 out_color;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(std140, binding=0) uniform UBO {
+
+debug vo/gpu/d3d11 [  8] layout(offset=0) vec2 texture_size0;
+
+debug vo/gpu/d3d11 [  9] layout(offset=16) mat2 texture_rot0;
+
+debug vo/gpu/d3d11 [ 10] layout(offset=48) vec2 texture_off0;
+
+debug vo/gpu/d3d11 [ 11] layout(offset=56) vec2 pixel_size0;
+
+debug vo/gpu/d3d11 [ 12] };
+
+debug vo/gpu/d3d11 [ 13] layout(binding=0) uniform sampler2D lut;
+
+debug vo/gpu/d3d11 [ 14] layout(binding=1) uniform sampler2D texture0;
+
+debug vo/gpu/d3d11 [ 15] void main() {
+
+debug vo/gpu/d3d11 [ 16] vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 17] #undef tex
+
+debug vo/gpu/d3d11 [ 18] #undef texmap
+
+debug vo/gpu/d3d11 [ 19] #define tex texture0
+
+debug vo/gpu/d3d11 [ 20] #define texmap texmap0
+
+debug vo/gpu/d3d11 [ 21] vec2 pos = texcoord0;
+
+debug vo/gpu/d3d11 [ 22] vec2 size = texture_size0;
+
+debug vo/gpu/d3d11 [ 23] vec2 pt = pixel_size0;
+
+debug vo/gpu/d3d11 [ 24] color = vec4(0.0);
+
+debug vo/gpu/d3d11 [ 25] {
+
+debug vo/gpu/d3d11 [ 26] vec2 dir = vec2(1.0, 0.0);
+
+debug vo/gpu/d3d11 [ 27] pt *= dir;
+
+debug vo/gpu/d3d11 [ 28] float fcoord = dot(fract(pos * size - vec2(0.5)), dir);
+
+debug vo/gpu/d3d11 [ 29] vec2 base = pos - fcoord * pt - pt * vec2(2.0);
+
+debug vo/gpu/d3d11 [ 30] vec4 c;
+
+debug vo/gpu/d3d11 [ 31] float ypos = LUT_POS(fcoord, 256.0);
+
+debug vo/gpu/d3d11 [ 32] float weights[6];
+
+debug vo/gpu/d3d11 [ 33] c = texture(lut, vec2(0.250000, ypos));
+
+debug vo/gpu/d3d11 [ 34] weights[0] = c[0];
+
+debug vo/gpu/d3d11 [ 35] weights[1] = c[1];
+
+debug vo/gpu/d3d11 [ 36] weights[2] = c[2];
+
+debug vo/gpu/d3d11 [ 37] weights[3] = c[3];
+
+debug vo/gpu/d3d11 [ 38] c = texture(lut, vec2(0.750000, ypos));
+
+debug vo/gpu/d3d11 [ 39] weights[4] = c[0];
+
+debug vo/gpu/d3d11 [ 40] weights[5] = c[1];
+
+debug vo/gpu/d3d11 [ 41] // scaler samples
+
+debug vo/gpu/d3d11 [ 42] c = texture(tex, base + pt * vec2(0.0));
+
+debug vo/gpu/d3d11 [ 43] color += vec4(weights[0]) * c;
+
+debug vo/gpu/d3d11 [ 44] c = texture(tex, base + pt * vec2(1.0));
+
+debug vo/gpu/d3d11 [ 45] color += vec4(weights[1]) * c;
+
+debug vo/gpu/d3d11 [ 46] c = texture(tex, base + pt * vec2(2.0));
+
+debug vo/gpu/d3d11 [ 47] color += vec4(weights[2]) * c;
+
+debug vo/gpu/d3d11 [ 48] c = texture(tex, base + pt * vec2(3.0));
+
+debug vo/gpu/d3d11 [ 49] color += vec4(weights[3]) * c;
+
+debug vo/gpu/d3d11 [ 50] c = texture(tex, base + pt * vec2(4.0));
+
+debug vo/gpu/d3d11 [ 51] color += vec4(weights[4]) * c;
+
+debug vo/gpu/d3d11 [ 52] c = texture(tex, base + pt * vec2(5.0));
+
+debug vo/gpu/d3d11 [ 53] color += vec4(weights[5]) * c;
+
+debug vo/gpu/d3d11 [ 54] }
+
+debug vo/gpu/d3d11 [ 55] color.b = 0.000000;
+
+debug vo/gpu/d3d11 [ 56] color.a = 1.000000;
+
+debug vo/gpu/d3d11 [ 57] out_color = color;
+
+debug vo/gpu/d3d11 [ 58] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] cbuffer _21_23 : register(b0)
+
+debug vo/gpu/d3d11 [  2] {
+
+debug vo/gpu/d3d11 [  3]     float2 _23_m0 : packoffset(c0);
+
+debug vo/gpu/d3d11 [  4]     row_major float2x2 _23_m1 : packoffset(c1);
+
+debug vo/gpu/d3d11 [  5]     float2 _23_m2 : packoffset(c3);
+
+debug vo/gpu/d3d11 [  6]     float2 _23_m3 : packoffset(c3.z);
+
+debug vo/gpu/d3d11 [  7] };
+
+debug vo/gpu/d3d11 [  8]
+
+debug vo/gpu/d3d11 [  9] Texture2D<float4> _70 : register(t0);
+
+debug vo/gpu/d3d11 [ 10] SamplerState __70_sampler : register(s0);
+
+debug vo/gpu/d3d11 [ 11] Texture2D<float4> _112 : register(t1);
+
+debug vo/gpu/d3d11 [ 12] SamplerState __112_sampler : register(s1);
+
+debug vo/gpu/d3d11 [ 13]
+
+debug vo/gpu/d3d11 [ 14] static float2 _17;
+
+debug vo/gpu/d3d11 [ 15] static float4 _202;
+
+debug vo/gpu/d3d11 [ 16]
+
+debug vo/gpu/d3d11 [ 17] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [ 18] {
+
+debug vo/gpu/d3d11 [ 19]     float2 _17 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 20] };
+
+debug vo/gpu/d3d11 [ 21]
+
+debug vo/gpu/d3d11 [ 22] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 23] {
+
+debug vo/gpu/d3d11 [ 24]     float4 _202 : SV_Target0;
+
+debug vo/gpu/d3d11 [ 25] };
+
+debug vo/gpu/d3d11 [ 26]
+
+debug vo/gpu/d3d11 [ 27] void frag_main()
+
+debug vo/gpu/d3d11 [ 28] {
+
+debug vo/gpu/d3d11 [ 29]     float2 _38 = _23_m3 * float2(1.0f, 0.0f);
+
+debug vo/gpu/d3d11 [ 30]     float2 _47 = frac((_17 * _23_m0) - 0.5f.xx);
+
+debug vo/gpu/d3d11 [ 31]     float _49 = _47.x;
+
+debug vo/gpu/d3d11 [ 32]     float2 _55 = _17 - (_38 * _49);
+
+debug vo/gpu/d3d11 [ 33]     float2 _60 = _55 - (_23_m3 * float2(2.0f, 0.0f));
+
+debug vo/gpu/d3d11 [ 34]     float _65 = lerp(0.001953125f, 0.998046875f, _49);
+
+debug vo/gpu/d3d11 [ 35]     float4 _75 = _70.Sample(__70_sampler, float2(0.25f, _65));
+
+debug vo/gpu/d3d11 [ 36]     float4 _103 = _70.Sample(__70_sampler, float2(0.75f, _65));
+
+debug vo/gpu/d3d11 [ 37]     float4 _198 = (((((_75.x.xxxx * _112.Sample(__112_sampler, _60)) + (_75.y.xxxx * _112.Sample(__112_sampler, _60 + _38))) + (_75.z.xxxx * _112.Sample(__112_sampler, _55))) + (_75.w.xxxx * _112.Sample(__112_sampler, _60 + (_23_m3 * float2(3.0f, 0.0f))))) + (_103.x.xxxx * _112.Sample(__112_sampler, _60 + (_23_m3 * float2(4.0f, 0.0f))))) + (_103.y.xxxx * _112.Sample(__112_sampler, _60 + (_23_m3 * float2(5.0f, 0.0f))));
+
+debug vo/gpu/d3d11 [ 38]     _198.z = 0.0f;
+
+debug vo/gpu/d3d11 [ 39]     _198.w = 1.0f;
+
+debug vo/gpu/d3d11 [ 40]     _202 = _198;
+
+debug vo/gpu/d3d11 [ 41] }
+
+debug vo/gpu/d3d11 [ 42]
+
+debug vo/gpu/d3d11 [ 43] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 44] {
+
+debug vo/gpu/d3d11 [ 45]     _17 = stage_input._17;
+
+debug vo/gpu/d3d11 [ 46]     frag_main();
+
+debug vo/gpu/d3d11 [ 47]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 48]     stage_output._202 = _202;
+
+debug vo/gpu/d3d11 [ 49]     return stage_output;
+
+debug vo/gpu/d3d11 [ 50] }
+
+debug vo/gpu Resizing texture: 1920x1080
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a vertex shader in 2557600ns
+
+v vo/gpu/d3d11 shaderc: 1354800ns, SPIRV-Cross: 113500ns, D3DCompile: 1089300ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) in vec2 vertex_position;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 vertex_texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(location=1) out vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  8] layout(location=2) in vec2 vertex_texcoord1;
+
+debug vo/gpu/d3d11 [  9] layout(location=2) out vec2 texcoord1;
+
+debug vo/gpu/d3d11 [ 10] void main() {
+
+debug vo/gpu/d3d11 [ 11] gl_Position = vec4(vertex_position, 1.0, 1.0);
+
+debug vo/gpu/d3d11 [ 12] texcoord0 = vertex_texcoord0;
+
+debug vo/gpu/d3d11 [ 13] texcoord1 = vertex_texcoord1;
+
+debug vo/gpu/d3d11 [ 14] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] static float4 gl_Position;
+
+debug vo/gpu/d3d11 [  2] static float2 _18;
+
+debug vo/gpu/d3d11 [  3] static float2 _27;
+
+debug vo/gpu/d3d11 [  4] static float2 _28;
+
+debug vo/gpu/d3d11 [  5] static float2 _30;
+
+debug vo/gpu/d3d11 [  6] static float2 _31;
+
+debug vo/gpu/d3d11 [  7]
+
+debug vo/gpu/d3d11 [  8] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [  9] {
+
+debug vo/gpu/d3d11 [ 10]     float2 _18 : TEXCOORD0;
+
+debug vo/gpu/d3d11 [ 11]     float2 _28 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 12]     float2 _31 : TEXCOORD2;
+
+debug vo/gpu/d3d11 [ 13] };
+
+debug vo/gpu/d3d11 [ 14]
+
+debug vo/gpu/d3d11 [ 15] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 16] {
+
+debug vo/gpu/d3d11 [ 17]     float2 _27 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 18]     float2 _30 : TEXCOORD2;
+
+debug vo/gpu/d3d11 [ 19]     float4 gl_Position : SV_Position;
+
+debug vo/gpu/d3d11 [ 20] };
+
+debug vo/gpu/d3d11 [ 21]
+
+debug vo/gpu/d3d11 [ 22] void vert_main()
+
+debug vo/gpu/d3d11 [ 23] {
+
+debug vo/gpu/d3d11 [ 24]     gl_Position = float4(_18, 1.0f, 1.0f);
+
+debug vo/gpu/d3d11 [ 25]     _27 = _28;
+
+debug vo/gpu/d3d11 [ 26]     _30 = _31;
+
+debug vo/gpu/d3d11 [ 27]     gl_Position.y = -gl_Position.y;
+
+debug vo/gpu/d3d11 [ 28] }
+
+debug vo/gpu/d3d11 [ 29]
+
+debug vo/gpu/d3d11 [ 30] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 31] {
+
+debug vo/gpu/d3d11 [ 32]     _18 = stage_input._18;
+
+debug vo/gpu/d3d11 [ 33]     _28 = stage_input._28;
+
+debug vo/gpu/d3d11 [ 34]     _31 = stage_input._31;
+
+debug vo/gpu/d3d11 [ 35]     vert_main();
+
+debug vo/gpu/d3d11 [ 36]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 37]     stage_output.gl_Position = gl_Position;
+
+debug vo/gpu/d3d11 [ 38]     stage_output._27 = _27;
+
+debug vo/gpu/d3d11 [ 39]     stage_output._30 = _30;
+
+debug vo/gpu/d3d11 [ 40]     return stage_output;
+
+debug vo/gpu/d3d11 [ 41] }
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a fragment shader in 5621700ns
+
+v vo/gpu/d3d11 shaderc: 2266100ns, SPIRV-Cross: 233200ns, D3DCompile: 3122400ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) out vec4 out_color;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(location=2) in vec2 texcoord1;
+
+debug vo/gpu/d3d11 [  8] layout(std140, binding=0) uniform UBO {
+
+debug vo/gpu/d3d11 [  9] layout(offset=0) mat3 colormatrix;
+
+debug vo/gpu/d3d11 [ 10] layout(offset=48) vec3 colormatrix_c;
+
+debug vo/gpu/d3d11 [ 11] layout(offset=64) vec2 texture_size0;
+
+debug vo/gpu/d3d11 [ 12] layout(offset=80) mat2 texture_rot0;
+
+debug vo/gpu/d3d11 [ 13] layout(offset=112) vec2 texture_off0;
+
+debug vo/gpu/d3d11 [ 14] layout(offset=120) vec2 pixel_size0;
+
+debug vo/gpu/d3d11 [ 15] layout(offset=128) vec2 texture_size1;
+
+debug vo/gpu/d3d11 [ 16] layout(offset=144) mat2 texture_rot1;
+
+debug vo/gpu/d3d11 [ 17] layout(offset=176) vec2 texture_off1;
+
+debug vo/gpu/d3d11 [ 18] layout(offset=184) vec2 pixel_size1;
+
+debug vo/gpu/d3d11 [ 19] };
+
+debug vo/gpu/d3d11 [ 20] layout(binding=0) uniform sampler2D texture0;
+
+debug vo/gpu/d3d11 [ 21] layout(binding=1) uniform sampler2D texture1;
+
+debug vo/gpu/d3d11 [ 22] void main() {
+
+debug vo/gpu/d3d11 [ 23] vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 24] color.r = 1.000000 * vec4(texture(texture0, texcoord0)).r;
+
+debug vo/gpu/d3d11 [ 25] color.gb = 1.000000 * vec4(texture(texture1, texcoord1)).rg;
+
+debug vo/gpu/d3d11 [ 26] color = color.rgbr;
+
+debug vo/gpu/d3d11 [ 27] color.rgb = mat3(colormatrix) * color.rgb + colormatrix_c;
+
+debug vo/gpu/d3d11 [ 28] color.a = 1.0;
+
+debug vo/gpu/d3d11 [ 29] // scaler pre-conversion
+
+debug vo/gpu/d3d11 [ 30] // linearize
+
+debug vo/gpu/d3d11 [ 31] color.rgb = clamp(color.rgb, 0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 32] color.rgb = pow(color.rgb, vec3(2.4));
+
+debug vo/gpu/d3d11 [ 33] color.rgb *= vec3(1.0/1.000000);
+
+debug vo/gpu/d3d11 [ 34] // main scaling
+
+debug vo/gpu/d3d11 [ 35] out_color = color;
+
+debug vo/gpu/d3d11 [ 36] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] static float4 _145;
+
+debug vo/gpu/d3d11 [  2]
+
+debug vo/gpu/d3d11 [  3] cbuffer _47_49 : register(b0)
+
+debug vo/gpu/d3d11 [  4] {
+
+debug vo/gpu/d3d11 [  5]     row_major float3x3 _49_m0 : packoffset(c0);
+
+debug vo/gpu/d3d11 [  6]     float3 _49_m1 : packoffset(c3);
+
+debug vo/gpu/d3d11 [  7]     float2 _49_m2 : packoffset(c4);
+
+debug vo/gpu/d3d11 [  8]     row_major float2x2 _49_m3 : packoffset(c5);
+
+debug vo/gpu/d3d11 [  9]     float2 _49_m4 : packoffset(c7);
+
+debug vo/gpu/d3d11 [ 10]     float2 _49_m5 : packoffset(c7.z);
+
+debug vo/gpu/d3d11 [ 11]     float2 _49_m6 : packoffset(c8);
+
+debug vo/gpu/d3d11 [ 12]     row_major float2x2 _49_m7 : packoffset(c9);
+
+debug vo/gpu/d3d11 [ 13]     float2 _49_m8 : packoffset(c11);
+
+debug vo/gpu/d3d11 [ 14]     float2 _49_m9 : packoffset(c11.z);
+
+debug vo/gpu/d3d11 [ 15] };
+
+debug vo/gpu/d3d11 [ 16]
+
+debug vo/gpu/d3d11 [ 17] Texture2D<float4> _16 : register(t0);
+
+debug vo/gpu/d3d11 [ 18] SamplerState __16_sampler : register(s0);
+
+debug vo/gpu/d3d11 [ 19] Texture2D<float4> _29 : register(t1);
+
+debug vo/gpu/d3d11 [ 20] SamplerState __29_sampler : register(s1);
+
+debug vo/gpu/d3d11 [ 21]
+
+debug vo/gpu/d3d11 [ 22] static float2 _20;
+
+debug vo/gpu/d3d11 [ 23] static float2 _31;
+
+debug vo/gpu/d3d11 [ 24] static float4 _108;
+
+debug vo/gpu/d3d11 [ 25]
+
+debug vo/gpu/d3d11 [ 26] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [ 27] {
+
+debug vo/gpu/d3d11 [ 28]     float2 _20 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 29]     float2 _31 : TEXCOORD2;
+
+debug vo/gpu/d3d11 [ 30] };
+
+debug vo/gpu/d3d11 [ 31]
+
+debug vo/gpu/d3d11 [ 32] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 33] {
+
+debug vo/gpu/d3d11 [ 34]     float4 _108 : SV_Target0;
+
+debug vo/gpu/d3d11 [ 35] };
+
+debug vo/gpu/d3d11 [ 36]
+
+debug vo/gpu/d3d11 [ 37] void frag_main()
+
+debug vo/gpu/d3d11 [ 38] {
+
+debug vo/gpu/d3d11 [ 39]     float4 _111;
+
+debug vo/gpu/d3d11 [ 40]     _111.x = _16.Sample(__16_sampler, _20).x;
+
+debug vo/gpu/d3d11 [ 41]     float2 _35 = _29.Sample(__29_sampler, _31).xy * 1.0f;
+
+debug vo/gpu/d3d11 [ 42]     _111.y = _35.x;
+
+debug vo/gpu/d3d11 [ 43]     _111.z = _35.y;
+
+debug vo/gpu/d3d11 [ 44]     float4 _144 = float4(mul(_111.xyz, _49_m0) + _49_m1, 1.0f);
+
+debug vo/gpu/d3d11 [ 45]     float3 _79 = clamp(_144.xyz, 0.0f.xxx, 1.0f.xxx);
+
+debug vo/gpu/d3d11 [ 46]     float4 _125 = _144;
+
+debug vo/gpu/d3d11 [ 47]     _125.x = _79.x;
+
+debug vo/gpu/d3d11 [ 48]     _125.y = _79.y;
+
+debug vo/gpu/d3d11 [ 49]     _125.z = _79.z;
+
+debug vo/gpu/d3d11 [ 50]     float3 _90 = pow(_125.xyz, 2.400000095367431640625f.xxx);
+
+debug vo/gpu/d3d11 [ 51]     float4 _137 = _125;
+
+debug vo/gpu/d3d11 [ 52]     _137.x = _90.x;
+
+debug vo/gpu/d3d11 [ 53]     _137.y = _90.y;
+
+debug vo/gpu/d3d11 [ 54]     _137.z = _90.z;
+
+debug vo/gpu/d3d11 [ 55]     _108 = _137;
+
+debug vo/gpu/d3d11 [ 56] }
+
+debug vo/gpu/d3d11 [ 57]
+
+debug vo/gpu/d3d11 [ 58] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 59] {
+
+debug vo/gpu/d3d11 [ 60]     _20 = stage_input._20;
+
+debug vo/gpu/d3d11 [ 61]     _31 = stage_input._31;
+
+debug vo/gpu/d3d11 [ 62]     frag_main();
+
+debug vo/gpu/d3d11 [ 63]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 64]     stage_output._108 = _108;
+
+debug vo/gpu/d3d11 [ 65]     return stage_output;
+
+debug vo/gpu/d3d11 [ 66] }
+
+debug vo/gpu Resizing texture: 1920x326
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a vertex shader in 2372800ns
+
+v vo/gpu/d3d11 shaderc: 1234000ns, SPIRV-Cross: 106100ns, D3DCompile: 1032700ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) in vec2 vertex_position;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 vertex_texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(location=1) out vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  8] void main() {
+
+debug vo/gpu/d3d11 [  9] gl_Position = vec4(vertex_position, 1.0, 1.0);
+
+debug vo/gpu/d3d11 [ 10] texcoord0 = vertex_texcoord0;
+
+debug vo/gpu/d3d11 [ 11] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] static float4 gl_Position;
+
+debug vo/gpu/d3d11 [  2] static float2 _18;
+
+debug vo/gpu/d3d11 [  3] static float2 _27;
+
+debug vo/gpu/d3d11 [  4] static float2 _28;
+
+debug vo/gpu/d3d11 [  5]
+
+debug vo/gpu/d3d11 [  6] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [  7] {
+
+debug vo/gpu/d3d11 [  8]     float2 _18 : TEXCOORD0;
+
+debug vo/gpu/d3d11 [  9]     float2 _28 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 10] };
+
+debug vo/gpu/d3d11 [ 11]
+
+debug vo/gpu/d3d11 [ 12] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 13] {
+
+debug vo/gpu/d3d11 [ 14]     float2 _27 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 15]     float4 gl_Position : SV_Position;
+
+debug vo/gpu/d3d11 [ 16] };
+
+debug vo/gpu/d3d11 [ 17]
+
+debug vo/gpu/d3d11 [ 18] void vert_main()
+
+debug vo/gpu/d3d11 [ 19] {
+
+debug vo/gpu/d3d11 [ 20]     gl_Position = float4(_18, 1.0f, 1.0f);
+
+debug vo/gpu/d3d11 [ 21]     _27 = _28;
+
+debug vo/gpu/d3d11 [ 22]     gl_Position.y = -gl_Position.y;
+
+debug vo/gpu/d3d11 [ 23] }
+
+debug vo/gpu/d3d11 [ 24]
+
+debug vo/gpu/d3d11 [ 25] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 26] {
+
+debug vo/gpu/d3d11 [ 27]     _18 = stage_input._18;
+
+debug vo/gpu/d3d11 [ 28]     _28 = stage_input._28;
+
+debug vo/gpu/d3d11 [ 29]     vert_main();
+
+debug vo/gpu/d3d11 [ 30]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 31]     stage_output.gl_Position = gl_Position;
+
+debug vo/gpu/d3d11 [ 32]     stage_output._27 = _27;
+
+debug vo/gpu/d3d11 [ 33]     return stage_output;
+
+debug vo/gpu/d3d11 [ 34] }
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a fragment shader in 9346600ns
+
+v vo/gpu/d3d11 shaderc: 3187500ns, SPIRV-Cross: 346100ns, D3DCompile: 5813000ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) out vec4 out_color;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(std140, binding=0) uniform UBO {
+
+debug vo/gpu/d3d11 [  8] layout(offset=0) vec2 texture_size0;
+
+debug vo/gpu/d3d11 [  9] layout(offset=16) mat2 texture_rot0;
+
+debug vo/gpu/d3d11 [ 10] layout(offset=48) vec2 texture_off0;
+
+debug vo/gpu/d3d11 [ 11] layout(offset=56) vec2 pixel_size0;
+
+debug vo/gpu/d3d11 [ 12] };
+
+debug vo/gpu/d3d11 [ 13] layout(binding=0) uniform sampler2D lut;
+
+debug vo/gpu/d3d11 [ 14] layout(binding=1) uniform sampler2D texture0;
+
+debug vo/gpu/d3d11 [ 15] void main() {
+
+debug vo/gpu/d3d11 [ 16] vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 17] #undef tex
+
+debug vo/gpu/d3d11 [ 18] #undef texmap
+
+debug vo/gpu/d3d11 [ 19] #define tex texture0
+
+debug vo/gpu/d3d11 [ 20] #define texmap texmap0
+
+debug vo/gpu/d3d11 [ 21] vec2 pos = texcoord0;
+
+debug vo/gpu/d3d11 [ 22] vec2 size = texture_size0;
+
+debug vo/gpu/d3d11 [ 23] vec2 pt = pixel_size0;
+
+debug vo/gpu/d3d11 [ 24] // first pass
+
+debug vo/gpu/d3d11 [ 25] color = vec4(0.0);
+
+debug vo/gpu/d3d11 [ 26] {
+
+debug vo/gpu/d3d11 [ 27] vec2 dir = vec2(0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 28] pt *= dir;
+
+debug vo/gpu/d3d11 [ 29] float fcoord = dot(fract(pos * size - vec2(0.5)), dir);
+
+debug vo/gpu/d3d11 [ 30] vec2 base = pos - fcoord * pt - pt * vec2(3.0);
+
+debug vo/gpu/d3d11 [ 31] vec4 c;
+
+debug vo/gpu/d3d11 [ 32] float ypos = LUT_POS(fcoord, 256.0);
+
+debug vo/gpu/d3d11 [ 33] float weights[8];
+
+debug vo/gpu/d3d11 [ 34] c = texture(lut, vec2(0.250000, ypos));
+
+debug vo/gpu/d3d11 [ 35] weights[0] = c[0];
+
+debug vo/gpu/d3d11 [ 36] weights[1] = c[1];
+
+debug vo/gpu/d3d11 [ 37] weights[2] = c[2];
+
+debug vo/gpu/d3d11 [ 38] weights[3] = c[3];
+
+debug vo/gpu/d3d11 [ 39] c = texture(lut, vec2(0.750000, ypos));
+
+debug vo/gpu/d3d11 [ 40] weights[4] = c[0];
+
+debug vo/gpu/d3d11 [ 41] weights[5] = c[1];
+
+debug vo/gpu/d3d11 [ 42] weights[6] = c[2];
+
+debug vo/gpu/d3d11 [ 43] weights[7] = c[3];
+
+debug vo/gpu/d3d11 [ 44] // scaler samples
+
+debug vo/gpu/d3d11 [ 45] c = texture(tex, base + pt * vec2(0.0));
+
+debug vo/gpu/d3d11 [ 46] color += vec4(weights[0]) * c;
+
+debug vo/gpu/d3d11 [ 47] c = texture(tex, base + pt * vec2(1.0));
+
+debug vo/gpu/d3d11 [ 48] color += vec4(weights[1]) * c;
+
+debug vo/gpu/d3d11 [ 49] c = texture(tex, base + pt * vec2(2.0));
+
+debug vo/gpu/d3d11 [ 50] color += vec4(weights[2]) * c;
+
+debug vo/gpu/d3d11 [ 51] c = texture(tex, base + pt * vec2(3.0));
+
+debug vo/gpu/d3d11 [ 52] color += vec4(weights[3]) * c;
+
+debug vo/gpu/d3d11 [ 53] c = texture(tex, base + pt * vec2(4.0));
+
+debug vo/gpu/d3d11 [ 54] color += vec4(weights[4]) * c;
+
+debug vo/gpu/d3d11 [ 55] c = texture(tex, base + pt * vec2(5.0));
+
+debug vo/gpu/d3d11 [ 56] color += vec4(weights[5]) * c;
+
+debug vo/gpu/d3d11 [ 57] c = texture(tex, base + pt * vec2(6.0));
+
+debug vo/gpu/d3d11 [ 58] color += vec4(weights[6]) * c;
+
+debug vo/gpu/d3d11 [ 59] c = texture(tex, base + pt * vec2(7.0));
+
+debug vo/gpu/d3d11 [ 60] color += vec4(weights[7]) * c;
+
+debug vo/gpu/d3d11 [ 61] }
+
+debug vo/gpu/d3d11 [ 62] color *= 1.000000;
+
+debug vo/gpu/d3d11 [ 63] out_color = color;
+
+debug vo/gpu/d3d11 [ 64] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] cbuffer _21_23 : register(b0)
+
+debug vo/gpu/d3d11 [  2] {
+
+debug vo/gpu/d3d11 [  3]     float2 _23_m0 : packoffset(c0);
+
+debug vo/gpu/d3d11 [  4]     row_major float2x2 _23_m1 : packoffset(c1);
+
+debug vo/gpu/d3d11 [  5]     float2 _23_m2 : packoffset(c3);
+
+debug vo/gpu/d3d11 [  6]     float2 _23_m3 : packoffset(c3.z);
+
+debug vo/gpu/d3d11 [  7] };
+
+debug vo/gpu/d3d11 [  8]
+
+debug vo/gpu/d3d11 [  9] Texture2D<float4> _70 : register(t0);
+
+debug vo/gpu/d3d11 [ 10] SamplerState __70_sampler : register(s0);
+
+debug vo/gpu/d3d11 [ 11] Texture2D<float4> _120 : register(t1);
+
+debug vo/gpu/d3d11 [ 12] SamplerState __120_sampler : register(s1);
+
+debug vo/gpu/d3d11 [ 13]
+
+debug vo/gpu/d3d11 [ 14] static float2 _17;
+
+debug vo/gpu/d3d11 [ 15] static float4 _240;
+
+debug vo/gpu/d3d11 [ 16]
+
+debug vo/gpu/d3d11 [ 17] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [ 18] {
+
+debug vo/gpu/d3d11 [ 19]     float2 _17 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 20] };
+
+debug vo/gpu/d3d11 [ 21]
+
+debug vo/gpu/d3d11 [ 22] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 23] {
+
+debug vo/gpu/d3d11 [ 24]     float4 _240 : SV_Target0;
+
+debug vo/gpu/d3d11 [ 25] };
+
+debug vo/gpu/d3d11 [ 26]
+
+debug vo/gpu/d3d11 [ 27] void frag_main()
+
+debug vo/gpu/d3d11 [ 28] {
+
+debug vo/gpu/d3d11 [ 29]     float2 _38 = _23_m3 * float2(0.0f, 1.0f);
+
+debug vo/gpu/d3d11 [ 30]     float2 _47 = frac((_17 * _23_m0) - 0.5f.xx);
+
+debug vo/gpu/d3d11 [ 31]     float _49 = _47.y;
+
+debug vo/gpu/d3d11 [ 32]     float2 _55 = _17 - (_38 * _49);
+
+debug vo/gpu/d3d11 [ 33]     float2 _60 = _55 - (_23_m3 * float2(0.0f, 3.0f));
+
+debug vo/gpu/d3d11 [ 34]     float _65 = lerp(0.001953125f, 0.998046875f, _49);
+
+debug vo/gpu/d3d11 [ 35]     float4 _75 = _70.Sample(__70_sampler, float2(0.25f, _65));
+
+debug vo/gpu/d3d11 [ 36]     float4 _103 = _70.Sample(__70_sampler, float2(0.75f, _65));
+
+debug vo/gpu/d3d11 [ 37]     _240 = ((((((((_75.x.xxxx * _120.Sample(__120_sampler, _60)) + (_75.y.xxxx * _120.Sample(__120_sampler, _60 + _38))) + (_75.z.xxxx * _120.Sample(__120_sampler, _60 + (_23_m3 * float2(0.0f, 2.0f))))) + (_75.w.xxxx * _120.Sample(__120_sampler, _55))) + (_103.x.xxxx * _120.Sample(__120_sampler, _60 + (_23_m3 * float2(0.0f, 4.0f))))) + (_103.y.xxxx * _120.Sample(__120_sampler, _60 + (_23_m3 * float2(0.0f, 5.0f))))) + (_103.z.xxxx * _120.Sample(__120_sampler, _60 + (_23_m3 * float2(0.0f, 6.0f))))) + (_103.w.xxxx * _120.Sample(__120_sampler, _60 + (_23_m3 * float2(0.0f, 7.0f))))) * 1.0f;
+
+debug vo/gpu/d3d11 [ 38] }
+
+debug vo/gpu/d3d11 [ 39]
+
+debug vo/gpu/d3d11 [ 40] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 41] {
+
+debug vo/gpu/d3d11 [ 42]     _17 = stage_input._17;
+
+debug vo/gpu/d3d11 [ 43]     frag_main();
+
+debug vo/gpu/d3d11 [ 44]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 45]     stage_output._240 = _240;
+
+debug vo/gpu/d3d11 [ 46]     return stage_output;
+
+debug vo/gpu/d3d11 [ 47] }
+
+v vo/gpu Dither to 8.
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a vertex shader in 2510000ns
+
+v vo/gpu/d3d11 shaderc: 1323900ns, SPIRV-Cross: 113600ns, D3DCompile: 1072500ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) in vec2 vertex_position;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 vertex_texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(location=1) out vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  8] void main() {
+
+debug vo/gpu/d3d11 [  9] gl_Position = vec4(vertex_position, 1.0, 1.0);
+
+debug vo/gpu/d3d11 [ 10] texcoord0 = vertex_texcoord0;
+
+debug vo/gpu/d3d11 [ 11] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] static float4 gl_Position;
+
+debug vo/gpu/d3d11 [  2] static float2 _18;
+
+debug vo/gpu/d3d11 [  3] static float2 _27;
+
+debug vo/gpu/d3d11 [  4] static float2 _28;
+
+debug vo/gpu/d3d11 [  5]
+
+debug vo/gpu/d3d11 [  6] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [  7] {
+
+debug vo/gpu/d3d11 [  8]     float2 _18 : TEXCOORD0;
+
+debug vo/gpu/d3d11 [  9]     float2 _28 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 10] };
+
+debug vo/gpu/d3d11 [ 11]
+
+debug vo/gpu/d3d11 [ 12] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 13] {
+
+debug vo/gpu/d3d11 [ 14]     float2 _27 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 15]     float4 gl_Position : SV_Position;
+
+debug vo/gpu/d3d11 [ 16] };
+
+debug vo/gpu/d3d11 [ 17]
+
+debug vo/gpu/d3d11 [ 18] void vert_main()
+
+debug vo/gpu/d3d11 [ 19] {
+
+debug vo/gpu/d3d11 [ 20]     gl_Position = float4(_18, 1.0f, 1.0f);
+
+debug vo/gpu/d3d11 [ 21]     _27 = _28;
+
+debug vo/gpu/d3d11 [ 22]     gl_Position.y = -gl_Position.y;
+
+debug vo/gpu/d3d11 [ 23] }
+
+debug vo/gpu/d3d11 [ 24]
+
+debug vo/gpu/d3d11 [ 25] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 26] {
+
+debug vo/gpu/d3d11 [ 27]     _18 = stage_input._18;
+
+debug vo/gpu/d3d11 [ 28]     _28 = stage_input._28;
+
+debug vo/gpu/d3d11 [ 29]     vert_main();
+
+debug vo/gpu/d3d11 [ 30]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 31]     stage_output.gl_Position = gl_Position;
+
+debug vo/gpu/d3d11 [ 32]     stage_output._27 = _27;
+
+debug vo/gpu/d3d11 [ 33]     return stage_output;
+
+debug vo/gpu/d3d11 [ 34] }
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a fragment shader in 14445500ns
+
+v vo/gpu/d3d11 shaderc: 4245100ns, SPIRV-Cross: 471300ns, D3DCompile: 9729100ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) out vec4 out_color;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 texcoord0;
+
+debug vo/gpu/d3d11 [  7] layout(std140, binding=0) uniform UBO {
+
+debug vo/gpu/d3d11 [  8] layout(offset=0) vec3 src_luma;
+
+debug vo/gpu/d3d11 [  9] layout(offset=16) vec3 dst_luma;
+
+debug vo/gpu/d3d11 [ 10] layout(offset=32) vec2 texture_size0;
+
+debug vo/gpu/d3d11 [ 11] layout(offset=48) mat2 texture_rot0;
+
+debug vo/gpu/d3d11 [ 12] layout(offset=80) vec2 texture_off0;
+
+debug vo/gpu/d3d11 [ 13] layout(offset=88) vec2 pixel_size0;
+
+debug vo/gpu/d3d11 [ 14] };
+
+debug vo/gpu/d3d11 [ 15] layout(binding=0) uniform sampler2D lut;
+
+debug vo/gpu/d3d11 [ 16] layout(binding=1) uniform sampler2D dither;
+
+debug vo/gpu/d3d11 [ 17] layout(binding=2) uniform sampler2D texture0;
+
+debug vo/gpu/d3d11 [ 18] void main() {
+
+debug vo/gpu/d3d11 [ 19] vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 20] #undef tex
+
+debug vo/gpu/d3d11 [ 21] #undef texmap
+
+debug vo/gpu/d3d11 [ 22] #define tex texture0
+
+debug vo/gpu/d3d11 [ 23] #define texmap texmap0
+
+debug vo/gpu/d3d11 [ 24] vec2 pos = texcoord0;
+
+debug vo/gpu/d3d11 [ 25] vec2 size = texture_size0;
+
+debug vo/gpu/d3d11 [ 26] vec2 pt = pixel_size0;
+
+debug vo/gpu/d3d11 [ 27] color = vec4(0.0);
+
+debug vo/gpu/d3d11 [ 28] {
+
+debug vo/gpu/d3d11 [ 29] vec2 dir = vec2(1.0, 0.0);
+
+debug vo/gpu/d3d11 [ 30] pt *= dir;
+
+debug vo/gpu/d3d11 [ 31] float fcoord = dot(fract(pos * size - vec2(0.5)), dir);
+
+debug vo/gpu/d3d11 [ 32] vec2 base = pos - fcoord * pt - pt * vec2(3.0);
+
+debug vo/gpu/d3d11 [ 33] vec4 c;
+
+debug vo/gpu/d3d11 [ 34] float ypos = LUT_POS(fcoord, 256.0);
+
+debug vo/gpu/d3d11 [ 35] float weights[8];
+
+debug vo/gpu/d3d11 [ 36] c = texture(lut, vec2(0.250000, ypos));
+
+debug vo/gpu/d3d11 [ 37] weights[0] = c[0];
+
+debug vo/gpu/d3d11 [ 38] weights[1] = c[1];
+
+debug vo/gpu/d3d11 [ 39] weights[2] = c[2];
+
+debug vo/gpu/d3d11 [ 40] weights[3] = c[3];
+
+debug vo/gpu/d3d11 [ 41] c = texture(lut, vec2(0.750000, ypos));
+
+debug vo/gpu/d3d11 [ 42] weights[4] = c[0];
+
+debug vo/gpu/d3d11 [ 43] weights[5] = c[1];
+
+debug vo/gpu/d3d11 [ 44] weights[6] = c[2];
+
+debug vo/gpu/d3d11 [ 45] weights[7] = c[3];
+
+debug vo/gpu/d3d11 [ 46] // scaler samples
+
+debug vo/gpu/d3d11 [ 47] c = texture(tex, base + pt * vec2(0.0));
+
+debug vo/gpu/d3d11 [ 48] color += vec4(weights[0]) * c;
+
+debug vo/gpu/d3d11 [ 49] c = texture(tex, base + pt * vec2(1.0));
+
+debug vo/gpu/d3d11 [ 50] color += vec4(weights[1]) * c;
+
+debug vo/gpu/d3d11 [ 51] c = texture(tex, base + pt * vec2(2.0));
+
+debug vo/gpu/d3d11 [ 52] color += vec4(weights[2]) * c;
+
+debug vo/gpu/d3d11 [ 53] c = texture(tex, base + pt * vec2(3.0));
+
+debug vo/gpu/d3d11 [ 54] color += vec4(weights[3]) * c;
+
+debug vo/gpu/d3d11 [ 55] c = texture(tex, base + pt * vec2(4.0));
+
+debug vo/gpu/d3d11 [ 56] color += vec4(weights[4]) * c;
+
+debug vo/gpu/d3d11 [ 57] c = texture(tex, base + pt * vec2(5.0));
+
+debug vo/gpu/d3d11 [ 58] color += vec4(weights[5]) * c;
+
+debug vo/gpu/d3d11 [ 59] c = texture(tex, base + pt * vec2(6.0));
+
+debug vo/gpu/d3d11 [ 60] color += vec4(weights[6]) * c;
+
+debug vo/gpu/d3d11 [ 61] c = texture(tex, base + pt * vec2(7.0));
+
+debug vo/gpu/d3d11 [ 62] color += vec4(weights[7]) * c;
+
+debug vo/gpu/d3d11 [ 63] }
+
+debug vo/gpu/d3d11 [ 64] color.a = 1.000000;
+
+debug vo/gpu/d3d11 [ 65] // scaler post-conversion
+
+debug vo/gpu/d3d11 [ 66] // color mapping
+
+debug vo/gpu/d3d11 [ 67] color.rgb *= vec3(1.000000);
+
+debug vo/gpu/d3d11 [ 68] color.rgb *= vec3(1.000000);
+
+debug vo/gpu/d3d11 [ 69] // delinearize
+
+debug vo/gpu/d3d11 [ 70] color.rgb = clamp(color.rgb, 0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 71] color.rgb *= vec3(1.000000);
+
+debug vo/gpu/d3d11 [ 72] color.rgb = pow(color.rgb, vec3(1.0/2.4));
+
+debug vo/gpu/d3d11 [ 73] // dithering
+
+debug vo/gpu/d3d11 [ 74] vec2 dither_coord = vec2(gl_FragCoord.x, 0.0 + 1.000000 * gl_FragCoord.y);vec2 dither_pos = dither_coord * 1.0/64.0;
+
+debug vo/gpu/d3d11 [ 75] float dither_value = texture(dither, dither_pos).r;
+
+debug vo/gpu/d3d11 [ 76] color = floor(color * 255.0 + dither_value + 0.5 / 4096.0) * 1.0/255.0;
+
+debug vo/gpu/d3d11 [ 77] out_color = color;
+
+debug vo/gpu/d3d11 [ 78] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] cbuffer _22_24 : register(b0)
+
+debug vo/gpu/d3d11 [  2] {
+
+debug vo/gpu/d3d11 [  3]     float3 _24_m0 : packoffset(c0);
+
+debug vo/gpu/d3d11 [  4]     float3 _24_m1 : packoffset(c1);
+
+debug vo/gpu/d3d11 [  5]     float2 _24_m2 : packoffset(c2);
+
+debug vo/gpu/d3d11 [  6]     row_major float2x2 _24_m3 : packoffset(c3);
+
+debug vo/gpu/d3d11 [  7]     float2 _24_m4 : packoffset(c5);
+
+debug vo/gpu/d3d11 [  8]     float2 _24_m5 : packoffset(c5.z);
+
+debug vo/gpu/d3d11 [  9] };
+
+debug vo/gpu/d3d11 [ 10]
+
+debug vo/gpu/d3d11 [ 11] Texture2D<float4> _71 : register(t0);
+
+debug vo/gpu/d3d11 [ 12] SamplerState __71_sampler : register(s0);
+
+debug vo/gpu/d3d11 [ 13] Texture2D<float4> _121 : register(t2);
+
+debug vo/gpu/d3d11 [ 14] SamplerState __121_sampler : register(s2);
+
+debug vo/gpu/d3d11 [ 15] Texture2D<float4> _307 : register(t1);
+
+debug vo/gpu/d3d11 [ 16] SamplerState __307_sampler : register(s1);
+
+debug vo/gpu/d3d11 [ 17]
+
+debug vo/gpu/d3d11 [ 18] static float4 gl_FragCoord;
+
+debug vo/gpu/d3d11 [ 19] static float2 _17;
+
+debug vo/gpu/d3d11 [ 20] static float4 _326;
+
+debug vo/gpu/d3d11 [ 21]
+
+debug vo/gpu/d3d11 [ 22] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [ 23] {
+
+debug vo/gpu/d3d11 [ 24]     float2 _17 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 25]     float4 gl_FragCoord : SV_Position;
+
+debug vo/gpu/d3d11 [ 26] };
+
+debug vo/gpu/d3d11 [ 27]
+
+debug vo/gpu/d3d11 [ 28] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 29] {
+
+debug vo/gpu/d3d11 [ 30]     float4 _326 : SV_Target0;
+
+debug vo/gpu/d3d11 [ 31] };
+
+debug vo/gpu/d3d11 [ 32]
+
+debug vo/gpu/d3d11 [ 33] void frag_main()
+
+debug vo/gpu/d3d11 [ 34] {
+
+debug vo/gpu/d3d11 [ 35]     float2 _39 = _24_m5 * float2(1.0f, 0.0f);
+
+debug vo/gpu/d3d11 [ 36]     float2 _48 = frac((_17 * _24_m2) - 0.5f.xx);
+
+debug vo/gpu/d3d11 [ 37]     float _50 = _48.x;
+
+debug vo/gpu/d3d11 [ 38]     float2 _56 = _17 - (_39 * _50);
+
+debug vo/gpu/d3d11 [ 39]     float2 _61 = _56 - (_24_m5 * float2(3.0f, 0.0f));
+
+debug vo/gpu/d3d11 [ 40]     float _66 = lerp(0.001953125f, 0.998046875f, _50);
+
+debug vo/gpu/d3d11 [ 41]     float4 _76 = _71.Sample(__71_sampler, float2(0.25f, _66));
+
+debug vo/gpu/d3d11 [ 42]     float4 _105 = _71.Sample(__71_sampler, float2(0.75f, _66));
+
+debug vo/gpu/d3d11 [ 43]     float4 _237 = (((((((_76.x.xxxx * _121.Sample(__121_sampler, _61)) + (_76.y.xxxx * _121.Sample(__121_sampler, _61 + _39))) + (_76.z.xxxx * _121.Sample(__121_sampler, _61 + (_24_m5 * float2(2.0f, 0.0f))))) + (_76.w.xxxx * _121.Sample(__121_sampler, _56))) + (_105.x.xxxx * _121.Sample(__121_sampler, _61 + (_24_m5 * float2(4.0f, 0.0f))))) + (_105.y.xxxx * _121.Sample(__121_sampler, _61 + (_24_m5 * float2(5.0f, 0.0f))))) + (_105.z.xxxx * _121.Sample(__121_sampler, _61 + (_24_m5 * float2(6.0f, 0.0f))))) + (_105.w.xxxx * _121.Sample(__121_sampler, _61 + (_24_m5 * float2(7.0f, 0.0f))));
+
+debug vo/gpu/d3d11 [ 44]     float4 _386 = float4(_237.xyz, 1.0f);
+
+debug vo/gpu/d3d11 [ 45]     _386.x = _237.x;
+
+debug vo/gpu/d3d11 [ 46]     _386.y = _237.y;
+
+debug vo/gpu/d3d11 [ 47]     _386.z = _237.z;
+
+debug vo/gpu/d3d11 [ 48]     float3 _262 = clamp(_386.xyz, 0.0f.xxx, 1.0f.xxx);
+
+debug vo/gpu/d3d11 [ 49]     float4 _365 = _386;
+
+debug vo/gpu/d3d11 [ 50]     _365.x = _262.x;
+
+debug vo/gpu/d3d11 [ 51]     _365.y = _262.y;
+
+debug vo/gpu/d3d11 [ 52]     _365.z = _262.z;
+
+debug vo/gpu/d3d11 [ 53]     float3 _282 = pow(_365.xyz, 0.4166666567325592041015625f.xxx);
+
+debug vo/gpu/d3d11 [ 54]     float4 _371 = _365;
+
+debug vo/gpu/d3d11 [ 55]     _371.x = _282.x;
+
+debug vo/gpu/d3d11 [ 56]     _371.y = _282.y;
+
+debug vo/gpu/d3d11 [ 57]     _371.z = _282.z;
+
+debug vo/gpu/d3d11 [ 58]     _326 = (floor(((_371 * 255.0f) + _307.Sample(__307_sampler, (float2(gl_FragCoord.x, gl_FragCoord.y) * 1.0f) * 0.015625f.xx).x.xxxx) + 0.0001220703125f.xxxx) * 1.0f) * 0.0039215688593685626983642578125f.xxxx;
+
+debug vo/gpu/d3d11 [ 59] }
+
+debug vo/gpu/d3d11 [ 60]
+
+debug vo/gpu/d3d11 [ 61] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 62] {
+
+debug vo/gpu/d3d11 [ 63]     gl_FragCoord = stage_input.gl_FragCoord;
+
+debug vo/gpu/d3d11 [ 64]     gl_FragCoord.w = 1.0 / gl_FragCoord.w;
+
+debug vo/gpu/d3d11 [ 65]     _17 = stage_input._17;
+
+debug vo/gpu/d3d11 [ 66]     frag_main();
+
+debug vo/gpu/d3d11 [ 67]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 68]     stage_output._326 = _326;
+
+debug vo/gpu/d3d11 [ 69]     return stage_output;
+
+debug vo/gpu/d3d11 [ 70] }
+
+debug osd/libass ASS library version: 0x1704000 (runtime 0x1704000)
+
+v osd/libass libass API version: 0x1704000
+
+v osd/libass libass source: meson, commit: 0.17.4-29-gc425f6d7ec9ca7e5dfa3f8bbed29a6ddbf39a596
+
+v osd/libass Shaper: FriBidi 1.0.16 (SIMPLE) HarfBuzz-ng 14.2.0 (COMPLEX)
+
+v osd/libass Setting up fonts...
+
+v osd/libass Using font provider directwrite (with GDI)
+
+v osd/libass Done.
+
+v osd/libass fontselect: (sans-serif, 400, 0) -> ArialMT, 0, ArialMT
+
+v osd/libass Glyph 0x25B6 not found, selecting one more font for (sans-serif, 400, 0)
+
+v osd/libass fontselect: (sans-serif, 400, 0) -> YuGothicUI-Semibold, 2, YuGothicUI-Semibold
+
+v osd/libass fontselect: (sans-serif, 400, 0) -> ArialMT, 0, ArialMT
+
+v osd/libass fontselect: (Arial, 400, 0) -> ArialMT, 0, ArialMT
+
+v osd/libass fontselect: (Arial, 700, 0) -> Arial-BoldMT, 0, Arial-BoldMT
+
+v osd/libass Glyph 0x1F552 not found, selecting one more font for (Arial, 700, 0)
+
+v osd/libass fontselect: (Arial, 700, 0) -> SegoeUIEmoji, 0, SegoeUIEmoji
+
+debug osd Spent 15.895 ms in osd_render (slow!)
+
+v vo/gpu Reallocating OSD texture to 64x64.
+
+v vo/gpu Reallocating OSD texture to 64x64.
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a vertex shader in 2959100ns
+
+v vo/gpu/d3d11 shaderc: 1469600ns, SPIRV-Cross: 136700ns, D3DCompile: 1352800ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) in vec2 vertex_position;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 vertex_texcoord;
+
+debug vo/gpu/d3d11 [  7] layout(location=1) out vec2 texcoord;
+
+debug vo/gpu/d3d11 [  8] layout(location=2) in vec4 vertex_ass_color;
+
+debug vo/gpu/d3d11 [  9] layout(location=2) out vec4 ass_color;
+
+debug vo/gpu/d3d11 [ 10] void main() {
+
+debug vo/gpu/d3d11 [ 11] gl_Position = vec4(vertex_position, 1.0, 1.0);
+
+debug vo/gpu/d3d11 [ 12] texcoord = vertex_texcoord;
+
+debug vo/gpu/d3d11 [ 13] ass_color = vertex_ass_color;
+
+debug vo/gpu/d3d11 [ 14] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] static float4 gl_Position;
+
+debug vo/gpu/d3d11 [  2] static float2 _18;
+
+debug vo/gpu/d3d11 [  3] static float2 _27;
+
+debug vo/gpu/d3d11 [  4] static float2 _28;
+
+debug vo/gpu/d3d11 [  5] static float4 _30;
+
+debug vo/gpu/d3d11 [  6] static float4 _32;
+
+debug vo/gpu/d3d11 [  7]
+
+debug vo/gpu/d3d11 [  8] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [  9] {
+
+debug vo/gpu/d3d11 [ 10]     float2 _18 : TEXCOORD0;
+
+debug vo/gpu/d3d11 [ 11]     float2 _28 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 12]     float4 _32 : TEXCOORD2;
+
+debug vo/gpu/d3d11 [ 13] };
+
+debug vo/gpu/d3d11 [ 14]
+
+debug vo/gpu/d3d11 [ 15] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 16] {
+
+debug vo/gpu/d3d11 [ 17]     float2 _27 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 18]     float4 _30 : TEXCOORD2;
+
+debug vo/gpu/d3d11 [ 19]     float4 gl_Position : SV_Position;
+
+debug vo/gpu/d3d11 [ 20] };
+
+debug vo/gpu/d3d11 [ 21]
+
+debug vo/gpu/d3d11 [ 22] void vert_main()
+
+debug vo/gpu/d3d11 [ 23] {
+
+debug vo/gpu/d3d11 [ 24]     gl_Position = float4(_18, 1.0f, 1.0f);
+
+debug vo/gpu/d3d11 [ 25]     _27 = _28;
+
+debug vo/gpu/d3d11 [ 26]     _30 = _32;
+
+debug vo/gpu/d3d11 [ 27]     gl_Position.y = -gl_Position.y;
+
+debug vo/gpu/d3d11 [ 28] }
+
+debug vo/gpu/d3d11 [ 29]
+
+debug vo/gpu/d3d11 [ 30] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 31] {
+
+debug vo/gpu/d3d11 [ 32]     _18 = stage_input._18;
+
+debug vo/gpu/d3d11 [ 33]     _28 = stage_input._28;
+
+debug vo/gpu/d3d11 [ 34]     _32 = stage_input._32;
+
+debug vo/gpu/d3d11 [ 35]     vert_main();
+
+debug vo/gpu/d3d11 [ 36]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 37]     stage_output.gl_Position = gl_Position;
+
+debug vo/gpu/d3d11 [ 38]     stage_output._27 = _27;
+
+debug vo/gpu/d3d11 [ 39]     stage_output._30 = _30;
+
+debug vo/gpu/d3d11 [ 40]     return stage_output;
+
+debug vo/gpu/d3d11 [ 41] }
+
+v vo/gpu/d3d11 shaderc compile status 'success' (0 errors, 0 warnings)
+
+v vo/gpu/d3d11 Compiled a fragment shader in 3440100ns
+
+v vo/gpu/d3d11 shaderc: 1753400ns, SPIRV-Cross: 126400ns, D3DCompile: 1560300ns
+
+debug vo/gpu/d3d11 GLSL source:
+
+debug vo/gpu/d3d11 [  1] #version 450
+
+debug vo/gpu/d3d11 [  2] #define tex1D texture
+
+debug vo/gpu/d3d11 [  3] #define tex3D texture
+
+debug vo/gpu/d3d11 [  4] #define LUT_POS(x, lut_size) mix(0.5 / (lut_size), 1.0 - 0.5 / (lut_size), (x))
+
+debug vo/gpu/d3d11 [  5] layout(location=0) out vec4 out_color;
+
+debug vo/gpu/d3d11 [  6] layout(location=1) in vec2 texcoord;
+
+debug vo/gpu/d3d11 [  7] layout(location=2) in vec4 ass_color;
+
+debug vo/gpu/d3d11 [  8] layout(std140, binding=0) uniform UBO {
+
+debug vo/gpu/d3d11 [  9] layout(offset=0) vec3 src_luma;
+
+debug vo/gpu/d3d11 [ 10] layout(offset=16) vec3 dst_luma;
+
+debug vo/gpu/d3d11 [ 11] };
+
+debug vo/gpu/d3d11 [ 12] layout(binding=0) uniform sampler2D osdtex;
+
+debug vo/gpu/d3d11 [ 13] void main() {
+
+debug vo/gpu/d3d11 [ 14] vec4 color = vec4(0.0, 0.0, 0.0, 1.0);
+
+debug vo/gpu/d3d11 [ 15] color = vec4(ass_color.rgb, ass_color.a * texture(osdtex, texcoord).r);
+
+debug vo/gpu/d3d11 [ 16] // color mapping
+
+debug vo/gpu/d3d11 [ 17] color.rgb *= vec3(1.000000);
+
+debug vo/gpu/d3d11 [ 18] color.rgb *= vec3(1.000000);
+
+debug vo/gpu/d3d11 [ 19] out_color = color;
+
+debug vo/gpu/d3d11 [ 20] }
+
+debug vo/gpu/d3d11 HLSL source:
+
+debug vo/gpu/d3d11 [  1] Texture2D<float4> _26 : register(t0);
+
+debug vo/gpu/d3d11 [  2] SamplerState __26_sampler : register(s0);
+
+debug vo/gpu/d3d11 [  3]
+
+debug vo/gpu/d3d11 [  4] static float4 _14;
+
+debug vo/gpu/d3d11 [  5] static float2 _30;
+
+debug vo/gpu/d3d11 [  6] static float4 _63;
+
+debug vo/gpu/d3d11 [  7]
+
+debug vo/gpu/d3d11 [  8] struct SPIRV_Cross_Input
+
+debug vo/gpu/d3d11 [  9] {
+
+debug vo/gpu/d3d11 [ 10]     float2 _30 : TEXCOORD1;
+
+debug vo/gpu/d3d11 [ 11]     float4 _14 : TEXCOORD2;
+
+debug vo/gpu/d3d11 [ 12] };
+
+debug vo/gpu/d3d11 [ 13]
+
+debug vo/gpu/d3d11 [ 14] struct SPIRV_Cross_Output
+
+debug vo/gpu/d3d11 [ 15] {
+
+debug vo/gpu/d3d11 [ 16]     float4 _63 : SV_Target0;
+
+debug vo/gpu/d3d11 [ 17] };
+
+debug vo/gpu/d3d11 [ 18]
+
+debug vo/gpu/d3d11 [ 19] void frag_main()
+
+debug vo/gpu/d3d11 [ 20] {
+
+debug vo/gpu/d3d11 [ 21]     float4 _39 = float4(_14.xyz, _14.w * _26.Sample(__26_sampler, _30).x);
+
+debug vo/gpu/d3d11 [ 22]     _39.x = _14.x;
+
+debug vo/gpu/d3d11 [ 23]     _39.y = _14.y;
+
+debug vo/gpu/d3d11 [ 24]     _39.z = _14.z;
+
+debug vo/gpu/d3d11 [ 25]     _63 = _39;
+
+debug vo/gpu/d3d11 [ 26] }
+
+debug vo/gpu/d3d11 [ 27]
+
+debug vo/gpu/d3d11 [ 28] SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
+
+debug vo/gpu/d3d11 [ 29] {
+
+debug vo/gpu/d3d11 [ 30]     _14 = stage_input._14;
+
+debug vo/gpu/d3d11 [ 31]     _30 = stage_input._30;
+
+debug vo/gpu/d3d11 [ 32]     frag_main();
+
+debug vo/gpu/d3d11 [ 33]     SPIRV_Cross_Output stage_output;
+
+debug vo/gpu/d3d11 [ 34]     stage_output._63 = _63;
+
+debug vo/gpu/d3d11 [ 35]     return stage_output;
+
+debug vo/gpu/d3d11 [ 36] }
+
+v cplayer first video frame after restart shown
+
+debug vo/gpu Resizing texture: 681x326
+
+v cplayer audio ready
+
+debug cplayer starting video playback
+
+v cplayer starting audio playback
+
+debug ao/wasapi Thread Resume
+
+debug ao/wasapi Thread Reset
+
+debug ao/wasapi Thread Pause
+
+v cplayer playback restart complete @ 0.000000, audio=playing, video=playing
+
+debug ao/wasapi Thread Unpause
+
+debug global user path: '~~/menu.conf' -> 'menu.conf'
+
+debug ao/wasapi Hotplug init
+
+debug ao/wasapi Monitoring for hotplug events
+
+debug ao/wasapi Hotplug init
+
+debug ao/wasapi Monitoring for hotplug events
+
+debug ao/wasapi Hotplug uninit
+
+debug osd/libass ASS library version: 0x1704000 (runtime 0x1704000)
+
+v osd/libass libass API version: 0x1704000
+
+v osd/libass libass source: meson, commit: 0.17.4-29-gc425f6d7ec9ca7e5dfa3f8bbed29a6ddbf39a596
+
+v osd/libass Shaper: FriBidi 1.0.16 (SIMPLE) HarfBuzz-ng 14.2.0 (COMPLEX)
+
+v osd/libass Setting up fonts...
+
+v osd/libass Using font provider directwrite (with GDI)
+
+v osd/libass Done.
+
+v osd/libass fontselect: (sans-serif, 400, 0) -> ArialMT, 0, ArialMT
+
+v osd/libass fontselect: (Arial, 400, 0) -> ArialMT, 0, ArialMT
+
+v osd/libass fontselect: (Arial, 700, 0) -> Arial-BoldMT, 0, Arial-BoldMT
+
+v osd/libass Glyph 0x23F1 not found, selecting one more font for (Arial, 700, 0)
+
+v osd/libass fontselect: (Arial, 700, 0) -> SegoeUIEmoji, 0, SegoeUIEmoji
+
+debug osd Spent 6.567 ms in osd_render (slow!)
+
+v vo/gpu Reallocating OSD texture to 128x64.
+
+v lavf EOF reached.
+
+v af filter input EOF
+
+v af filter output EOF
+
+v cplayer audio filter EOF
+
+v cplayer audio draining
+
+v cplayer audio EOF reached
+
+v vf filter input EOF
+
+v vf filter output EOF
+
+v cplayer EOF code: 1
+
+debug ad Uninit decoder.
+
+debug vd Uninit decoder.
+
+[DEBUG] eof_observer called with value: None
+debug cplayer Terminating demuxers...
+
+debug cplayer Done terminating demuxers.
+
+v cplayer finished playback, success (reason 0)
+
+v cplayer Running hook: ytdl_hook/on_after_end_file
+
+debug cplayer Run command: del, flags=64, args=[name="user-data/mpv/ytdl/json-subprocess-result"]
+
+v cplayer draining left over audio
+
+debug ao/wasapi Uninit wasapi
+
+debug ao/wasapi Thread Reset
+
+debug ao/wasapi Thread Pause
+
+debug ao/wasapi Thread shutdown
+
+debug ao/wasapi Thread uninit done
+
+debug ao/wasapi Thread return
+
+debug ao/wasapi Uninit wasapi done
+
+debug vo/gpu flushing shader cache
+
+v vo/gpu/win32 uninit
+
+[SystemTime] 插件已卸载
+[PlayTimer] 暂停计时，累计: 00:57
+[PlayTimer] 插件已卸载
+[OSDTest] 插件已卸载
