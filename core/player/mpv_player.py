@@ -326,15 +326,16 @@ class MPVPlayer:
             print(f"MPV capture_frame error: {e}")
             return False
     
-    def show_osd(self, text: str, duration: int = 2000):
+    def show_osd(self, text: str, duration: int = 2000, level: int = 0):
         """显示 OSD 信息
         
         Args:
             text: 显示文本
             duration: 显示时长（毫秒）
+            level: OSD 级别（不同级别可同时显示）
         """
         try:
-            self._player.show_text(text, duration=duration)
+            self._player.show_text(text, duration=duration, level=level)
         except Exception as e:
             print(f"MPV show_osd error: {e}")
     

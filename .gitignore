@@ -47,3 +47,6 @@ config.toml.bak
 
 # VLC/MPV
 *.dll.bak
+
+#data
+data/play_timer/

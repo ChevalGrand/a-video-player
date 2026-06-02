@@ -11,6 +11,7 @@ from PyQt6.QtGui import QAction, QKeyEvent, QCloseEvent, QCursor
 
 from eventbus import EventBus, Event, EventType
 from core.player import MPVPlayer, PlaybackState
+from core.player.mpv_osd_renderer import MPVOSDRenderer
 from core.config import get_config
 from core.playlist import get_playlist_manager
 from plugins import PluginManager, PlayerAPI
@@ -142,10 +143,31 @@ class PlayerAPIImpl(PlayerAPI):
                  show_progress: bool = False,
                  progress_value: int = 0,
                  progress_max: int = 100,
-                 persistent: bool = False) -> str:
+                 persistent: bool = False,
+                 level: int = 0) -> str:
         """显示 OSD 信息"""
-        self._player.show_osd(text, duration=duration)
+        self._player.show_osd(text, duration=duration, level=level)
         return ""
+    
+    def show_ass_osd(self, text: str,
+                     x: int = 10, y: int = 10,
+                     font_size: int = 24,
+                     color: str = "#FFFFFF",
+                     duration: int = 2000) -> int:
+        """显示 ASS OSD"""
+        return self._window._osd_renderer.show_text(
+            text=text, x=x, y=y,
+            font_size=font_size, color=color,
+            duration=duration
+        )
+    
+    def update_ass_osd(self, overlay_id: int, text: str) -> None:
+        """更新 ASS OSD"""
+        self._window._osd_renderer.update_text(overlay_id, text)
+    
+    def remove_ass_osd(self, overlay_id: int) -> None:
+        """移除 ASS OSD"""
+        self._window._osd_renderer.remove_overlay(overlay_id)
     
     def update_osd(self, osd_id: str,
                    text: str = None,
@@ -173,6 +195,9 @@ class MainWindow(QMainWindow):
         self._config = get_config()
         self._player = MPVPlayer()
         self._playlist_manager = get_playlist_manager()
+        
+        # 初始化 ASS OSD 渲染器
+        self._osd_renderer = MPVOSDRenderer(self._player._player)
         
         self._plugin_api = PlayerAPIImpl(self._player, self)
         self._plugin_manager = PluginManager(self._plugin_api)

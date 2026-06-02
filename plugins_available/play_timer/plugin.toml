@@ -1,0 +1,7 @@
+name = "play_timer"
+version = "1.0.0"
+author = "VideoPlayerPro"
+description = "播放计时器 - 记录视频播放时间"
+website = ""
+min_player_version = "1.0.0"
+dependencies = []

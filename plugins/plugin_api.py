@@ -182,8 +182,9 @@ class PlayerAPI(ABC):
                  show_progress: bool = False,
                  progress_value: int = 0,
                  progress_max: int = 100,
-                 persistent: bool = False) -> str:
-        """显示 OSD 信息
+                 persistent: bool = False,
+                 level: int = 0) -> str:
+        """显示 OSD 信息（使用 MPV show_text）
         
         Args:
             text: 显示文本
@@ -196,9 +197,50 @@ class PlayerAPI(ABC):
             progress_value: 进度值
             progress_max: 进度最大值
             persistent: 是否持久显示
+            level: OSD 级别（不同级别可同时显示）
         
         Returns:
             OSD ID，用于后续更新或移除
+        """
+        ...
+    
+    @abstractmethod
+    def show_ass_osd(self, text: str,
+                     x: int = 10, y: int = 10,
+                     font_size: int = 24,
+                     color: str = "#FFFFFF",
+                     duration: int = 2000) -> int:
+        """显示 ASS OSD（支持自定义位置、字体、颜色）
+        
+        Args:
+            text: 显示文本
+            x: x 坐标（像素）
+            y: y 坐标（像素）
+            font_size: 字体大小
+            color: 文字颜色（十六进制）
+            duration: 显示时长（毫秒），0 表示永久显示
+        
+        Returns:
+            overlay ID，用于后续更新或移除
+        """
+        ...
+    
+    @abstractmethod
+    def update_ass_osd(self, overlay_id: int, text: str) -> None:
+        """更新 ASS OSD 文本
+        
+        Args:
+            overlay_id: overlay ID
+            text: 新的显示文本
+        """
+        ...
+    
+    @abstractmethod
+    def remove_ass_osd(self, overlay_id: int) -> None:
+        """移除 ASS OSD
+        
+        Args:
+            overlay_id: overlay ID
         """
         ...
     
