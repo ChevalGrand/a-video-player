@@ -4,7 +4,6 @@ import os
 import json
 from pathlib import Path
 from dataclasses import dataclass, asdict
-from typing import Optional
 from datetime import datetime
 
 

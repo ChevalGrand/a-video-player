@@ -28,7 +28,6 @@ def _setup_mpv_path():
 _mpv_path = _setup_mpv_path()
 
 import mpv
-from typing import Optional
 
 from eventbus import EventBus, Event, EventType
 from core.player.playback_state import PlaybackState, MediaInfo
@@ -561,14 +560,3 @@ class MPVPlayer:
             self._player.terminate()
         except Exception as e:
             _log.error("release: %s", e)
-
-
-_mpv_player: MPVPlayer | None = None
-
-
-def get_player() -> MPVPlayer:
-    """获取全局播放器实例"""
-    global _mpv_player
-    if _mpv_player is None:
-        _mpv_player = MPVPlayer()
-    return _mpv_player

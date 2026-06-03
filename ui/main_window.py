@@ -3,10 +3,9 @@
 import os
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QSplitter,
-    QMenuBar, QMenu, QStatusBar, QLabel, QMessageBox, QFileDialog,
-    QGraphicsOpacityEffect
+    QMenuBar, QMenu, QStatusBar, QLabel, QMessageBox, QFileDialog
 )
-from PyQt6.QtCore import Qt, QTimer, QPropertyAnimation, QEasingCurve
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction, QKeyEvent, QCloseEvent, QCursor
 
 from eventbus import EventBus, Event, EventType
@@ -303,7 +302,6 @@ class MainWindow(QMainWindow):
         self._apply_theme()
         self._load_plugins()
         self._load_video_filters()
-        self._load_player_state_config()
     
     def _init_ui(self):
         """初始化界面"""

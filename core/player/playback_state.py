@@ -24,24 +24,4 @@ class MediaInfo:
     height: int = 0
     fps: float = 0.0
     codec: str = ""
-    bitrate: int = 0
     file_path: str = ""
-    
-    @property
-    def resolution(self) -> str:
-        """获取分辨率字符串"""
-        if self.width and self.height:
-            return f"{self.width}x{self.height}"
-        return "Unknown"
-    
-    @property
-    def duration_str(self) -> str:
-        """获取时长字符串 (HH:MM:SS)"""
-        if self.duration <= 0:
-            return "00:00"
-        seconds = self.duration // 1000
-        minutes, seconds = divmod(seconds, 60)
-        hours, minutes = divmod(minutes, 60)
-        if hours > 0:
-            return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
-        return f"{minutes:02d}:{seconds:02d}"

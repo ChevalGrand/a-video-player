@@ -78,5 +78,6 @@ class EventBus:
 
 
 def get_event_bus() -> EventBus:
-    """获取全局事件总线实例"""
-    return EventBus()
+    ...
+
+    def clear_handlers(self, event_type: EventType):

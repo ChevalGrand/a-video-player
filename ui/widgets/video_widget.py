@@ -12,7 +12,6 @@ class VideoWidget(QWidget):
     
     double_clicked = pyqtSignal()
     key_pressed = pyqtSignal(int)
-    mouse_moved = pyqtSignal(int, int)
     
     # 叠加层信号
     right_clicked = pyqtSignal(object)  # QPoint
@@ -74,7 +73,6 @@ class VideoWidget(QWidget):
     
     def mouseMoveEvent(self, event: QMouseEvent):
         """鼠标移动事件"""
-        self.mouse_moved.emit(int(event.position().x()), int(event.position().y()))
         super().mouseMoveEvent(event)
     
     def keyPressEvent(self, event: QKeyEvent):

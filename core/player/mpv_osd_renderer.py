@@ -1,7 +1,6 @@
 """MPV OSD 渲染器 - 使用 ASS 叠加层实现自定义 OSD"""
 
 import time
-from typing import Optional
 from PyQt6.QtCore import QTimer
 
 

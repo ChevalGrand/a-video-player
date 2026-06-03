@@ -21,7 +21,6 @@ class SettingsDialog(QDialog):
     def __init__(self, parent=None, plugin_pages: dict = None):
         super().__init__(parent)
         self._config = get_config()
-        self._original_settings = self._config.to_dict()
         self._plugin_pages = plugin_pages or {}
         
         # 从插件元数据读取 OSD 覆盖层（不依赖插件是否加载）
@@ -618,11 +617,6 @@ class SettingsDialog(QDialog):
             key = self._shortcuts_table.item(row, 0).data(Qt.ItemDataRole.UserRole)
             if key in default_shortcuts:
                 self._shortcuts_table.item(row, 1).setText(default_shortcuts[key])
-    
-    def _on_plugin_toggled(self, plugin_name: str, state: int):
-        """插件启用状态变化"""
-        enabled = state == Qt.CheckState.Checked.value
-        self._config.set(f"plugins.enabled.{plugin_name}", enabled)
     
     def _save_settings(self):
         """保存设置"""
