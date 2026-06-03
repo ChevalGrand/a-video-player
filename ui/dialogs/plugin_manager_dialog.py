@@ -10,6 +10,7 @@ from PyQt6.QtGui import QFont
 
 from plugins import get_plugin_manager
 from plugins.plugin_base import PluginInfo
+from core.config import get_config
 
 
 class PluginManagerDialog(QDialog):
@@ -18,6 +19,7 @@ class PluginManagerDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._pm = get_plugin_manager()
+        self._config = get_config()
 
         self.setWindowTitle("插件管理")
         self.setMinimumSize(700, 480)
@@ -227,19 +229,25 @@ class PluginManagerDialog(QDialog):
                 if info.name not in self._pm.get_loaded_plugins():
                     self._pm.load_plugin(info.name)
                 self._pm.enable_plugin(info.name)
+                self._config.set(f"plugins.enabled.{info.name}", True)
+        self._config.save()
         self._refresh_list()
-
+    
     def _on_disable_all(self):
         for i in range(self._list_widget.count()):
             info = self._list_widget.item(i).data(Qt.ItemDataRole.UserRole)
             if info and self._pm.is_enabled(info.name):
                 self._pm.disable_plugin(info.name)
+                self._config.set(f"plugins.enabled.{info.name}", False)
+        self._config.save()
         self._refresh_list()
 
     def _on_load(self):
         info = self._get_selected()
         if info:
             self._pm.load_plugin(info.name)
+            self._config.set(f"plugins.enabled.{info.name}", True)
+            self._config.save()
             self._refresh_list()
 
     def _on_unload(self):
@@ -252,18 +260,24 @@ class PluginManagerDialog(QDialog):
             )
             if reply == QMessageBox.StandardButton.Yes:
                 self._pm.unload_plugin(info.name)
+                self._config.set(f"plugins.enabled.{info.name}", False)
+                self._config.save()
                 self._refresh_list()
 
     def _on_enable(self):
         info = self._get_selected()
         if info:
             self._pm.enable_plugin(info.name)
+            self._config.set(f"plugins.enabled.{info.name}", True)
+            self._config.save()
             self._refresh_list()
-
+    
     def _on_disable(self):
         info = self._get_selected()
         if info:
             self._pm.disable_plugin(info.name)
+            self._config.set(f"plugins.enabled.{info.name}", False)
+            self._config.save()
             self._refresh_list()
 
     def _on_reload(self):

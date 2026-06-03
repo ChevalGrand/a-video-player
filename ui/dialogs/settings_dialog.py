@@ -339,6 +339,15 @@ class SettingsDialog(QDialog):
         oform.addRow(ocl)
         
         layout.addWidget(self._overlay_group)
+        
+        # 重置按钮
+        reset_layout = QHBoxLayout()
+        reset_layout.addStretch()
+        self._btn_reset_osd = QPushButton("重置默认值")
+        self._btn_reset_osd.clicked.connect(self._on_reset_osd)
+        reset_layout.addWidget(self._btn_reset_osd)
+        layout.addLayout(reset_layout)
+        
         layout.addStretch()
         return tab
     
@@ -388,6 +397,18 @@ class SettingsDialog(QDialog):
             else:
                 self._osd_ov_text_color = hex_color
             btn.setStyleSheet(f"background-color: {hex_color}; min-width: 30px;")
+    
+    def _on_reset_osd(self):
+        """重置 OSD 设置为默认值"""
+        # 清除所有 OSD 样式配置
+        for key in ["font_size", "font_family", "text_color", "background_color"]:
+            self._config.set(f"osd.style.{key}", None)
+        # 清除所有 overlay 独立配置
+        for name in list(self._osd_overlays.keys()):
+            for key in ["x", "y", "font_size", "text_color"]:
+                self._config.set(f"plugins.config.osd.{name}.{key}", None)
+        self._config.save()
+        self._load_osd_settings()
     
     def _load_settings(self):
         """加载设置"""
@@ -597,11 +618,11 @@ class SettingsDialog(QDialog):
             shortcuts[key] = shortcut
         self._config.set("shortcuts", shortcuts)
         
+        # OSD 设置（必须在 config.save() 之前）
+        self._save_osd_settings()
+        
         # 保存到文件
         self._config.save()
-        
-        # OSD 设置
-        self._save_osd_settings()
         
         # 发送设置变化信号
         self.settings_changed.emit()
