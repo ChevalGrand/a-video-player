@@ -268,6 +268,8 @@ class MainWindow(QMainWindow):
         self._hide_control_timer.setSingleShot(True)
         self._hide_control_timer.timeout.connect(self._hide_fullscreen_controls)
         
+        self._pending_seek = None  # 启动时待恢复的播放位置
+        
         # 全屏鼠标检测定时器
         self._mouse_check_timer = QTimer()
         self._mouse_check_timer.timeout.connect(self._check_mouse_position)
@@ -589,11 +591,27 @@ class MainWindow(QMainWindow):
         
         self._player.set_volume(volume)
         self._player.set_speed(speed)
+        
+        # 恢复上次播放位置
+        if self._config.get("general.restore_position", True):
+            file_path = self._config.get("player.last_state.file_path", "")
+            position = self._config.get("player.last_state.position", 0)
+            if file_path and os.path.exists(file_path):
+                self._playlist_manager.add(file_path)
+                self._play_at_index(0)
+                self._pending_seek = position
     
     def _save_player_state(self):
         """保存播放器状态"""
         self._config.set("player.last_state.volume", self._player.get_volume())
         self._config.set("player.last_state.speed", self._player.get_speed())
+        
+        # 记住播放位置
+        if self._config.get("general.restore_position", True):
+            current_item = self._playlist_manager.current_item
+            if current_item:
+                self._config.set("player.last_state.file_path", current_item.file_path)
+                self._config.set("player.last_state.position", self._player.get_position())
         self._config.save()
     
     def _show_video_context_menu(self, pos):
@@ -1161,6 +1179,11 @@ class MainWindow(QMainWindow):
         """时长变化"""
         duration = event.data["duration"]
         self._control_bar.update_duration(duration)
+        
+        # 启动时恢复上次播放位置
+        if self._pending_seek is not None and duration > 0:
+            self._player.seek(self._pending_seek)
+            self._pending_seek = None
     
     def _on_media_ended(self, event: Event):
         """媒体播放结束"""

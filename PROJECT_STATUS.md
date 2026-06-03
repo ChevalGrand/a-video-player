@@ -230,6 +230,7 @@ video_player_pro/
 | 11 | 播放结束后 seek 失败 + 自动切换失效 | `keep_open` 语义冲突 + ENDED 状态不处理 | `keep_open='no'` + seek() ENDED 容错 + play() ENDED 处理 |
 | 12 | 虚假 PLAYING 状态 + 程序无响应 | MPV 初始化时 `pause_observer` 触发 + pause 属性不变时 observer 不触发 | `_content_loaded` 守卫 + 恢复 play/pause 手动 emit + `_on_state_changed` 去重 |
 | 13 | 加载播放列表后播放无效 | `_on_play()` 仅靠 `current_item` 判断 | `_on_play()` 改用 `state` 判断 |
+| 14 | "记住上次播放位置"不生效 | 功能已设计但从未实现保存/恢复逻辑 | `_save_player_state()` 保存 file_path/position + `_load_player_state()` 恢复 + `_on_duration_changed()` 执行 seek |
 
 ### 音频驱动问题
 
@@ -486,3 +487,4 @@ python main.py "path/to/video.mp4"
 | 0.7.0 | 2026-06-03 | 修复视频滤镜范围，修复自动播放下一个视频 |
 | 0.8.0 | 2026-06-03 | 修复自动播放跳过问题，音频驱动优化 |
 | 0.8.1 | 2026-06-03 | 修复播放结束后无法 seek + 虚假状态问题 |
+| 0.8.2 | 2026-06-03 | 实现"记住上次播放位置"功能 |
