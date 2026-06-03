@@ -313,6 +313,7 @@ class PlayerAPI(ABC):
                      x: int = 10, y: int = 10,
                      font_size: int = 24,
                      color: str = "#FFFFFF",
+                     bold: bool = True,
                      duration: int = 2000) -> int:
         """显示 ASS OSD（支持自定义位置、字体、颜色）
         

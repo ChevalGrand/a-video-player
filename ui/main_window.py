@@ -224,12 +224,13 @@ class PlayerAPIImpl(PlayerAPI):
                      x: int = 10, y: int = 10,
                      font_size: int = 24,
                      color: str = "#FFFFFF",
+                     bold: bool = True,
                      duration: int = 2000) -> int:
         """显示 ASS OSD"""
         return self._window._osd_renderer.show_text(
             text=text, x=x, y=y,
             font_size=font_size, color=color,
-            duration=duration
+            bold=bold, duration=duration
         )
     
     def update_ass_osd(self, overlay_id: int, text: str) -> None:

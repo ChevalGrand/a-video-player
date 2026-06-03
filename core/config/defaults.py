@@ -48,6 +48,7 @@ DEFAULTS = {
             "font_size": 14,
             "background_color": "rgba(0, 0, 0, 150)",
             "text_color": "white",
+            "bold": True,
             "border_radius": 5,
         },
         "types": {

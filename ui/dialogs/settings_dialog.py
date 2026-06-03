@@ -303,6 +303,9 @@ class SettingsDialog(QDialog):
         bl.addWidget(self._btn_osd_bg_color); bl.addStretch()
         form.addRow(bl)
         
+        self._check_osd_global_bold = QCheckBox("粗体")
+        form.addRow(self._check_osd_global_bold)
+        
         layout.addWidget(self._osd_group)
         
         # Overlay 专属独立设置
@@ -332,11 +335,28 @@ class SettingsDialog(QDialog):
         self._btn_osd_ov_color = QPushButton()
         self._btn_osd_ov_color.setFixedSize(30, 24)
         self._btn_osd_ov_color.clicked.connect(lambda: self._pick_color("ov_text"))
-        ocl.addWidget(QLabel("颜色:"))
+        ocl.addWidget(QLabel("文字颜色:"))
         ocl.addWidget(self._btn_osd_ov_color)
         self._check_osd_inherit_color = QCheckBox("继承全局")
         ocl.addWidget(self._check_osd_inherit_color)
         oform.addRow(ocl)
+        
+        obgl = QHBoxLayout()
+        self._btn_osd_ov_bg = QPushButton()
+        self._btn_osd_ov_bg.setFixedSize(30, 24)
+        self._btn_osd_ov_bg.clicked.connect(lambda: self._pick_color("ov_bg"))
+        obgl.addWidget(QLabel("背景颜色:"))
+        obgl.addWidget(self._btn_osd_ov_bg)
+        self._check_osd_inherit_bg = QCheckBox("继承全局")
+        obgl.addWidget(self._check_osd_inherit_bg)
+        oform.addRow(obgl)
+        
+        bold_l = QHBoxLayout()
+        self._check_osd_ov_bold = QCheckBox("粗体")
+        bold_l.addWidget(self._check_osd_ov_bold)
+        self._check_osd_inherit_bold = QCheckBox("继承全局")
+        bold_l.addWidget(self._check_osd_inherit_bold)
+        oform.addRow(bold_l)
         
         layout.addWidget(self._overlay_group)
         
@@ -372,40 +392,45 @@ class SettingsDialog(QDialog):
         self._osd_ov_text_color = ov_color
         self._btn_osd_ov_color.setStyleSheet(f"background-color: {ov_color}; min-width: 30px;")
         
+        ov_bg = self._config.get(f"{cfg}.background_color") or "rgba(0, 0, 0, 150)"
+        self._osd_ov_bg_color = ov_bg
+        self._btn_osd_ov_bg.setStyleSheet(f"background-color: {ov_bg}; min-width: 30px;")
+        
+        ov_bold = self._config.get(f"{cfg}.bold")
+        self._check_osd_ov_bold.setChecked(ov_bold if ov_bold is not None else self._check_osd_global_bold.isChecked())
+        
         has_xy = self._config.get(f"{cfg}.x") is not None
         has_size = self._config.get(f"{cfg}.font_size") is not None
         has_color = self._config.get(f"{cfg}.text_color") is not None
+        has_bg = self._config.get(f"{cfg}.background_color") is not None
+        has_bold = self._config.get(f"{cfg}.bold") is not None
         self._check_osd_inherit_xy.setChecked(not has_xy)
         self._check_osd_inherit_size.setChecked(not has_size)
         self._check_osd_inherit_color.setChecked(not has_color)
+        self._check_osd_inherit_bg.setChecked(not has_bg)
+        self._check_osd_inherit_bold.setChecked(not has_bold)
     
     def _pick_color(self, which: str):
         """打开颜色选择器"""
-        if which == "ov_text":
-            btn = self._btn_osd_ov_color
-        elif which == "bg":
-            btn = self._btn_osd_bg_color
-        else:
-            btn = self._btn_osd_text_color
+        attr_map = {"text": ("_osd_text_color", self._btn_osd_text_color),
+                    "bg": ("_osd_bg_color", self._btn_osd_bg_color),
+                    "ov_text": ("_osd_ov_text_color", self._btn_osd_ov_color),
+                    "ov_bg": ("_osd_ov_bg_color", self._btn_osd_ov_bg)}
+        attr_name, btn = attr_map.get(which, (None, None))
+        if not btn:
+            return
         color = QColorDialog.getColor()
         if color.isValid():
             hex_color = color.name()
-            if which == "text":
-                self._osd_text_color = hex_color
-            elif which == "bg":
-                self._osd_bg_color = hex_color
-            else:
-                self._osd_ov_text_color = hex_color
+            setattr(self, attr_name, hex_color)
             btn.setStyleSheet(f"background-color: {hex_color}; min-width: 30px;")
     
     def _on_reset_osd(self):
         """重置 OSD 设置为默认值"""
-        # 清除所有 OSD 样式配置
-        for key in ["font_size", "font_family", "text_color", "background_color"]:
+        for key in ["font_size", "font_family", "text_color", "background_color", "bold"]:
             self._config.set(f"osd.style.{key}", None)
-        # 清除所有 overlay 独立配置
         for name in list(self._osd_overlays.keys()):
-            for key in ["x", "y", "font_size", "text_color"]:
+            for key in ["x", "y", "font_size", "text_color", "background_color", "bold"]:
                 self._config.set(f"plugins.config.osd.{name}.{key}", None)
         self._config.save()
         self._load_osd_settings()
@@ -469,8 +494,11 @@ class SettingsDialog(QDialog):
         self._osd_text_color = self._config.get("osd.style.text_color", "#FFFFFF")
         self._osd_bg_color = self._config.get("osd.style.background_color", "rgba(0, 0, 0, 150)")
         self._osd_ov_text_color = "#FFFFFF"
+        self._osd_ov_bg_color = "rgba(0, 0, 0, 150)"
         self._btn_osd_text_color.setStyleSheet(f"background-color: {self._osd_text_color}; min-width: 30px;")
         self._btn_osd_bg_color.setStyleSheet(f"background-color: {self._osd_bg_color}; min-width: 30px;")
+        
+        self._check_osd_global_bold.setChecked(self._config.get("osd.style.bold", True))
         
         self._combo_osd_select.setCurrentIndex(0)  # 默认选中"全局默认"
         self._on_osd_select_changed(0)
@@ -481,6 +509,7 @@ class SettingsDialog(QDialog):
         self._config.set("osd.style.font_family", self._combo_osd_font.currentText())
         self._config.set("osd.style.text_color", self._osd_text_color)
         self._config.set("osd.style.background_color", self._osd_bg_color)
+        self._config.set("osd.style.bold", self._check_osd_global_bold.isChecked())
         
         # 保存 overlay 专属设置
         selected = self._combo_osd_select.currentText()
@@ -493,6 +522,11 @@ class SettingsDialog(QDialog):
                 self._config.set(f"{cfg}.font_size", self._spin_osd_ov_font_size.value())
             if not self._check_osd_inherit_color.isChecked():
                 self._config.set(f"{cfg}.text_color", self._osd_ov_text_color)
+            if not self._check_osd_inherit_bg.isChecked():
+                self._config.set(f"{cfg}.background_color", self._osd_ov_bg_color)
+            if not self._check_osd_inherit_bold.isChecked():
+                self._config.set(f"{cfg}.bold", self._check_osd_ov_bold.isChecked())
+        self._config.save()
     
     def _load_shortcuts(self):
         """加载快捷键设置"""

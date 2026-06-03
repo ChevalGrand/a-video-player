@@ -227,6 +227,7 @@ class Plugin(PluginBase):
         y = self._api.get_osd_overlay_config("play_timer", "y", 56)
         font_size = self._api.get_osd_overlay_config("play_timer", "font_size", 18)
         color = self._api.get_osd_overlay_config("play_timer", "text_color", "#FFFFFF")
+        bold = self._api.get_osd_overlay_config("play_timer", "bold", True)
         
         if self._overlay_id is not None:
             self._api.update_ass_osd(self._overlay_id, text)
@@ -236,6 +237,7 @@ class Plugin(PluginBase):
                 x=x, y=y,
                 font_size=font_size,
                 color=color,
+                bold=bold,
                 duration=0
             )
     

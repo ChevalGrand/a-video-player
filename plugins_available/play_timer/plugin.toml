@@ -11,3 +11,4 @@ x = 100
 y = 56
 font_size = 18
 text_color = "#FFFFFF"
+bold = true

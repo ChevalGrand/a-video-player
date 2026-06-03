@@ -35,6 +35,7 @@ class MPVOSDRenderer:
                   font_size: int = 24,
                   color: str = "#FFFFFF",
                   bg_color: str = "rgba(0, 0, 0, 150)",
+                  bold: bool = True,
                   duration: int = 2000) -> int:
         """显示文本 OSD
         
@@ -54,7 +55,7 @@ class MPVOSDRenderer:
         self._next_id += 1
         
         # 构建 ASS 数据
-        ass_data = self._build_ass_data(text, x, y, font_size, color, bg_color)
+        ass_data = self._build_ass_data(text, x, y, font_size, color, bg_color, bold)
         
         # 显示叠加层
         self._show_overlay(overlay_id, ass_data)
@@ -65,6 +66,8 @@ class MPVOSDRenderer:
             'x': x, 'y': y,
             'font_size': font_size,
             'color': color,
+            'bg_color': bg_color,
+            'bold': bold,
             'ass_data': ass_data
         }
         
@@ -85,9 +88,11 @@ class MPVOSDRenderer:
         # 重新构建 ASS 数据
         ass_data = self._build_ass_data(
             text, config['x'], config['y'],
-            config['font_size'], config['color']
+            config['font_size'], config['color'],
+            config.get('bg_color', ''),
+            config.get('bold', True)
         )
-        
+
         # 更新叠加层
         self._show_overlay(overlay_id, ass_data)
         config['ass_data'] = ass_data
@@ -126,7 +131,8 @@ class MPVOSDRenderer:
             print(f"MPV osd_overlay error: {e}")
     
     def _build_ass_data(self, text: str, x: int, y: int,
-                        font_size: int, color: str, bg_color: str = "") -> str:
+                        font_size: int, color: str, bg_color: str = "",
+                        bold: bool = True) -> str:
         """构建 ASS 事件内容
         
         MPV osd_overlay 命令使用 format='ass-events' 时，
@@ -140,6 +146,9 @@ class MPVOSDRenderer:
         escaped_text = escaped_text.replace('{', '\\{')
         escaped_text = escaped_text.replace('}', '\\}')
         
+        # 粗体控制
+        bold_tag = "\\b1" if bold else "\\b0"
+        
         # 背景控制（border 模拟描边背景）
         bg_tag = ""
         if bg_color:
@@ -147,7 +156,7 @@ class MPVOSDRenderer:
             bg_tag = f"\\bord2\\shad0\\3c{ass_bg}"
         
         # 构建 ASS 事件内容
-        return f"{{\\pos({x},{y})\\fn{self._font_family}\\fs{font_size}\\c{ass_color}\\b1{bg_tag}}}{escaped_text}"
+        return f"{{\\pos({x},{y})\\fn{self._font_family}\\fs{font_size}\\c{ass_color}{bold_tag}{bg_tag}}}{escaped_text}"
     
     def _convert_color(self, hex_color: str) -> str:
         """转换颜色格式为 ASS 格式

@@ -86,6 +86,7 @@ class Plugin(PluginBase):
             y = self._api.get_osd_overlay_config("system_time", "y", 30)
             font_size = self._api.get_osd_overlay_config("system_time", "font_size", 18)
             color = self._api.get_osd_overlay_config("system_time", "text_color", "#FFFFFF")
+            bold = self._api.get_osd_overlay_config("system_time", "bold", True)
             
             if self._overlay_id is not None:
                 self._api.update_ass_osd(self._overlay_id, text)
@@ -95,6 +96,7 @@ class Plugin(PluginBase):
                     x=x, y=y,
                     font_size=font_size,
                     color=color,
+                    bold=bold,
                     duration=0
                 )
         except Exception as e:
