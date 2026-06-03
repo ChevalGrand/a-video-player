@@ -138,6 +138,7 @@ class MPVPlayer:
                 if self._pending_seek is not None and duration_ms > 0:
                     self._player.seek(self._pending_seek / 1000, reference='absolute')
                     self._pending_seek = None
+                    self._on_state_changed(PlaybackState.PLAYING)
                 
                 self._event_bus.emit(Event(
                     type=EventType.DURATION_CHANGED,

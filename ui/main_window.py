@@ -825,7 +825,7 @@ class MainWindow(QMainWindow):
         """播放"""
         state = self._player.state
         
-        if state in (PlaybackState.IDLE, PlaybackState.ENDED):
+        if state in (PlaybackState.IDLE, PlaybackState.ENDED, PlaybackState.OPENING):
             # 无文件或已结束 → 打开并播放第一个 / 当前
             if self._playlist_manager.length > 0:
                 idx = self._playlist_manager.current_index

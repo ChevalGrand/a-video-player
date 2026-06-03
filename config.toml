@@ -17,8 +17,8 @@ long_seek_step_ms = 30000
 [player.last_state]
 volume = 80
 speed = 1.0
-file_path = "F:/4K60_S+_011_002_converted.mp4"
-position = 105800
+file_path = "F:/新建文件夹/我睡觉前的精神状态.mp4"
+position = 2250
 
 [player.video_filters]
 brightness = 0.0
@@ -123,13 +123,14 @@ play_timer = true
 system_time = true
 
 [plugins.config.osd.play_timer]
-font_size = 72
+font_size = 200
 text_color = "#5555ff"
 background_color = "rgba(0, 0, 0, 150)"
 bold = false
 
 [recent]
 files = [
+    "F:/新建文件夹/我睡觉前的精神状态.mp4",
     "F:/4K60_S+_011_002_converted.mp4",
 ]
 max_count = 20
