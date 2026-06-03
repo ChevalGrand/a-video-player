@@ -380,3 +380,26 @@ class PlayerAPI(ABC):
             osd_type: 指定类型，None 表示清除所有
         """
         ...
+    
+    @abstractmethod
+    def register_osd_overlay(self, name: str, defaults: dict) -> None:
+        """注册 OSD 覆盖层配置，使设置对话框可自动发现
+        
+        Args:
+            name: 覆盖层名称（如 "system_time"）
+            defaults: 默认配置字典
+        """
+        ...
+    
+    @abstractmethod
+    def get_osd_overlay_config(self, name: str, key: str, default=None):
+        """获取 OSD 覆盖层配置值
+        
+        优先级: plugins.config.osd.<name>.<key> > osd.style.<key> > default
+        
+        Args:
+            name: 覆盖层名称
+            key: 配置键
+            default: 默认值
+        """
+        ...

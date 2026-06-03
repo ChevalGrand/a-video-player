@@ -28,6 +28,13 @@ class Plugin(PluginBase):
         self._api = api
         self._enabled = True
         
+        # 注册 OSD 覆盖层（设置对话框自动发现）
+        self._api.register_osd_overlay("play_timer", {
+            "x": 100, "y": 56,
+            "font_size": 18,
+            "text_color": "#FFFFFF",
+        })
+        
         # 计时器状态
         self._is_timing = False
         self._start_time = 0
@@ -216,18 +223,17 @@ class Plugin(PluginBase):
         elapsed = self._get_elapsed_ms()
         text = f"⏱ {self._format_time(elapsed)}"
         
-        # 从配置读取样式（位置在系统时间下方）
-        x = self._api.get_config("osd.style.x", 100)
-        base_y = self._api.get_config("osd.style.y", 30)
-        font_size = self._api.get_config("osd.style.font_size", 18)
-        color = self._api.get_config("osd.style.text_color", "#FFFFFF")
+        x = self._api.get_osd_overlay_config("play_timer", "x", 100)
+        y = self._api.get_osd_overlay_config("play_timer", "y", 56)
+        font_size = self._api.get_osd_overlay_config("play_timer", "font_size", 18)
+        color = self._api.get_osd_overlay_config("play_timer", "text_color", "#FFFFFF")
         
         if self._overlay_id is not None:
             self._api.update_ass_osd(self._overlay_id, text)
         else:
             self._overlay_id = self._api.show_ass_osd(
                 text=text,
-                x=x, y=base_y + 26,
+                x=x, y=y,
                 font_size=font_size,
                 color=color,
                 duration=0

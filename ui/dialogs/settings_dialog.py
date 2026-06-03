@@ -4,9 +4,10 @@ from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTabWidget, QWidget,
     QLabel, QComboBox, QCheckBox, QSpinBox, QPushButton,
     QGroupBox, QFormLayout, QTableWidget, QTableWidgetItem,
-    QHeaderView, QMessageBox
+    QHeaderView, QMessageBox, QColorDialog
 )
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QFont
 
 from core.config import get_config
 from plugins import get_plugin_manager
@@ -17,11 +18,12 @@ class SettingsDialog(QDialog):
     
     settings_changed = pyqtSignal()  # 设置变化信号
     
-    def __init__(self, parent=None, plugin_pages: dict = None):
+    def __init__(self, parent=None, plugin_pages: dict = None, osd_overlays: dict = None):
         super().__init__(parent)
         self._config = get_config()
         self._original_settings = self._config.to_dict()
         self._plugin_pages = plugin_pages or {}
+        self._osd_overlays = osd_overlays or {}
         
         self.setWindowTitle("设置")
         self.setMinimumSize(600, 500)
@@ -38,6 +40,7 @@ class SettingsDialog(QDialog):
         self._tab_widget.addTab(self._create_player_tab(), "播放器")
         self._tab_widget.addTab(self._create_shortcuts_tab(), "快捷键")
         self._tab_widget.addTab(self._create_plugins_tab(), "插件")
+        self._tab_widget.addTab(self._create_osd_tab(), "OSD")
         
         # 添加插件注册的设置页
         for title, factory in self._plugin_pages.items():
@@ -246,6 +249,138 @@ class SettingsDialog(QDialog):
         dialog.exec()
         self._load_plugins()  # 刷新概览
     
+    def _create_osd_tab(self) -> QWidget:
+        """创建 OSD 设置标签页"""
+        tab = QWidget()
+        layout = QVBoxLayout(tab)
+        
+        # OSD 选择器
+        select_layout = QHBoxLayout()
+        select_layout.addWidget(QLabel("选择 OSD:"))
+        self._combo_osd_select = QComboBox()
+        self._combo_osd_select.addItem("全局默认")
+        for name in self._osd_overlays:
+            self._combo_osd_select.addItem(name)
+        self._combo_osd_select.currentIndexChanged.connect(self._on_osd_select_changed)
+        select_layout.addWidget(self._combo_osd_select)
+        select_layout.addStretch()
+        layout.addLayout(select_layout)
+        
+        # 全局样式设置
+        self._osd_group = QGroupBox("全局默认")
+        form = QFormLayout(self._osd_group)
+        
+        self._combo_osd_font = QComboBox()
+        self._combo_osd_font.setEditable(True)
+        self._combo_osd_font.addItems(["Microsoft YaHei", "SimHei", "Arial", "Segoe UI", "Consolas"])
+        form.addRow("字体:", self._combo_osd_font)
+        
+        self._spin_osd_font_size = QSpinBox()
+        self._spin_osd_font_size.setRange(8, 72)
+        form.addRow("字号:", self._spin_osd_font_size)
+        
+        cl = QHBoxLayout()
+        self._btn_osd_text_color = QPushButton()
+        self._btn_osd_text_color.setFixedSize(30, 24)
+        self._btn_osd_text_color.clicked.connect(lambda: self._pick_color("text"))
+        cl.addWidget(QLabel("文字颜色:"))
+        cl.addWidget(self._btn_osd_text_color); cl.addStretch()
+        form.addRow(cl)
+        
+        bl = QHBoxLayout()
+        self._btn_osd_bg_color = QPushButton()
+        self._btn_osd_bg_color.setFixedSize(30, 24)
+        self._btn_osd_bg_color.clicked.connect(lambda: self._pick_color("bg"))
+        bl.addWidget(QLabel("背景颜色:"))
+        bl.addWidget(self._btn_osd_bg_color); bl.addStretch()
+        form.addRow(bl)
+        
+        layout.addWidget(self._osd_group)
+        
+        # Overlay 专属独立设置
+        self._overlay_group = QGroupBox("独立设置")
+        oform = QFormLayout(self._overlay_group)
+        
+        pl = QHBoxLayout()
+        pl.addWidget(QLabel("X:"))
+        self._spin_osd_x = QSpinBox(); self._spin_osd_x.setRange(0, 1920)
+        pl.addWidget(self._spin_osd_x)
+        pl.addSpacing(12); pl.addWidget(QLabel("Y:"))
+        self._spin_osd_y = QSpinBox(); self._spin_osd_y.setRange(0, 1080)
+        pl.addWidget(self._spin_osd_y)
+        self._check_osd_inherit_xy = QCheckBox("继承全局")
+        pl.addWidget(self._check_osd_inherit_xy)
+        oform.addRow("位置:", pl)
+        
+        sl = QHBoxLayout()
+        self._spin_osd_ov_font_size = QSpinBox()
+        self._spin_osd_ov_font_size.setRange(8, 72)
+        sl.addWidget(self._spin_osd_ov_font_size)
+        self._check_osd_inherit_size = QCheckBox("继承全局")
+        sl.addWidget(self._check_osd_inherit_size)
+        oform.addRow("字号:", sl)
+        
+        ocl = QHBoxLayout()
+        self._btn_osd_ov_color = QPushButton()
+        self._btn_osd_ov_color.setFixedSize(30, 24)
+        self._btn_osd_ov_color.clicked.connect(lambda: self._pick_color("ov_text"))
+        ocl.addWidget(QLabel("颜色:"))
+        ocl.addWidget(self._btn_osd_ov_color)
+        self._check_osd_inherit_color = QCheckBox("继承全局")
+        ocl.addWidget(self._check_osd_inherit_color)
+        oform.addRow(ocl)
+        
+        layout.addWidget(self._overlay_group)
+        layout.addStretch()
+        return tab
+    
+    def _on_osd_select_changed(self, idx: int):
+        """OSD 选择变化"""
+        name = self._combo_osd_select.currentText()
+        is_global = (name == "全局默认")
+        self._overlay_group.setVisible(not is_global)
+        
+        if is_global:
+            return
+        
+        # 加载 overlay 专属默认值和当前配置
+        defaults = self._osd_overlays.get(name, {})
+        cfg = f"plugins.config.osd.{name}"
+        
+        self._spin_osd_x.setValue(self._config.get(f"{cfg}.x", defaults.get("x", 100)))
+        self._spin_osd_y.setValue(self._config.get(f"{cfg}.y", defaults.get("y", 30)))
+        ov_size = self._config.get(f"{cfg}.font_size")
+        self._spin_osd_ov_font_size.setValue(ov_size if ov_size is not None else self._spin_osd_font_size.value())
+        ov_color = self._config.get(f"{cfg}.text_color") or "#FFFFFF"
+        self._osd_ov_text_color = ov_color
+        self._btn_osd_ov_color.setStyleSheet(f"background-color: {ov_color}; min-width: 30px;")
+        
+        has_xy = self._config.get(f"{cfg}.x") is not None
+        has_size = self._config.get(f"{cfg}.font_size") is not None
+        has_color = self._config.get(f"{cfg}.text_color") is not None
+        self._check_osd_inherit_xy.setChecked(not has_xy)
+        self._check_osd_inherit_size.setChecked(not has_size)
+        self._check_osd_inherit_color.setChecked(not has_color)
+    
+    def _pick_color(self, which: str):
+        """打开颜色选择器"""
+        if which == "ov_text":
+            btn = self._btn_osd_ov_color
+        elif which == "bg":
+            btn = self._btn_osd_bg_color
+        else:
+            btn = self._btn_osd_text_color
+        color = QColorDialog.getColor()
+        if color.isValid():
+            hex_color = color.name()
+            if which == "text":
+                self._osd_text_color = hex_color
+            elif which == "bg":
+                self._osd_bg_color = hex_color
+            else:
+                self._osd_ov_text_color = hex_color
+            btn.setStyleSheet(f"background-color: {hex_color}; min-width: 30px;")
+    
     def _load_settings(self):
         """加载设置"""
         # 常规设置
@@ -273,44 +408,46 @@ class SettingsDialog(QDialog):
         
         # 插件列表
         self._load_plugins()
+        
+        # OSD 设置
+        self._load_osd_settings()
     
     def _load_osd_settings(self):
         """加载 OSD 设置"""
-        # 全局设置
-        self._check_osd_enabled.setChecked(self._config.get("osd.enabled", True))
+        self._spin_osd_font_size.setValue(self._config.get("osd.style.font_size", 18))
         
-        # 音量 OSD
-        self._check_osd_volume_enabled.setChecked(self._config.get("osd.types.volume.enabled", True))
-        self._spin_osd_volume_x.setValue(int(self._config.get("osd.types.volume.x", 0.95) * 100))
-        self._spin_osd_volume_y.setValue(int(self._config.get("osd.types.volume.y", 0.05) * 100))
+        font = self._config.get("osd.style.font_family", "Microsoft YaHei")
+        idx = self._combo_osd_font.findText(font)
+        if idx >= 0:
+            self._combo_osd_font.setCurrentIndex(idx)
         
-        align = self._config.get("osd.types.volume.alignment", "right")
-        align_map = {"left": 0, "center": 1, "right": 2}
-        self._combo_osd_volume_align.setCurrentIndex(align_map.get(align, 2))
+        self._osd_text_color = self._config.get("osd.style.text_color", "#FFFFFF")
+        self._osd_bg_color = self._config.get("osd.style.background_color", "rgba(0, 0, 0, 150)")
+        self._osd_ov_text_color = "#FFFFFF"
+        self._btn_osd_text_color.setStyleSheet(f"background-color: {self._osd_text_color}; min-width: 30px;")
+        self._btn_osd_bg_color.setStyleSheet(f"background-color: {self._osd_bg_color}; min-width: 30px;")
         
-        self._spin_osd_volume_duration.setValue(self._config.get("osd.types.volume.duration", 2000))
-        self._check_osd_volume_progress.setChecked(self._config.get("osd.types.volume.show_progress_bar", True))
+        self._combo_osd_select.setCurrentIndex(0)  # 默认选中"全局默认"
+        self._on_osd_select_changed(0)
+    
+    def _save_osd_settings(self):
+        """保存 OSD 设置"""
+        self._config.set("osd.style.font_size", self._spin_osd_font_size.value())
+        self._config.set("osd.style.font_family", self._combo_osd_font.currentText())
+        self._config.set("osd.style.text_color", self._osd_text_color)
+        self._config.set("osd.style.background_color", self._osd_bg_color)
         
-        # 播放状态 OSD
-        self._check_osd_state_enabled.setChecked(self._config.get("osd.types.playback_state.enabled", True))
-        self._spin_osd_state_x.setValue(int(self._config.get("osd.types.playback_state.x", 0.5) * 100))
-        self._spin_osd_state_y.setValue(int(self._config.get("osd.types.playback_state.y", 0.5) * 100))
-        
-        align = self._config.get("osd.types.playback_state.alignment", "center")
-        self._combo_osd_state_align.setCurrentIndex(align_map.get(align, 1))
-        
-        self._spin_osd_state_duration.setValue(self._config.get("osd.types.playback_state.duration", 1000))
-        
-        # 跳转进度 OSD
-        self._check_osd_seek_enabled.setChecked(self._config.get("osd.types.seek_progress.enabled", True))
-        self._spin_osd_seek_x.setValue(int(self._config.get("osd.types.seek_progress.x", 0.05) * 100))
-        self._spin_osd_seek_y.setValue(int(self._config.get("osd.types.seek_progress.y", 0.95) * 100))
-        
-        align = self._config.get("osd.types.seek_progress.alignment", "left")
-        self._combo_osd_seek_align.setCurrentIndex(align_map.get(align, 0))
-        
-        self._spin_osd_seek_duration.setValue(self._config.get("osd.types.seek_progress.duration", 2000))
-        self._check_osd_seek_progress.setChecked(self._config.get("osd.types.seek_progress.show_progress_bar", True))
+        # 保存 overlay 专属设置
+        selected = self._combo_osd_select.currentText()
+        if selected != "全局默认":
+            cfg = f"plugins.config.osd.{selected}"
+            if not self._check_osd_inherit_xy.isChecked():
+                self._config.set(f"{cfg}.x", self._spin_osd_x.value())
+                self._config.set(f"{cfg}.y", self._spin_osd_y.value())
+            if not self._check_osd_inherit_size.isChecked():
+                self._config.set(f"{cfg}.font_size", self._spin_osd_ov_font_size.value())
+            if not self._check_osd_inherit_color.isChecked():
+                self._config.set(f"{cfg}.text_color", self._osd_ov_text_color)
     
     def _load_shortcuts(self):
         """加载快捷键设置"""
@@ -439,39 +576,11 @@ class SettingsDialog(QDialog):
         # 保存到文件
         self._config.save()
         
+        # OSD 设置
+        self._save_osd_settings()
+        
         # 发送设置变化信号
         self.settings_changed.emit()
-    
-    def _save_osd_settings(self):
-        """保存 OSD 设置"""
-        # 全局设置
-        self._config.set("osd.enabled", self._check_osd_enabled.isChecked())
-        
-        # 音量 OSD
-        self._config.set("osd.types.volume.enabled", self._check_osd_volume_enabled.isChecked())
-        self._config.set("osd.types.volume.x", self._spin_osd_volume_x.value() / 100)
-        self._config.set("osd.types.volume.y", self._spin_osd_volume_y.value() / 100)
-        
-        align_map = {0: "left", 1: "center", 2: "right"}
-        self._config.set("osd.types.volume.alignment", align_map.get(self._combo_osd_volume_align.currentIndex(), "right"))
-        
-        self._config.set("osd.types.volume.duration", self._spin_osd_volume_duration.value())
-        self._config.set("osd.types.volume.show_progress_bar", self._check_osd_volume_progress.isChecked())
-        
-        # 播放状态 OSD
-        self._config.set("osd.types.playback_state.enabled", self._check_osd_state_enabled.isChecked())
-        self._config.set("osd.types.playback_state.x", self._spin_osd_state_x.value() / 100)
-        self._config.set("osd.types.playback_state.y", self._spin_osd_state_y.value() / 100)
-        self._config.set("osd.types.playback_state.alignment", align_map.get(self._combo_osd_state_align.currentIndex(), "center"))
-        self._config.set("osd.types.playback_state.duration", self._spin_osd_state_duration.value())
-        
-        # 跳转进度 OSD
-        self._config.set("osd.types.seek_progress.enabled", self._check_osd_seek_enabled.isChecked())
-        self._config.set("osd.types.seek_progress.x", self._spin_osd_seek_x.value() / 100)
-        self._config.set("osd.types.seek_progress.y", self._spin_osd_seek_y.value() / 100)
-        self._config.set("osd.types.seek_progress.alignment", align_map.get(self._combo_osd_seek_align.currentIndex(), "left"))
-        self._config.set("osd.types.seek_progress.duration", self._spin_osd_seek_duration.value())
-        self._config.set("osd.types.seek_progress.show_progress_bar", self._check_osd_seek_progress.isChecked())
     
     def _on_apply(self):
         """应用设置"""

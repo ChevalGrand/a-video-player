@@ -98,6 +98,7 @@ class PlaylistManager:
                 data={"action": "move", "from": from_index, "to": to_index},
                 source="playlist_manager"
             ))
+            self.save()
         return result
     
     def get_next_index(self) -> int:

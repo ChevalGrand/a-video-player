@@ -110,10 +110,10 @@ class PlaylistView(QWidget):
             from_row = self._list_widget.currentRow()
             drop_row = self._list_widget.indexAt(event.position().toPoint()).row()
             if drop_row < 0:
-                return
+                drop_row = self._list_widget.count() - 1
             super().dropEvent(event)
             # 同步 PlaylistModel
-            if from_row >= 0 and drop_row >= 0 and from_row != drop_row:
+            if from_row >= 0 and from_row != drop_row:
                 self._playlist_manager.move(from_row, drop_row)
             return
         

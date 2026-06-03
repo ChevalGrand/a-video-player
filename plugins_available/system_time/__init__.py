@@ -25,6 +25,13 @@ class Plugin(PluginBase):
         self._enabled = True
         self._overlay_id = None
         
+        # 注册 OSD 覆盖层（设置对话框自动发现）
+        self._api.register_osd_overlay("system_time", {
+            "x": 100, "y": 30,
+            "font_size": 18,
+            "text_color": "#FFFFFF",
+        })
+        
         # 启动定时器，每秒更新一次时间
         self._timer = QTimer()
         self._timer.timeout.connect(self._update_time)
@@ -74,11 +81,11 @@ class Plugin(PluginBase):
             current_time = time.strftime("%H:%M:%S")
             text = f"🕒 {current_time}"
             
-            # 从配置读取样式
-            x = self._api.get_config("osd.style.x", 100)
-            y = self._api.get_config("osd.style.y", 30)
-            font_size = self._api.get_config("osd.style.font_size", 18)
-            color = self._api.get_config("osd.style.text_color", "#FFFFFF")
+            # 从配置读取样式（plugin专属 > 全局 osd.style > default）
+            x = self._api.get_osd_overlay_config("system_time", "x", 100)
+            y = self._api.get_osd_overlay_config("system_time", "y", 30)
+            font_size = self._api.get_osd_overlay_config("system_time", "font_size", 18)
+            color = self._api.get_osd_overlay_config("system_time", "text_color", "#FFFFFF")
             
             if self._overlay_id is not None:
                 self._api.update_ass_osd(self._overlay_id, text)

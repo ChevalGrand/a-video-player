@@ -176,6 +176,19 @@ class PlayerAPIImpl(PlayerAPI):
     def add_settings_page(self, title: str, widget_factory) -> None:
         self._window._plugin_settings_pages[title] = widget_factory
     
+    def register_osd_overlay(self, name: str, defaults: dict) -> None:
+        self._window._osd_overlays[name] = defaults
+    
+    def get_osd_overlay_config(self, name: str, key: str, default=None):
+        # 优先级: plugin 专属 > 全局 osd.style > default
+        val = self._config.get(f"plugins.config.osd.{name}.{key}")
+        if val is not None:
+            return val
+        val = self._config.get(f"osd.style.{key}")
+        if val is not None:
+            return val
+        return default
+    
     def show_notification(self, message: str, timeout: int = 3000) -> None:
         self._window.statusBar().showMessage(message, timeout)
     
@@ -278,6 +291,7 @@ class MainWindow(QMainWindow):
         self._current_playlist_path = None
         self._state_restored = False
         self._plugin_settings_pages: dict = {}  # 插件注册的设置页
+        self._osd_overlays: dict = {}  # OSD 覆盖层注册表
         self._load_player_state_config()
         # 全屏鼠标检测定时器
         self._mouse_check_timer = QTimer()
@@ -996,7 +1010,7 @@ class MainWindow(QMainWindow):
     
     def _on_settings(self):
         """设置"""
-        dialog = SettingsDialog(self, plugin_pages=self._plugin_settings_pages)
+        dialog = SettingsDialog(self, plugin_pages=self._plugin_settings_pages, osd_overlays=self._osd_overlays)
         dialog.settings_changed.connect(self._on_settings_changed)
         dialog.exec()
     
@@ -1369,5 +1383,9 @@ class MainWindow(QMainWindow):
         
         # 保存配置
         self._config.save()
+        
+        # 保存播放列表（如果有加载路径）
+        if self._current_playlist_path:
+            self._playlist_manager.save(self._current_playlist_path)
         
         event.accept()
