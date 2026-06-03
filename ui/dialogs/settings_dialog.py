@@ -259,7 +259,9 @@ class SettingsDialog(QDialog):
         select_layout.addWidget(QLabel("选择 OSD:"))
         self._combo_osd_select = QComboBox()
         self._combo_osd_select.addItem("全局默认")
-        for name in self._osd_overlays:
+        config_osd = self._config.get("plugins.config.osd", {}) or {}
+        all_names = set(self._osd_overlays.keys()) | set(config_osd.keys())
+        for name in sorted(all_names):
             self._combo_osd_select.addItem(name)
         self._combo_osd_select.currentIndexChanged.connect(self._on_osd_select_changed)
         select_layout.addWidget(self._combo_osd_select)
@@ -414,13 +416,18 @@ class SettingsDialog(QDialog):
     
     def _load_osd_settings(self):
         """加载 OSD 设置"""
-        # 每次加载时重建下拉框（reset 后不会丢失 overlay 选项）
+        # 每次加载时重建下拉框
         self._combo_osd_select.blockSignals(True)
         current = self._combo_osd_select.currentText()
         self._combo_osd_select.clear()
         self._combo_osd_select.addItem("全局默认")
-        for name in self._osd_overlays:
+        
+        # 合并来源: _osd_overlays 注册表 + config 中已持久化的 OSD 专属配置
+        config_osd = self._config.get("plugins.config.osd", {}) or {}
+        all_names = set(self._osd_overlays.keys()) | set(config_osd.keys())
+        for name in sorted(all_names):
             self._combo_osd_select.addItem(name)
+        
         idx = self._combo_osd_select.findText(current)
         self._combo_osd_select.setCurrentIndex(idx if idx >= 0 else 0)
         self._combo_osd_select.blockSignals(False)
