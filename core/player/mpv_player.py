@@ -52,39 +52,31 @@ class MPVPlayer:
     
     def _init_mpv(self):
         """初始化 MPV 实例"""
-        # 音频驱动降级策略
-        audio_drivers = ['wasapi', 'winmm', 'null']
-        
-        for ao in audio_drivers:
-            try:
-                self._player = mpv.MPV(
-                    hwdec='auto',
-                    vo='gpu',
-                    ao=ao,
-                    input_default_bindings=False,
-                    input_vo_keyboard=False,
-                    osd_level=1,
-                    osd_font_size=24,
-                    osd_color='#FFFFFF',
-                    osd_border_color='#000000',
-                    osd_border_size=2,
-                    osd_margin_x=20,
-                    osd_margin_y=20,
-                    osd_align_x='right',
-                    osd_align_y='top',
-                    keep_open='no',
-                    script_opts='osc=no',
-                    log_handler=print,
-                    loglevel='error'
-                )
-                print(f"[INFO] MPV initialized with audio driver: {ao}")
-                self._register_events()
-                return
-            except Exception as e:
-                print(f"[WARN] Failed to initialize with {ao}: {e}")
-                continue
-        
-        raise Exception("Failed to initialize MPV with any audio driver")
+        try:
+            self._player = mpv.MPV(
+                hwdec='auto',
+                vo='gpu',
+                ao='wasapi,winmm,null',  # 多驱动自动尝试
+                input_default_bindings=False,
+                input_vo_keyboard=False,
+                osd_level=1,
+                osd_font_size=24,
+                osd_color='#FFFFFF',
+                osd_border_color='#000000',
+                osd_border_size=2,
+                osd_margin_x=20,
+                osd_margin_y=20,
+                osd_align_x='right',
+                osd_align_y='top',
+                keep_open='no',
+                script_opts='osc=no',
+                log_handler=print,
+                loglevel='error'
+            )
+            print("[INFO] MPV initialized with audio drivers: wasapi, winmm, null")
+            self._register_events()
+        except Exception as e:
+            raise Exception(f"Failed to initialize MPV: {e}")
     
     def _register_events(self):
         """注册 MPV 事件回调"""
@@ -120,12 +112,6 @@ class MPVPlayer:
                     data={"duration": duration_ms},
                     source="mpv_player"
                 ))
-        
-        @self._player.property_observer('eof-reached')
-        def eof_observer(name, value):
-            print(f"[DEBUG] eof_observer called with value: {value}")
-            if value:
-                self._on_state_changed(PlaybackState.ENDED)
         
         # 监听 end-file 事件（视频播放结束）
         @self._player.event_callback('end-file')
@@ -203,6 +189,27 @@ class MPVPlayer:
             ))
             return True
         except Exception as e:
+            # 忽略音频相关错误
+            error_msg = str(e).lower()
+            if 'audio' in error_msg or 'ao' in error_msg or 'wasapi' in error_msg:
+                print(f"[WARN] Audio error (ignored): {e}")
+                # 仍然返回 True，视频可以播放
+                self._media_info = MediaInfo(file_path=file_path)
+                self._state = PlaybackState.OPENING
+                self._event_bus.emit(Event(
+                    type=EventType.MEDIA_OPENED,
+                    data={"path": file_path},
+                    source="mpv_player"
+                ))
+                # 发送音频警告事件
+                self._event_bus.emit(Event(
+                    type=EventType.MEDIA_ERROR,
+                    data={"error": "无音频设备，视频将静音播放"},
+                    source="mpv_player"
+                ))
+                return True
+            
+            # 其他错误正常处理
             self._event_bus.emit(Event(
                 type=EventType.MEDIA_ERROR,
                 data={"error": str(e)},

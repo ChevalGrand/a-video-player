@@ -1144,8 +1144,6 @@ class MainWindow(QMainWindow):
             self._status_label.setText("已停止")
         elif state == PlaybackState.ENDED:
             self._status_label.setText("播放结束")
-            if self._config.get("playlist.auto_play_next", True):
-                self._on_next()
         elif state == PlaybackState.ERROR:
             self._status_label.setText("播放错误")
     
@@ -1167,7 +1165,13 @@ class MainWindow(QMainWindow):
     def _on_media_error(self, event: Event):
         """媒体错误"""
         error = event.data.get("error", "未知错误")
-        self._status_label.setText(f"错误: {error}")
+        
+        # 区分音频警告和其他错误
+        if "无音频设备" in error or "音频" in error:
+            self._status_label.setText(f"⚠️ {error}")
+            self.statusBar().showMessage(error, 5000)
+        else:
+            self._status_label.setText(f"错误: {error}")
     
     def _on_key_pressed(self, key: int):
         """按键按下"""
