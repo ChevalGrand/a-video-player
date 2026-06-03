@@ -284,7 +284,7 @@ class SettingsDialog(QDialog):
         form.addRow("字体:", self._combo_osd_font)
         
         self._spin_osd_font_size = QSpinBox()
-        self._spin_osd_font_size.setRange(8, 72)
+        self._spin_osd_font_size.setRange(6, 200)
         form.addRow("字号:", self._spin_osd_font_size)
         
         cl = QHBoxLayout()
@@ -325,7 +325,7 @@ class SettingsDialog(QDialog):
         
         sl = QHBoxLayout()
         self._spin_osd_ov_font_size = QSpinBox()
-        self._spin_osd_ov_font_size.setRange(8, 72)
+        self._spin_osd_ov_font_size.setRange(6, 200)
         sl.addWidget(self._spin_osd_ov_font_size)
         self._check_osd_inherit_size = QCheckBox("继承全局")
         sl.addWidget(self._check_osd_inherit_size)

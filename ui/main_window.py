@@ -1226,14 +1226,17 @@ class MainWindow(QMainWindow):
         else:
             self._status_label.setText(f"错误: {error}")
     
-    def _on_key_pressed(self, key: int, modifiers: int = 0):
+    def _on_key_pressed(self, key: int, modifiers=None):
         """按键按下（从 config 读取快捷键映射）"""
         from PyQt6.QtCore import Qt
+        
+        if modifiers is None:
+            modifiers = Qt.KeyboardModifier.NoModifier
         
         # 先发送 KEY_PRESSED 事件，插件可以拦截
         event = Event(
             type=EventType.KEY_PRESSED,
-            data={"key": key, "modifiers": modifiers},
+            data={"key": key, "modifiers": int(modifiers.value)},
             source="main_window"
         )
         self._event_bus.emit(event)
@@ -1326,7 +1329,7 @@ class MainWindow(QMainWindow):
     
     def keyPressEvent(self, event: QKeyEvent):
         """按键事件"""
-        self._on_key_pressed(event.key(), int(event.modifiers().value))
+        self._on_key_pressed(event.key(), event.modifiers())
         super().keyPressEvent(event)
     
     def showEvent(self, event):

@@ -17,8 +17,8 @@ long_seek_step_ms = 30000
 [player.last_state]
 volume = 80
 speed = 1.0
-file_path = "F:/新建文件夹/202604131050.mp4"
-position = 27666
+file_path = "F:/4K60_S+_011_002_converted.mp4"
+position = 105800
 
 [player.video_filters]
 brightness = 0.0
@@ -57,7 +57,7 @@ default_duration = 3000
 font_family = "Microsoft YaHei"
 font_size = 14
 background_color = "rgba(0, 0, 0, 150)"
-text_color = "white"
+text_color = "#000000"
 bold = true
 border_radius = 5
 
@@ -122,8 +122,16 @@ install_dir = "data/plugins"
 play_timer = true
 system_time = true
 
+[plugins.config.osd.play_timer]
+font_size = 72
+text_color = "#5555ff"
+background_color = "rgba(0, 0, 0, 150)"
+bold = false
+
 [recent]
-files = []
+files = [
+    "F:/4K60_S+_011_002_converted.mp4",
+]
 max_count = 20
 
 [developer]
