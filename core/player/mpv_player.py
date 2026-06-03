@@ -68,7 +68,7 @@ class MPVPlayer:
                 osd_margin_y=20,
                 osd_align_x='right',
                 osd_align_y='top',
-                keep_open='yes',
+                keep_open='no',
                 script_opts='osc=no',
                 log_handler=print,
                 loglevel='error'

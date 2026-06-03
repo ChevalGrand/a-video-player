@@ -227,7 +227,7 @@ video_player_pro/
 | 8 | 暂停功能失效 | 暂停后状态未正确更新 | 在 pause() 方法中强制更新状态 |
 | 9 | 自动播放跳过视频 | `_on_state_changed` 和 `_on_media_ended` 都调用了 `_on_next()` | 只在 `_on_media_ended` 中调用 `_on_next()` |
 | 10 | 音频驱动初始化失败 | 无音频输出设备时 wasapi 驱动失败 | 多驱动自动尝试 + 忽略音频错误 |
-| 11 | 播放结束后无法 seek | `keep_open='always'` 阻止自动切换 | 改为 `keep_open='yes'` + seek ENDED 容错 |
+| 11 | 播放结束后无法 seek | `keep_open='yes'` 自动暂停阻止自动切换 | 回退 `keep_open='no'`，依赖 seek() ENDED 容错 |
 
 ### 音频驱动问题
 
