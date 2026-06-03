@@ -68,7 +68,7 @@ class MPVPlayer:
                 osd_margin_y=20,
                 osd_align_x='right',
                 osd_align_y='top',
-                keep_open='no',
+                keep_open='always',
                 script_opts='osc=no',
                 log_handler=print,
                 loglevel='error'
@@ -276,6 +276,11 @@ class MPVPlayer:
     def seek(self, position_ms: int):
         """跳转到指定位置 (毫秒)"""
         try:
+            # 视频已结束时，先重新打开再跳转
+            if self._state == PlaybackState.ENDED:
+                if self._media_info.file_path:
+                    self._player.loadfile(self._media_info.file_path)
+            
             self._player.seek(position_ms / 1000, reference='absolute')
             self._event_bus.emit(Event(
                 type=EventType.SEEK,
