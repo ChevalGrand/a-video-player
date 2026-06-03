@@ -41,6 +41,7 @@ class MPVPlayer:
         self._speed = 1.0
         self._duration = 0
         self._position = 0
+        self._content_loaded = False
         
         # 视频滤镜状态
         self._brightness = 0.0
@@ -83,7 +84,7 @@ class MPVPlayer:
         @self._player.property_observer('pause')
         def pause_observer(name, value):
             print(f"[DEBUG] pause_observer called with value: {value}")
-            if value is None:
+            if value is None or not self._content_loaded:
                 return
             if value:
                 self._on_state_changed(PlaybackState.PAUSED)
@@ -179,6 +180,7 @@ class MPVPlayer:
             ))
             
             self._player.loadfile(file_path)
+            self._content_loaded = True
             self._media_info = MediaInfo(file_path=file_path)
             self._state = PlaybackState.OPENING
             
@@ -194,6 +196,7 @@ class MPVPlayer:
             if 'audio' in error_msg or 'ao' in error_msg or 'wasapi' in error_msg:
                 print(f"[WARN] Audio error (ignored): {e}")
                 # 仍然返回 True，视频可以播放
+                self._content_loaded = True
                 self._media_info = MediaInfo(file_path=file_path)
                 self._state = PlaybackState.OPENING
                 self._event_bus.emit(Event(
@@ -223,15 +226,6 @@ class MPVPlayer:
         try:
             print(f"[DEBUG] play() called, current state: {self._state}")
             self._player.pause = False
-            self._state = PlaybackState.PLAYING
-            
-            # 直接发送事件
-            self._event_bus.emit(Event(
-                type=EventType.STATE_CHANGED,
-                data={"state": PlaybackState.PLAYING},
-                source="mpv_player"
-            ))
-            
             print(f"[DEBUG] play() completed, new state: {self._state}")
         except Exception as e:
             print(f"MPV play error: {e}")
@@ -241,15 +235,6 @@ class MPVPlayer:
         try:
             print(f"[DEBUG] pause() called, current state: {self._state}")
             self._player.pause = True
-            self._state = PlaybackState.PAUSED
-            
-            # 直接发送事件
-            self._event_bus.emit(Event(
-                type=EventType.STATE_CHANGED,
-                data={"state": PlaybackState.PAUSED},
-                source="mpv_player"
-            ))
-            
             print(f"[DEBUG] pause() completed, new state: {self._state}")
         except Exception as e:
             print(f"MPV pause error: {e}")

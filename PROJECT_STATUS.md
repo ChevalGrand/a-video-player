@@ -227,7 +227,8 @@ video_player_pro/
 | 8 | 暂停功能失效 | 暂停后状态未正确更新 | 在 pause() 方法中强制更新状态 |
 | 9 | 自动播放跳过视频 | `_on_state_changed` 和 `_on_media_ended` 都调用了 `_on_next()` | 只在 `_on_media_ended` 中调用 `_on_next()` |
 | 10 | 音频驱动初始化失败 | 无音频输出设备时 wasapi 驱动失败 | 多驱动自动尝试 + 忽略音频错误 |
-| 11 | 播放结束后无法 seek | `keep_open='yes'` 自动暂停阻止自动切换 | 回退 `keep_open='no'`，依赖 seek() ENDED 容错 |
+| 11 | 播放结束后 seek 失败 + 自动切换失效 | `keep_open` 语义冲突 + ENDED 状态不处理 | `keep_open='no'` + seek() ENDED 容错 + play() ENDED 处理 |
+| 12 | 虚假 PLAYING 状态 | MPV 初始化时 `pause_observer` 即触发 | `_content_loaded` 守卫 + 移除 play/pause 手动 emit |
 
 ### 音频驱动问题
 
@@ -483,4 +484,4 @@ python main.py "path/to/video.mp4"
 | 0.6.0 | 2026-06-02 | 高级播放功能：音轨/字幕/滤镜/AB循环/书签 |
 | 0.7.0 | 2026-06-03 | 修复视频滤镜范围，修复自动播放下一个视频 |
 | 0.8.0 | 2026-06-03 | 修复自动播放跳过问题，音频驱动优化 |
-| 0.8.1 | 2026-06-03 | 修复播放结束后 seek 失败问题 |
+| 0.8.1 | 2026-06-03 | 修复播放结束后无法 seek + 虚假状态问题 |
