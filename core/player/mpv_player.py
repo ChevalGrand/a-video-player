@@ -152,6 +152,8 @@ class MPVPlayer:
     def _on_state_changed(self, state: PlaybackState):
         """状态变化回调"""
         print(f"[DEBUG] _on_state_changed() called with state: {state}, current state: {self._state}")
+        if self._state == state:
+            return
         self._state = state
         
         # 直接发送事件
@@ -237,6 +239,12 @@ class MPVPlayer:
                     self._content_loaded = True
                     self._state = PlaybackState.OPENING
             self._player.pause = False
+            self._state = PlaybackState.PLAYING
+            self._event_bus.emit(Event(
+                type=EventType.STATE_CHANGED,
+                data={"state": PlaybackState.PLAYING},
+                source="mpv_player"
+            ))
             print(f"[DEBUG] play() completed, new state: {self._state}")
         except Exception as e:
             print(f"MPV play error: {e}")
@@ -246,6 +254,12 @@ class MPVPlayer:
         try:
             print(f"[DEBUG] pause() called, current state: {self._state}")
             self._player.pause = True
+            self._state = PlaybackState.PAUSED
+            self._event_bus.emit(Event(
+                type=EventType.STATE_CHANGED,
+                data={"state": PlaybackState.PAUSED},
+                source="mpv_player"
+            ))
             print(f"[DEBUG] pause() completed, new state: {self._state}")
         except Exception as e:
             print(f"MPV pause error: {e}")

@@ -228,7 +228,7 @@ video_player_pro/
 | 9 | 自动播放跳过视频 | `_on_state_changed` 和 `_on_media_ended` 都调用了 `_on_next()` | 只在 `_on_media_ended` 中调用 `_on_next()` |
 | 10 | 音频驱动初始化失败 | 无音频输出设备时 wasapi 驱动失败 | 多驱动自动尝试 + 忽略音频错误 |
 | 11 | 播放结束后 seek 失败 + 自动切换失效 | `keep_open` 语义冲突 + ENDED 状态不处理 | `keep_open='no'` + seek() ENDED 容错 + play() ENDED 处理 |
-| 12 | 虚假 PLAYING 状态 | MPV 初始化时 `pause_observer` 即触发 | `_content_loaded` 守卫 + 移除 play/pause 手动 emit |
+| 12 | 虚假 PLAYING 状态 + 程序无响应 | MPV 初始化时 `pause_observer` 触发 + pause 属性不变时 observer 不触发 | `_content_loaded` 守卫 + 恢复 play/pause 手动 emit + `_on_state_changed` 去重 |
 | 13 | 加载播放列表后播放无效 | `_on_play()` 仅靠 `current_item` 判断 | `_on_play()` 改用 `state` 判断 |
 
 ### 音频驱动问题
