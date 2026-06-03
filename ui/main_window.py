@@ -1012,8 +1012,9 @@ class MainWindow(QMainWindow):
     
     def _on_plugin_manager(self):
         """插件管理"""
-        # TODO: 实现插件管理对话框
-        QMessageBox.information(self, "插件管理", "插件管理对话框尚未实现")
+        from ui.dialogs.plugin_manager_dialog import PluginManagerDialog
+        dialog = PluginManagerDialog(self)
+        dialog.exec()
     
     def _on_about(self):
         """关于"""
