@@ -229,6 +229,7 @@ video_player_pro/
 | 10 | 音频驱动初始化失败 | 无音频输出设备时 wasapi 驱动失败 | 多驱动自动尝试 + 忽略音频错误 |
 | 11 | 播放结束后 seek 失败 + 自动切换失效 | `keep_open` 语义冲突 + ENDED 状态不处理 | `keep_open='no'` + seek() ENDED 容错 + play() ENDED 处理 |
 | 12 | 虚假 PLAYING 状态 | MPV 初始化时 `pause_observer` 即触发 | `_content_loaded` 守卫 + 移除 play/pause 手动 emit |
+| 13 | 加载播放列表后播放无效 | `_on_play()` 仅靠 `current_item` 判断 | `_on_play()` 改用 `state` 判断 |
 
 ### 音频驱动问题
 

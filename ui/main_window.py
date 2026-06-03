@@ -781,10 +781,15 @@ class MainWindow(QMainWindow):
     
     def _on_play(self):
         """播放"""
-        if self._playlist_manager.current_item:
+        state = self._player.state
+        
+        if state in (PlaybackState.IDLE, PlaybackState.ENDED):
+            # 无文件或已结束 → 打开并播放第一个 / 当前
+            if self._playlist_manager.length > 0:
+                idx = self._playlist_manager.current_index
+                self._play_at_index(idx if idx >= 0 else 0)
+        elif state == PlaybackState.PAUSED:
             self._player.play()
-        elif self._playlist_manager.length > 0:
-            self._play_at_index(0)
     
     def _on_pause(self):
         """暂停"""

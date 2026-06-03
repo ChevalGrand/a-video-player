@@ -51,6 +51,11 @@ class MPVPlayer:
         
         self._init_mpv()
     
+    @property
+    def state(self):
+        """获取当前播放状态"""
+        return self._state
+    
     def _init_mpv(self):
         """初始化 MPV 实例"""
         try:
@@ -225,6 +230,12 @@ class MPVPlayer:
         """播放"""
         try:
             print(f"[DEBUG] play() called, current state: {self._state}")
+            # 视频已结束时，先重新打开再播放
+            if self._state == PlaybackState.ENDED:
+                if self._media_info.file_path:
+                    self._player.loadfile(self._media_info.file_path)
+                    self._content_loaded = True
+                    self._state = PlaybackState.OPENING
             self._player.pause = False
             print(f"[DEBUG] play() completed, new state: {self._state}")
         except Exception as e:
