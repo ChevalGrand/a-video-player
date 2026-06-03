@@ -203,37 +203,48 @@ class SettingsDialog(QDialog):
         return tab
     
     def _create_plugins_tab(self) -> QWidget:
-        """创建插件管理标签页"""
+        """创建插件管理标签页（只读概览）"""
         tab = QWidget()
         layout = QVBoxLayout(tab)
         
         # 插件列表
         self._plugins_table = QTableWidget()
         self._plugins_table.setColumnCount(4)
-        self._plugins_table.setHorizontalHeaderLabels(["名称", "版本", "描述", "启用"])
+        self._plugins_table.setHorizontalHeaderLabels(["名称", "版本", "描述", "状态"])
         self._plugins_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
         self._plugins_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
         self._plugins_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         self._plugins_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
         self._plugins_table.setColumnWidth(0, 120)
         self._plugins_table.setColumnWidth(1, 80)
-        self._plugins_table.setColumnWidth(3, 60)
+        self._plugins_table.setColumnWidth(3, 80)
         self._plugins_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._plugins_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         
         layout.addWidget(self._plugins_table)
         
-        # 刷新按钮
+        # 按钮栏
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
         
-        self._btn_refresh_plugins = QPushButton("刷新插件列表")
+        self._btn_refresh_plugins = QPushButton("刷新")
         self._btn_refresh_plugins.clicked.connect(self._load_plugins)
         btn_layout.addWidget(self._btn_refresh_plugins)
+        
+        self._btn_open_manager = QPushButton("打开插件管理")
+        self._btn_open_manager.clicked.connect(self._open_plugin_manager)
+        btn_layout.addWidget(self._btn_open_manager)
         
         layout.addLayout(btn_layout)
         
         return tab
+    
+    def _open_plugin_manager(self):
+        """打开插件管理对话框"""
+        from ui.dialogs.plugin_manager_dialog import PluginManagerDialog
+        dialog = PluginManagerDialog(self)
+        dialog.exec()
+        self._load_plugins()  # 刷新概览
     
     def _load_settings(self):
         """加载设置"""
@@ -347,7 +358,6 @@ class SettingsDialog(QDialog):
         """加载插件列表"""
         plugin_manager = get_plugin_manager()
         discovered = plugin_manager.discover_plugins()
-        enabled_plugins = self._config.get("plugins.enabled", {})
         
         self._plugins_table.setRowCount(len(discovered))
         
@@ -364,18 +374,16 @@ class SettingsDialog(QDialog):
             desc_item = QTableWidgetItem(info.description)
             self._plugins_table.setItem(row, 2, desc_item)
             
-            # 启用复选框
-            checkbox = QCheckBox()
-            checkbox.setChecked(enabled_plugins.get(info.name, False))
-            checkbox.stateChanged.connect(lambda state, n=info.name: self._on_plugin_toggled(n, state))
-            
-            # 居中复选框
-            container = QWidget()
-            checkbox_layout = QHBoxLayout(container)
-            checkbox_layout.addWidget(checkbox)
-            checkbox_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            checkbox_layout.setContentsMargins(0, 0, 0, 0)
-            self._plugins_table.setCellWidget(row, 3, container)
+            # 状态（只读文本）
+            if info.name in plugin_manager.get_loaded_plugins():
+                if plugin_manager.is_enabled(info.name):
+                    status = "已启用"
+                else:
+                    status = "已禁用"
+            else:
+                status = "未加载"
+            status_item = QTableWidgetItem(status)
+            self._plugins_table.setItem(row, 3, status_item)
     
     def _reset_shortcut(self, row: int, key: str):
         """重置单个快捷键"""

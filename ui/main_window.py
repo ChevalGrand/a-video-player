@@ -256,7 +256,8 @@ class MainWindow(QMainWindow):
         self._bookmark_manager = BookmarkManager()
         
         # 初始化 ASS OSD 渲染器
-        self._osd_renderer = MPVOSDRenderer(self._player._player)
+        font_family = self._config.get("osd.style.font_family", "Microsoft YaHei")
+        self._osd_renderer = MPVOSDRenderer(self._player._player, font_family)
         
         self._plugin_api = PlayerAPIImpl(self._player, self)
         self._plugin_manager = PluginManager(self._plugin_api)

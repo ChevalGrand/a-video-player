@@ -25,8 +25,7 @@ QPushButton {
     background-color: #3d3d3d;
     border: 1px solid #555555;
     border-radius: 4px;
-    padding: 6px 12px;
-    min-width: 60px;
+    padding: 5px 10px;
 }
 
 QPushButton:hover {
@@ -149,6 +148,96 @@ QGroupBox {
 QGroupBox::title {
     subcontrol-origin: margin;
     padding: 0 8px;
+    color: #cccccc;
+    font-weight: bold;
+}
+
+QTabWidget::pane {
+    border: 1px solid #3d3d3d;
+    background-color: #2d2d2d;
+}
+
+QTabBar::tab {
+    background-color: #353535;
+    border: 1px solid #3d3d3d;
+    border-bottom: none;
+    padding: 6px 16px;
+    margin-right: 2px;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+    color: #aaaaaa;
+}
+
+QTabBar::tab:selected {
+    background-color: #2d2d2d;
+    color: #ffffff;
+}
+
+QTabBar::tab:hover:!selected {
+    background-color: #404040;
+}
+
+QTableWidget {
+    background-color: #252525;
+    border: 1px solid #3d3d3d;
+    border-radius: 4px;
+    gridline-color: #3d3d3d;
+}
+
+QTableWidget::item {
+    padding: 4px 8px;
+}
+
+QTableWidget::item:selected {
+    background-color: #0078d4;
+}
+
+QHeaderView::section {
+    background-color: #353535;
+    border: 1px solid #3d3d3d;
+    padding: 4px 8px;
+    font-weight: bold;
+}
+
+QScrollBar:horizontal {
+    background: #2d2d2d;
+    height: 10px;
+    border-radius: 5px;
+}
+
+QScrollBar::handle:horizontal {
+    background: #555555;
+    border-radius: 5px;
+    min-width: 30px;
+}
+
+QScrollBar:vertical {
+    background: #2d2d2d;
+    width: 10px;
+    border-radius: 5px;
+}
+
+QScrollBar::handle:vertical {
+    background: #555555;
+    border-radius: 5px;
+    min-height: 30px;
+}
+
+QScrollBar::add-line, QScrollBar::sub-line {
+    height: 0px;
+}
+
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1px solid #555555;
+    border-radius: 3px;
+    background-color: #3d3d3d;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #0078d4;
+    border-color: #0078d4;
 }
 """
 

@@ -12,13 +12,15 @@ class MPVOSDRenderer:
     支持多个独立 OSD、自定义位置、字体、颜色。
     """
     
-    def __init__(self, mpv_player):
+    def __init__(self, mpv_player, font_family: str = "Microsoft YaHei"):
         """初始化
         
         Args:
             mpv_player: MPV MediaPlayer 实例
+            font_family: ASS 字体族名称
         """
         self._player = mpv_player
+        self._font_family = font_family
         self._overlays: dict[int, dict] = {}  # overlay_id -> config
         self._expire_times: dict[int, float] = {}  # overlay_id -> expire_time
         self._next_id = 1
@@ -52,7 +54,7 @@ class MPVOSDRenderer:
         self._next_id += 1
         
         # 构建 ASS 数据
-        ass_data = self._build_ass_data(text, x, y, font_size, color)
+        ass_data = self._build_ass_data(text, x, y, font_size, color, bg_color)
         
         # 显示叠加层
         self._show_overlay(overlay_id, ass_data)
@@ -124,7 +126,7 @@ class MPVOSDRenderer:
             print(f"MPV osd_overlay error: {e}")
     
     def _build_ass_data(self, text: str, x: int, y: int,
-                        font_size: int, color: str) -> str:
+                        font_size: int, color: str, bg_color: str = "") -> str:
         """构建 ASS 事件内容
         
         MPV osd_overlay 命令使用 format='ass-events' 时，
@@ -138,8 +140,14 @@ class MPVOSDRenderer:
         escaped_text = escaped_text.replace('{', '\\{')
         escaped_text = escaped_text.replace('}', '\\}')
         
-        # 构建 ASS 事件内容（只包含样式和文本）
-        return f"{{\\pos({x},{y})\\fnArial\\fs{font_size}\\c{ass_color}\\b1}}{escaped_text}"
+        # 背景控制（border 模拟描边背景）
+        bg_tag = ""
+        if bg_color:
+            ass_bg = self._convert_color(bg_color)
+            bg_tag = f"\\bord2\\shad0\\3c{ass_bg}"
+        
+        # 构建 ASS 事件内容
+        return f"{{\\pos({x},{y})\\fn{self._font_family}\\fs{font_size}\\c{ass_color}\\b1{bg_tag}}}{escaped_text}"
     
     def _convert_color(self, hex_color: str) -> str:
         """转换颜色格式为 ASS 格式

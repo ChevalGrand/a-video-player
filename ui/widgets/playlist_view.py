@@ -61,9 +61,20 @@ class PlaylistView(QWidget):
         self._btn_clear = QPushButton("清空")
         self._btn_clear.setFixedHeight(28)
         
+        self._btn_move_up = QPushButton("↑")
+        self._btn_move_up.setFixedSize(28, 28)
+        self._btn_move_up.setToolTip("上移")
+        
+        self._btn_move_down = QPushButton("↓")
+        self._btn_move_down.setFixedSize(28, 28)
+        self._btn_move_down.setToolTip("下移")
+        
         btn_layout.addWidget(self._btn_add)
         btn_layout.addWidget(self._btn_remove)
         btn_layout.addWidget(self._btn_clear)
+        btn_layout.addStretch()
+        btn_layout.addWidget(self._btn_move_up)
+        btn_layout.addWidget(self._btn_move_down)
         layout.addLayout(btn_layout)
         
         # 播放列表
@@ -77,6 +88,8 @@ class PlaylistView(QWidget):
         self._btn_add.clicked.connect(self._on_add_clicked)
         self._btn_remove.clicked.connect(self._on_remove_clicked)
         self._btn_clear.clicked.connect(self._on_clear_clicked)
+        self._btn_move_up.clicked.connect(self._on_move_up)
+        self._btn_move_down.clicked.connect(self._on_move_down)
         self._list_widget.itemDoubleClicked.connect(self._on_item_double_clicked)
     
     def _setup_drag_drop(self):
@@ -92,6 +105,19 @@ class PlaylistView(QWidget):
     
     def dropEvent(self, event):
         """放下事件"""
+        # 内部拖放（调整顺序）
+        if event.source() == self._list_widget:
+            from_row = self._list_widget.currentRow()
+            drop_row = self._list_widget.indexAt(event.position().toPoint()).row()
+            if drop_row < 0:
+                return
+            super().dropEvent(event)
+            # 同步 PlaylistModel
+            if from_row >= 0 and drop_row >= 0 and from_row != drop_row:
+                self._playlist_manager.move(from_row, drop_row)
+            return
+        
+        # 外部文件拖入
         files = []
         for url in event.mimeData().urls():
             path = url.toLocalFile()
@@ -128,6 +154,22 @@ class PlaylistView(QWidget):
         """清空按钮点击"""
         self._playlist_manager.clear()
         self.refresh()
+    
+    def _on_move_up(self):
+        """上移按钮"""
+        row = self._list_widget.currentRow()
+        if row > 0:
+            self._playlist_manager.move(row, row - 1)
+            self.refresh()
+            self._list_widget.setCurrentRow(row - 1)
+    
+    def _on_move_down(self):
+        """下移按钮"""
+        row = self._list_widget.currentRow()
+        if row >= 0 and row < self._list_widget.count() - 1:
+            self._playlist_manager.move(row, row + 1)
+            self.refresh()
+            self._list_widget.setCurrentRow(row + 1)
     
     def _on_item_double_clicked(self, item: QListWidgetItem):
         """项目双击"""

@@ -91,7 +91,14 @@ class PlaylistManager:
     
     def move(self, from_index: int, to_index: int) -> bool:
         """移动项目"""
-        return self._model.move(from_index, to_index)
+        result = self._model.move(from_index, to_index)
+        if result:
+            self._event_bus.emit(Event(
+                type=EventType.PLAYLIST_CHANGED,
+                data={"action": "move", "from": from_index, "to": to_index},
+                source="playlist_manager"
+            ))
+        return result
     
     def get_next_index(self) -> int:
         """获取下一个播放索引"""

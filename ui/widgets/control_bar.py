@@ -58,17 +58,17 @@ class ControlBar(QWidget):
         controls_layout.setSpacing(8)
         
         self._btn_previous = QPushButton("⏮")
-        self._btn_previous.setFixedSize(40, 36)
+        self._btn_previous.setFixedSize(34, 32)
         
         self._btn_stop = QPushButton("⏹")
-        self._btn_stop.setFixedSize(40, 36)
+        self._btn_stop.setFixedSize(34, 32)
         
         self._btn_play = QPushButton("▶")
-        self._btn_play.setFixedSize(56, 36)
+        self._btn_play.setFixedSize(44, 32)
         self._btn_play.setStyleSheet("""
             QPushButton {
                 background-color: #0078d4;
-                font-size: 16px;
+                font-size: 14px;
             }
             QPushButton:hover {
                 background-color: #1a8cff;
@@ -76,29 +76,32 @@ class ControlBar(QWidget):
         """)
         
         self._btn_next = QPushButton("⏭")
-        self._btn_next.setFixedSize(40, 36)
+        self._btn_next.setFixedSize(34, 32)
         
         controls_layout.addStretch()
         controls_layout.addWidget(self._btn_previous)
         controls_layout.addWidget(self._btn_stop)
         controls_layout.addWidget(self._btn_play)
         controls_layout.addWidget(self._btn_next)
-        controls_layout.addStretch()
         
         # 音量控制
         volume_layout = QHBoxLayout()
         volume_layout.setSpacing(4)
         
         self._btn_mute = QPushButton("🔊")
-        self._btn_mute.setFixedSize(36, 36)
+        self._btn_mute.setFixedSize(32, 32)
         
         self._volume_slider = ProgressSlider()
-        self._volume_slider.setFixedWidth(120)
+        self._volume_slider.setMaximumWidth(100)
         self._volume_slider.setRange(0, 100)
         self._volume_slider.setValue(80)
+        self._volume_slider.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Fixed
+        )
         
         self._volume_label = QLabel("80%")
-        self._volume_label.setFixedWidth(40)
+        self._volume_label.setFixedWidth(36)
         self._volume_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         
         volume_layout.addWidget(self._btn_mute)
@@ -106,15 +109,16 @@ class ControlBar(QWidget):
         volume_layout.addWidget(self._volume_label)
         
         controls_layout.addLayout(volume_layout)
+        controls_layout.addSpacing(8)
         
         # 速度控制
         self._btn_speed = QPushButton("1.0x")
-        self._btn_speed.setFixedSize(50, 36)
+        self._btn_speed.setFixedSize(46, 32)
         controls_layout.addWidget(self._btn_speed)
         
         # 全屏按钮
         self._btn_fullscreen = QPushButton("⛶")
-        self._btn_fullscreen.setFixedSize(36, 36)
+        self._btn_fullscreen.setFixedSize(32, 32)
         controls_layout.addWidget(self._btn_fullscreen)
         
         layout.addLayout(controls_layout)

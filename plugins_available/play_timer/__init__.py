@@ -216,16 +216,21 @@ class Plugin(PluginBase):
         elapsed = self._get_elapsed_ms()
         text = f"⏱ {self._format_time(elapsed)}"
         
-        # 使用 ASS OSD 显示（屏幕上方，系统时间下方）
+        # 从配置读取样式（位置在系统时间下方）
+        x = self._api.get_config("osd.style.x", 100)
+        base_y = self._api.get_config("osd.style.y", 30)
+        font_size = self._api.get_config("osd.style.font_size", 18)
+        color = self._api.get_config("osd.style.text_color", "#FFFFFF")
+        
         if self._overlay_id is not None:
             self._api.update_ass_osd(self._overlay_id, text)
         else:
             self._overlay_id = self._api.show_ass_osd(
                 text=text,
-                x=200, y=60,  # 系统时间下方
-                font_size=20,
-                color="#FFFFFF",
-                duration=0  # 永久显示
+                x=x, y=base_y + 26,
+                font_size=font_size,
+                color=color,
+                duration=0
             )
     
     # === 数据持久化 ===
