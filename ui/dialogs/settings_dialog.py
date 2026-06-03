@@ -17,10 +17,11 @@ class SettingsDialog(QDialog):
     
     settings_changed = pyqtSignal()  # 设置变化信号
     
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, plugin_pages: dict = None):
         super().__init__(parent)
         self._config = get_config()
         self._original_settings = self._config.to_dict()
+        self._plugin_pages = plugin_pages or {}
         
         self.setWindowTitle("设置")
         self.setMinimumSize(600, 500)
@@ -37,6 +38,15 @@ class SettingsDialog(QDialog):
         self._tab_widget.addTab(self._create_player_tab(), "播放器")
         self._tab_widget.addTab(self._create_shortcuts_tab(), "快捷键")
         self._tab_widget.addTab(self._create_plugins_tab(), "插件")
+        
+        # 添加插件注册的设置页
+        for title, factory in self._plugin_pages.items():
+            try:
+                widget = factory()
+                self._tab_widget.addTab(widget, title)
+            except Exception as e:
+                print(f"Failed to create plugin settings page '{title}': {e}")
+        
         layout.addWidget(self._tab_widget)
         
         # 按钮栏

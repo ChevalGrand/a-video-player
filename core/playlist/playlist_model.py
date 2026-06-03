@@ -135,7 +135,7 @@ class PlaylistModel:
         if prev_index < 0:
             if loop_mode == "all":
                 return len(self._items) - 1
-            return 0
+            return -1
         
         return prev_index
     

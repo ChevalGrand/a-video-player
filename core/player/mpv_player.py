@@ -1,7 +1,11 @@
-"""MPV 播放器封装"""
+﻿"""MPV 播放器封装"""
 
 import os
 import sys
+
+from core.logger import get_logger
+
+_log = get_logger("player")
 
 # 设置 MPV DLL 路径（必须在 import mpv 之前）
 def _setup_mpv_path():
@@ -16,7 +20,7 @@ def _setup_mpv_path():
     if os.path.exists(mpv_path):
         # 将 MPV 路径添加到 PATH
         os.environ['PATH'] = mpv_path + os.pathsep + os.environ.get('PATH', '')
-        print(f"MPV path added: {mpv_path}")
+        _log.debug("MPV path added: %s", mpv_path)
         return mpv_path
     return None
 
@@ -33,6 +37,21 @@ from core.player.playback_state import PlaybackState, MediaInfo
 class MPVPlayer:
     """MPV 播放器封装类"""
     
+    @staticmethod
+    def _mpv_log(level: str, prefix: str, text: str):
+        """MPV 日志回调，路由到 Python logger"""
+        msg = text.strip()
+        if not msg:
+            return
+        if level in ('fatal', 'error'):
+            _log.error("[mpv/%s] %s", prefix, msg)
+        elif level == 'warn':
+            _log.warning("[mpv/%s] %s", prefix, msg)
+        elif level == 'info':
+            _log.info("[mpv/%s] %s", prefix, msg)
+        else:
+            _log.debug("[mpv/%s] %s", prefix, msg)
+    
     def __init__(self):
         self._event_bus = EventBus()
         self._state = PlaybackState.IDLE
@@ -44,11 +63,11 @@ class MPVPlayer:
         self._content_loaded = False
         self._pending_seek = None  # 延迟到 loadfile 完成后执行的 seek
         
-        # 视频滤镜状态
-        self._brightness = 0.0
-        self._contrast = 1.0
-        self._saturation = 1.0
-        self._hue = 0.0
+        # 视频滤镜状态（MPV 范围 -100 ~ 100，0 = 默认）
+        self._brightness = 0
+        self._contrast = 0
+        self._saturation = 0
+        self._hue = 0
         
         self._init_mpv()
     
@@ -77,10 +96,10 @@ class MPVPlayer:
                 osd_align_y='top',
                 keep_open='no',
                 script_opts='osc=no',
-                log_handler=print,
+                log_handler=self._mpv_log,
                 loglevel='error'
             )
-            print("[INFO] MPV initialized with audio drivers: wasapi, winmm, null")
+            _log.info("MPV initialized, audio drivers: wasapi,winmm,null")
             self._register_events()
         except Exception as e:
             raise Exception(f"Failed to initialize MPV: {e}")
@@ -89,7 +108,7 @@ class MPVPlayer:
         """注册 MPV 事件回调"""
         @self._player.property_observer('pause')
         def pause_observer(name, value):
-            print(f"[DEBUG] pause_observer called with value: {value}")
+            _log.debug("pause_observer: value=%s", value)
             if value is None or not self._content_loaded:
                 return
             if value:
@@ -132,14 +151,14 @@ class MPVPlayer:
             try:
                 event_dict = event.as_dict()
                 reason = event_dict.get('reason', '')
-                print(f"[DEBUG] end-file event: reason={reason}")
+                _log.debug("end-file event: reason=%s", reason)
                 
                 # reason=b'eof' 表示正常播放结束
                 if reason == b'eof':
-                    print(f"[DEBUG] Normal playback end detected")
+                    _log.debug("Normal playback end detected")
                     self._on_state_changed(PlaybackState.ENDED)
             except Exception as e:
-                print(f"[DEBUG] end-file callback error: {e}")
+                _log.debug("end-file callback error: %s", e)
         
         @self._player.property_observer('width')
         def width_observer(name, value):
@@ -158,7 +177,7 @@ class MPVPlayer:
     
     def _on_state_changed(self, state: PlaybackState):
         """状态变化回调"""
-        print(f"[DEBUG] _on_state_changed() called with state: {state}, current state: {self._state}")
+        _log.debug("_on_state_changed: state=%s, current=%s", state, self._state)
         if self._state == state:
             return
         self._state = state
@@ -171,7 +190,7 @@ class MPVPlayer:
         ))
         
         if state == PlaybackState.ENDED:
-            print(f"[DEBUG] Sending MEDIA_ENDED event")
+            _log.debug("Sending MEDIA_ENDED event")
             self._event_bus.emit(Event(
                 type=EventType.MEDIA_ENDED,
                 source="mpv_player"
@@ -182,7 +201,7 @@ class MPVPlayer:
         try:
             self._player.wid = hwnd
         except Exception as e:
-            print(f"MPV set_hwnd error: {e}")
+            _log.error("set_hwnd: %s", e)
     
     def open(self, file_path: str) -> bool:
         """打开媒体文件"""
@@ -208,7 +227,7 @@ class MPVPlayer:
             # 忽略音频相关错误
             error_msg = str(e).lower()
             if 'audio' in error_msg or 'ao' in error_msg or 'wasapi' in error_msg:
-                print(f"[WARN] Audio error (ignored): {e}")
+                _log.warning("Audio error (ignored): %s", e)
                 # 仍然返回 True，视频可以播放
                 self._content_loaded = True
                 self._media_info = MediaInfo(file_path=file_path)
@@ -232,13 +251,13 @@ class MPVPlayer:
                 data={"error": str(e)},
                 source="mpv_player"
             ))
-            print(f"MPV open error: {e}")
+            _log.error("open: %s", e)
             return False
     
     def play(self):
         """播放"""
         try:
-            print(f"[DEBUG] play() called, current state: {self._state}")
+            _log.debug("play() called, state=%s", self._state)
             # 视频已结束时，先重新打开再播放
             if self._state == PlaybackState.ENDED:
                 if self._media_info.file_path:
@@ -252,14 +271,14 @@ class MPVPlayer:
                 data={"state": PlaybackState.PLAYING},
                 source="mpv_player"
             ))
-            print(f"[DEBUG] play() completed, new state: {self._state}")
+            _log.debug("play() completed, state=%s", self._state)
         except Exception as e:
-            print(f"MPV play error: {e}")
+            _log.error("play: %s", e)
     
     def pause(self):
         """暂停"""
         try:
-            print(f"[DEBUG] pause() called, current state: {self._state}")
+            _log.debug("pause() called, state=%s", self._state)
             self._player.pause = True
             self._state = PlaybackState.PAUSED
             self._event_bus.emit(Event(
@@ -267,9 +286,9 @@ class MPVPlayer:
                 data={"state": PlaybackState.PAUSED},
                 source="mpv_player"
             ))
-            print(f"[DEBUG] pause() completed, new state: {self._state}")
+            _log.debug("pause() completed, state=%s", self._state)
         except Exception as e:
-            print(f"MPV pause error: {e}")
+            _log.error("pause: %s", e)
     
     def stop(self):
         """停止"""
@@ -281,7 +300,7 @@ class MPVPlayer:
                 source="mpv_player"
             ))
         except Exception as e:
-            print(f"MPV stop error: {e}")
+            _log.error("stop: %s", e)
     
     def toggle_play_pause(self):
         """切换播放/暂停"""
@@ -309,14 +328,14 @@ class MPVPlayer:
                 source="mpv_player"
             ))
         except Exception as e:
-            print(f"MPV seek error: {e}")
+            _log.error("seek: %s", e)
     
     def seek_relative(self, offset_ms: int):
         """相对跳转 (毫秒)"""
         try:
             self._player.seek(offset_ms / 1000, reference='relative')
         except Exception as e:
-            print(f"MPV seek_relative error: {e}")
+            _log.error("seek_relative: %s", e)
     
     def set_volume(self, volume: int):
         """设置音量 (0-100)"""
@@ -330,7 +349,7 @@ class MPVPlayer:
                 source="mpv_player"
             ))
         except Exception as e:
-            print(f"MPV set_volume error: {e}")
+            _log.error("set_volume: %s", e)
     
     def get_volume(self) -> int:
         """获取当前音量"""
@@ -348,7 +367,7 @@ class MPVPlayer:
                 source="mpv_player"
             ))
         except Exception as e:
-            print(f"MPV set_speed error: {e}")
+            _log.error("set_speed: %s", e)
     
     def get_speed(self) -> float:
         """获取播放速度"""
@@ -378,7 +397,7 @@ class MPVPlayer:
                 return True
             return True
         except Exception as e:
-            print(f"MPV capture_frame error: {e}")
+            _log.error("capture_frame: %s", e)
             return False
     
     def show_osd(self, text: str, duration: int = 2000, level: int = 0):
@@ -392,7 +411,7 @@ class MPVPlayer:
         try:
             self._player.show_text(text, duration=duration, level=level)
         except Exception as e:
-            print(f"MPV show_osd error: {e}")
+            _log.error("show_osd: %s", e)
     
     # === 音轨/字幕 ===
     
@@ -404,7 +423,7 @@ class MPVPlayer:
                 return []
             return list(tracks)
         except Exception as e:
-            print(f"MPV get_tracks error: {e}")
+            _log.error("get_tracks: %s", e)
             return []
     
     def get_audio_tracks(self) -> list[dict]:
@@ -422,14 +441,14 @@ class MPVPlayer:
         try:
             self._player.audio_id = track_id
         except Exception as e:
-            print(f"MPV set_audio_track error: {e}")
+            _log.error("set_audio_track: %s", e)
     
     def set_subtitle_track(self, track_id: int):
         """设置字幕轨道"""
         try:
             self._player.sub_id = track_id
         except Exception as e:
-            print(f"MPV set_subtitle_track error: {e}")
+            _log.error("set_subtitle_track: %s", e)
     
     def get_subtitle_visibility(self) -> bool:
         """获取字幕可见性"""
@@ -443,7 +462,7 @@ class MPVPlayer:
         try:
             self._player.sub_visibility = 1 if visible else 0
         except Exception as e:
-            print(f"MPV set_subtitle_visibility error: {e}")
+            _log.error("set_subtitle_visibility: %s", e)
     
     # === 视频滤镜 ===
     
@@ -453,7 +472,7 @@ class MPVPlayer:
         try:
             self._player.brightness = self._brightness
         except Exception as e:
-            print(f"MPV set_brightness error: {e}")
+            _log.error("set_brightness: %s", e)
     
     def get_brightness(self) -> float:
         """获取亮度"""
@@ -465,7 +484,7 @@ class MPVPlayer:
         try:
             self._player.contrast = self._contrast
         except Exception as e:
-            print(f"MPV set_contrast error: {e}")
+            _log.error("set_contrast: %s", e)
     
     def get_contrast(self) -> float:
         """获取对比度"""
@@ -477,7 +496,7 @@ class MPVPlayer:
         try:
             self._player.saturation = self._saturation
         except Exception as e:
-            print(f"MPV set_saturation error: {e}")
+            _log.error("set_saturation: %s", e)
     
     def get_saturation(self) -> float:
         """获取饱和度"""
@@ -489,7 +508,7 @@ class MPVPlayer:
         try:
             self._player.hue = self._hue
         except Exception as e:
-            print(f"MPV set_hue error: {e}")
+            _log.error("set_hue: %s", e)
     
     def get_hue(self) -> float:
         """获取色相"""
@@ -507,7 +526,7 @@ class MPVPlayer:
             self._player.saturation = 0
             self._player.hue = 0
         except Exception as e:
-            print(f"MPV reset_filters error: {e}")
+            _log.error("reset_filters: %s", e)
     
     # === AB 循环 ===
     
@@ -529,7 +548,7 @@ class MPVPlayer:
             else:
                 self._player.ab_loop_b = -1
         except Exception as e:
-            print(f"MPV set_ab_loop error: {e}")
+            _log.error("set_ab_loop: %s", e)
     
     def clear_ab_loop(self):
         """清除 AB 循环"""
@@ -540,7 +559,7 @@ class MPVPlayer:
         try:
             self._player.terminate()
         except Exception as e:
-            print(f"MPV release error: {e}")
+            _log.error("release: %s", e)
 
 
 _mpv_player: MPVPlayer | None = None

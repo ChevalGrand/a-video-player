@@ -276,9 +276,3 @@ class Plugin(PluginBase):
                 json.dump(data, f, ensure_ascii=False, indent=2)
         except Exception as e:
             print(f"[PlayTimer] 更新总时长失败: {e}")
-    
-    def _on_media_opened(self, event):
-        """媒体打开事件"""
-        path = event.data.get("path", "")
-        if path and path not in self._session_videos:
-            self._session_videos.append(path)

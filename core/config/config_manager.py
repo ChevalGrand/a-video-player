@@ -1,9 +1,13 @@
-"""配置管理器"""
+﻿"""配置管理器"""
 
 import os
 from pathlib import Path
 from typing import Any, Callable
 from copy import deepcopy
+
+from core.logger import get_logger
+
+_log = get_logger("config")
 
 try:
     import tomllib
@@ -46,7 +50,7 @@ class ConfigManager:
     def _load(self):
         """加载配置文件"""
         if not tomllib:
-            print("Warning: tomllib not available, using defaults")
+            _log.warning("tomllib not available, using defaults")
             return
             
         if self._config_path.exists():
@@ -55,12 +59,12 @@ class ConfigManager:
                     user_config = tomllib.load(f)
                 self._data = self._deep_merge(self._data, user_config)
             except Exception as e:
-                print(f"Config load error: {e}")
+                _log.error("Config load error: %s", e)
     
     def save(self):
         """保存配置文件"""
         if not tomli_w:
-            print("Warning: tomli_w not available, cannot save config")
+            _log.warning("tomli_w not available, cannot save config")
             return
             
         self._config_path.parent.mkdir(parents=True, exist_ok=True)
@@ -68,7 +72,7 @@ class ConfigManager:
             with open(self._config_path, "wb") as f:
                 tomli_w.dump(self._data, f)
         except Exception as e:
-            print(f"Config save error: {e}")
+            _log.error("Config save error: %s", e)
     
     def get(self, key: str, default: Any = None) -> Any:
         """获取配置值，支持点号分隔的路径
@@ -103,7 +107,7 @@ class ConfigManager:
             try:
                 callback(key, value)
             except Exception as e:
-                print(f"Config callback error: {e}")
+                _log.error("Config callback error: %s", e)
     
     def on_change(self, callback: Callable):
         """注册配置变化回调"""
@@ -130,7 +134,7 @@ class ConfigManager:
             try:
                 callback("reset", None)
             except Exception as e:
-                print(f"Config callback error: {e}")
+                _log.error("Config callback error: %s", e)
 
 
 _config_manager: ConfigManager | None = None

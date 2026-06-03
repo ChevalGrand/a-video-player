@@ -13,6 +13,7 @@ from PyQt6.QtCore import Qt
 
 from ui.main_window import MainWindow
 from core.config import get_config
+from core.logger import init_logging
 
 
 def main():
@@ -39,6 +40,9 @@ def main():
     
     # 加载配置
     config = get_config()
+    
+    # 初始化日志系统
+    init_logging(config)
     
     # 创建主窗口
     window = MainWindow()

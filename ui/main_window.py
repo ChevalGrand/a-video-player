@@ -174,7 +174,7 @@ class PlayerAPIImpl(PlayerAPI):
         pass  # TODO
     
     def add_settings_page(self, title: str, widget_factory) -> None:
-        pass  # TODO
+        self._window._plugin_settings_pages[title] = widget_factory
     
     def show_notification(self, message: str, timeout: int = 3000) -> None:
         self._window.statusBar().showMessage(message, timeout)
@@ -276,6 +276,7 @@ class MainWindow(QMainWindow):
         self._restore_playlist_path = None
         self._current_playlist_path = None
         self._state_restored = False
+        self._plugin_settings_pages: dict = {}  # 插件注册的设置页
         self._load_player_state_config()
         # 全屏鼠标检测定时器
         self._mouse_check_timer = QTimer()
@@ -574,8 +575,8 @@ class MainWindow(QMainWindow):
     def _load_video_filters(self):
         """加载视频滤镜配置"""
         brightness = self._config.get("player.video_filters.brightness", 0)
-        contrast = self._config.get("player.video_filters.contrast", 1.0)
-        saturation = self._config.get("player.video_filters.saturation", 1.0)
+        contrast = self._config.get("player.video_filters.contrast", 0)
+        saturation = self._config.get("player.video_filters.saturation", 0)
         hue = self._config.get("player.video_filters.hue", 0)
         
         self._player.set_brightness(brightness)
@@ -994,7 +995,7 @@ class MainWindow(QMainWindow):
     
     def _on_settings(self):
         """设置"""
-        dialog = SettingsDialog(self)
+        dialog = SettingsDialog(self, plugin_pages=self._plugin_settings_pages)
         dialog.settings_changed.connect(self._on_settings_changed)
         dialog.exec()
     
@@ -1208,34 +1209,107 @@ class MainWindow(QMainWindow):
         else:
             self._status_label.setText(f"错误: {error}")
     
-    def _on_key_pressed(self, key: int):
-        """按键按下"""
+    def _on_key_pressed(self, key: int, modifiers: int = 0):
+        """按键按下（从 config 读取快捷键映射）"""
         from PyQt6.QtCore import Qt
+        
+        # 先发送 KEY_PRESSED 事件，插件可以拦截
+        event = Event(
+            type=EventType.KEY_PRESSED,
+            data={"key": key, "modifiers": modifiers},
+            source="main_window"
+        )
+        self._event_bus.emit(event)
+        if event.cancelled:
+            return
         
         seek_step = self._config.get("player.seek_step_ms", 5000)
         volume_step = self._config.get("player.volume_step", 5)
+        ctrl = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
         
-        if key == Qt.Key.Key_Space:
+        # 从 config 读取快捷键绑定，fallback 到硬编码默认值
+        def get_key(config_name, default):
+            val = self._config.get(f"shortcuts.{config_name}", default)
+            return self._key_name_to_code(val)
+        
+        key_play_pause = get_key("play_pause", "Space")
+        key_stop = get_key("stop", "S")
+        key_seek_forward = get_key("seek_forward", "Right")
+        key_seek_backward = get_key("seek_backward", "Left")
+        key_volume_up = get_key("volume_up", "Up")
+        key_volume_down = get_key("volume_down", "Down")
+        key_mute = get_key("mute", "M")
+        key_fullscreen = get_key("fullscreen", "F")
+        key_escape = get_key("fullscreen_exit", "Escape")
+        key_next = get_key("next", "N")
+        key_previous = get_key("previous", "P")
+        key_screenshot = get_key("screenshot", "F12")
+        
+        if key == key_play_pause:
             self._on_play_pause()
-        elif key == Qt.Key.Key_Right:
-            self._player.seek_relative(seek_step)
-        elif key == Qt.Key.Key_Left:
-            self._player.seek_relative(-seek_step)
-        elif key == Qt.Key.Key_Up:
+        elif key == key_seek_forward:
+            if ctrl:
+                self._player.seek_relative(seek_step * 3)
+            else:
+                self._player.seek_relative(seek_step)
+        elif key == key_seek_backward:
+            if ctrl:
+                self._player.seek_relative(-seek_step * 3)
+            else:
+                self._player.seek_relative(-seek_step)
+        elif key == key_volume_up:
             volume = self._player.get_volume() + volume_step
             self._player.set_volume(volume)
             self._show_volume_osd(volume)
-        elif key == Qt.Key.Key_Down:
+        elif key == key_volume_down:
             volume = self._player.get_volume() - volume_step
             self._player.set_volume(volume)
             self._show_volume_osd(volume)
-        elif key == Qt.Key.Key_Escape:
+        elif key == key_mute:
+            self._player.set_volume(0)
+            self._show_volume_osd(0)
+        elif key == key_fullscreen:
+            self._toggle_fullscreen()
+        elif key == key_escape:
             if self._is_fullscreen:
                 self._toggle_fullscreen()
+        elif key == key_next:
+            self._on_next()
+        elif key == key_previous:
+            self._on_previous()
+        elif key == key_screenshot:
+            self._on_screenshot()
+    
+    @staticmethod
+    def _key_name_to_code(name: str) -> int:
+        """将键名转换为 Qt.Key 码"""
+        from PyQt6.QtCore import Qt
+        key_map = {
+            "Space": Qt.Key.Key_Space,
+            "Return": Qt.Key.Key_Return, "Enter": Qt.Key.Key_Return,
+            "Escape": Qt.Key.Key_Escape, "Esc": Qt.Key.Key_Escape,
+            "Tab": Qt.Key.Key_Tab,
+            "Backspace": Qt.Key.Key_Backspace,
+            "Delete": Qt.Key.Key_Delete, "Del": Qt.Key.Key_Delete,
+            "Insert": Qt.Key.Key_Insert, "Ins": Qt.Key.Key_Insert,
+            "Home": Qt.Key.Key_Home, "End": Qt.Key.Key_End,
+            "PageUp": Qt.Key.Key_PageUp, "PageDown": Qt.Key.Key_PageDown,
+            "Left": Qt.Key.Key_Left, "Right": Qt.Key.Key_Right,
+            "Up": Qt.Key.Key_Up, "Down": Qt.Key.Key_Down,
+        }
+        # 单字母键
+        if len(name) == 1 and name.isalpha():
+            return ord(name.upper())
+        # F1-F12
+        if name.upper().startswith("F") and name[1:].isdigit():
+            fn = int(name[1:])
+            if 1 <= fn <= 35:
+                return getattr(Qt.Key, f"Key_F{fn}", 0)
+        return key_map.get(name, 0)
     
     def keyPressEvent(self, event: QKeyEvent):
         """按键事件"""
-        self._on_key_pressed(event.key())
+        self._on_key_pressed(event.key(), int(event.modifiers().value))
         super().keyPressEvent(event)
     
     def showEvent(self, event):
