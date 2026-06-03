@@ -13,20 +13,18 @@ default_volume = 80
 volume_step = 5
 seek_step_ms = 5000
 long_seek_step_ms = 30000
-default_speed = 1.0
+
+[player.last_state]
+volume = 80
+speed = 1.0
+file_path = "F:/新建文件夹/202604131050.mp4"
+position = 3766
 
 [player.video_filters]
 brightness = 0.0
 contrast = 0.0
 saturation = 0.0
 hue = 0.0
-
-[player.last_state]
-volume = 74
-speed = 1.0
-file_path = "F:/新建文件夹/202604131050.mp4"
-position = 18966
-playlist_path = "F:/Document/python1/video_player_pro/plist1.json"
 
 [playlist]
 auto_play_next = true
@@ -120,23 +118,10 @@ show_progress_bar = false
 install_dir = "data/plugins"
 
 [plugins.enabled]
-subtitle_loader = false
-system_time = true
-play_timer = true
-osd_test = true
-
-[plugins.config.screenshot]
-save_directory = "./screenshots"
-filename_pattern = "{title}_{timestamp}"
-format = "png"
-quality = 95
 
 [recent]
 files = [
-    "F:/4K60_S+_011_002.mp4",
     "F:/新建文件夹/202604131050.mp4",
-    "F:/4K60_S+_011_002_converted.mp4",
-    "F:/CHROME_DOWNLOAD/[2160p] Diamond version/[2160p] Black version.mp4",
 ]
 max_count = 20
 

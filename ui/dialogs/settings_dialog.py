@@ -414,6 +414,17 @@ class SettingsDialog(QDialog):
     
     def _load_osd_settings(self):
         """加载 OSD 设置"""
+        # 每次加载时重建下拉框（reset 后不会丢失 overlay 选项）
+        self._combo_osd_select.blockSignals(True)
+        current = self._combo_osd_select.currentText()
+        self._combo_osd_select.clear()
+        self._combo_osd_select.addItem("全局默认")
+        for name in self._osd_overlays:
+            self._combo_osd_select.addItem(name)
+        idx = self._combo_osd_select.findText(current)
+        self._combo_osd_select.setCurrentIndex(idx if idx >= 0 else 0)
+        self._combo_osd_select.blockSignals(False)
+        
         self._spin_osd_font_size.setValue(self._config.get("osd.style.font_size", 18))
         
         font = self._config.get("osd.style.font_family", "Microsoft YaHei")
