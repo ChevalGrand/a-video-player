@@ -89,6 +89,7 @@ class PluginManager:
             website=data.get("website", ""),
             min_player_version=data.get("min_player_version", ""),
             dependencies=data.get("dependencies", []),
+            osd_overlay=data.get("osd_overlay", {}),
         )
     
     def load_plugin(self, plugin_name: str) -> bool:

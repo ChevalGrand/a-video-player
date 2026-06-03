@@ -18,12 +18,18 @@ class SettingsDialog(QDialog):
     
     settings_changed = pyqtSignal()  # 设置变化信号
     
-    def __init__(self, parent=None, plugin_pages: dict = None, osd_overlays: dict = None):
+    def __init__(self, parent=None, plugin_pages: dict = None):
         super().__init__(parent)
         self._config = get_config()
         self._original_settings = self._config.to_dict()
         self._plugin_pages = plugin_pages or {}
-        self._osd_overlays = osd_overlays or {}
+        
+        # 从插件元数据读取 OSD 覆盖层（不依赖插件是否加载）
+        pm = get_plugin_manager()
+        self._osd_overlays = {}
+        for info in pm.discover_plugins():
+            if info.osd_overlay:
+                self._osd_overlays[info.name] = info.osd_overlay
         
         self.setWindowTitle("设置")
         self.setMinimumSize(600, 500)

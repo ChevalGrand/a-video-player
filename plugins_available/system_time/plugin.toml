@@ -5,3 +5,9 @@ description = "在视频上方显示系统时间"
 website = ""
 min_player_version = "1.0.0"
 dependencies = []
+
+[osd_overlay]
+x = 100
+y = 30
+font_size = 18
+text_color = "#FFFFFF"

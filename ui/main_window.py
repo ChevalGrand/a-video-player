@@ -1010,7 +1010,7 @@ class MainWindow(QMainWindow):
     
     def _on_settings(self):
         """设置"""
-        dialog = SettingsDialog(self, plugin_pages=self._plugin_settings_pages, osd_overlays=self._osd_overlays)
+        dialog = SettingsDialog(self, plugin_pages=self._plugin_settings_pages)
         dialog.settings_changed.connect(self._on_settings_changed)
         dialog.exec()
     

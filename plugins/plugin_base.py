@@ -1,7 +1,7 @@
 """插件基类"""
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from eventbus import EventType
 from plugins.plugin_api import PlayerAPI
@@ -16,7 +16,8 @@ class PluginInfo:
     description: str = ""        # 描述
     website: str = ""            # 网站
     min_player_version: str = "" # 最低播放器版本
-    dependencies: list[str] = None  # 依赖的其他插件
+    dependencies: list[str] = field(default_factory=list)
+    osd_overlay: dict = field(default_factory=dict)  # OSD 覆盖层默认配置
     
     def __post_init__(self):
         if self.dependencies is None:

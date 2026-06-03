@@ -5,3 +5,9 @@ description = "播放计时器 - 记录视频播放时间"
 website = ""
 min_player_version = "1.0.0"
 dependencies = []
+
+[osd_overlay]
+x = 100
+y = 56
+font_size = 18
+text_color = "#FFFFFF"
