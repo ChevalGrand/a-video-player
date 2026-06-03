@@ -286,7 +286,7 @@ class MainWindow(QMainWindow):
         self._apply_theme()
         self._load_plugins()
         self._load_video_filters()
-        self._load_player_state()
+        self._load_player_state_config()
     
     def _init_ui(self):
         """初始化界面"""
