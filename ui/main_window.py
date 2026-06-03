@@ -270,6 +270,13 @@ class MainWindow(QMainWindow):
         
         self._pending_seek = None  # 启动时待恢复的播放位置
         
+        # 播放位置恢复（延迟到窗口显示后执行）
+        self._restore_file = None
+        self._restore_position = 0
+        self._restore_playlist_path = None
+        self._current_playlist_path = None
+        self._state_restored = False
+        self._load_player_state_config()
         # 全屏鼠标检测定时器
         self._mouse_check_timer = QTimer()
         self._mouse_check_timer.timeout.connect(self._check_mouse_position)
@@ -584,22 +591,19 @@ class MainWindow(QMainWindow):
         self._config.set("player.video_filters.hue", self._player.get_hue())
         self._config.save()
     
-    def _load_player_state(self):
-        """加载播放器状态"""
+    def _load_player_state_config(self):
+        """加载播放器状态配置（不触发播放，仅保存到恢复变量）"""
         volume = self._config.get("player.last_state.volume", 80)
         speed = self._config.get("player.last_state.speed", 1.0)
         
         self._player.set_volume(volume)
         self._player.set_speed(speed)
         
-        # 恢复上次播放位置
+        # 保存恢复信息，延迟到 showEvent 后执行
         if self._config.get("general.restore_position", True):
-            file_path = self._config.get("player.last_state.file_path", "")
-            position = self._config.get("player.last_state.position", 0)
-            if file_path and os.path.exists(file_path):
-                self._playlist_manager.add(file_path)
-                self._play_at_index(0)
-                self._pending_seek = position
+            self._restore_file = self._config.get("player.last_state.file_path", "") or None
+            self._restore_position = self._config.get("player.last_state.position", 0)
+            self._restore_playlist_path = self._config.get("player.last_state.playlist_path", "") or None
     
     def _save_player_state(self):
         """保存播放器状态"""
@@ -612,6 +616,8 @@ class MainWindow(QMainWindow):
             if current_item:
                 self._config.set("player.last_state.file_path", current_item.file_path)
                 self._config.set("player.last_state.position", self._player.get_position())
+                if self._current_playlist_path:
+                    self._config.set("player.last_state.playlist_path", self._current_playlist_path)
         self._config.save()
     
     def _show_video_context_menu(self, pos):
@@ -694,6 +700,7 @@ class MainWindow(QMainWindow):
         )
         if file:
             if self._playlist_manager.load(file):
+                self._current_playlist_path = file
                 self._playlist_view.refresh()
                 self.statusBar().showMessage(f"播放列表已加载: {file}", 3000)
             else:
@@ -1230,6 +1237,36 @@ class MainWindow(QMainWindow):
         """按键事件"""
         self._on_key_pressed(event.key())
         super().keyPressEvent(event)
+    
+    def showEvent(self, event):
+        """窗口首次显示后恢复播放位置"""
+        super().showEvent(event)
+        if not self._state_restored:
+            self._state_restored = True
+            QTimer.singleShot(200, self._restore_playback)
+    
+    def _restore_playback(self):
+        """延迟恢复上次播放位置（窗口已就绪）"""
+        if not self._restore_file:
+            return
+        
+        # 如果保存了播放列表路径，先恢复整个播放列表
+        if self._restore_playlist_path and os.path.exists(self._restore_playlist_path):
+            self._playlist_manager.load(self._restore_playlist_path)
+            self._current_playlist_path = self._restore_playlist_path
+            self._playlist_view.refresh()
+            # 在播放列表中定位到保存的文件
+            index = self._playlist_manager.find_by_path(self._restore_file)
+            if index >= 0:
+                self._play_at_index(index)
+                self._pending_seek = self._restore_position
+                return
+        
+        # 没有播放列表或文件不在列表中，单独恢复文件
+        if os.path.exists(self._restore_file):
+            self._playlist_manager.add(self._restore_file)
+            self._play_at_index(0)
+            self._pending_seek = self._restore_position
     
     def _format_time(self, ms: int) -> str:
         """格式化时间"""

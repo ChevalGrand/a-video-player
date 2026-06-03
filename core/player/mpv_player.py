@@ -42,6 +42,7 @@ class MPVPlayer:
         self._duration = 0
         self._position = 0
         self._content_loaded = False
+        self._pending_seek = None  # 延迟到 loadfile 完成后执行的 seek
         
         # 视频滤镜状态
         self._brightness = 0.0
@@ -113,6 +114,12 @@ class MPVPlayer:
                 duration_ms = int(value * 1000)
                 self._duration = duration_ms
                 self._media_info.duration = duration_ms
+                
+                # ENDED 恢复后执行延迟 seek
+                if self._pending_seek is not None and duration_ms > 0:
+                    self._player.seek(self._pending_seek / 1000, reference='absolute')
+                    self._pending_seek = None
+                
                 self._event_bus.emit(Event(
                     type=EventType.DURATION_CHANGED,
                     data={"duration": duration_ms},
@@ -286,10 +293,14 @@ class MPVPlayer:
     def seek(self, position_ms: int):
         """跳转到指定位置 (毫秒)"""
         try:
-            # 视频已结束时，先重新打开再跳转
+            # 视频已结束时，重新打开文件后延迟 seek
             if self._state == PlaybackState.ENDED:
                 if self._media_info.file_path:
                     self._player.loadfile(self._media_info.file_path)
+                    self._content_loaded = True
+                    self._state = PlaybackState.OPENING
+                    self._pending_seek = position_ms
+                    return
             
             self._player.seek(position_ms / 1000, reference='absolute')
             self._event_bus.emit(Event(
