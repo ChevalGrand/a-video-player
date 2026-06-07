@@ -553,6 +553,8 @@ class MainWindow(QMainWindow):
         self._control_bar.next_clicked.connect(self._on_next)
         self._control_bar.previous_clicked.connect(self._on_previous)
         self._control_bar.fullscreen_clicked.connect(self._toggle_fullscreen)
+        self._control_bar.loop_changed.connect(self._on_loop_changed)
+        self._control_bar.shuffle_toggled.connect(self._on_shuffle_toggled)
         
         # 播放列表
         self._playlist_view.item_selected.connect(self._play_at_index)
@@ -613,6 +615,13 @@ class MainWindow(QMainWindow):
         
         self._player.set_volume(volume)
         self._player.set_speed(speed)
+        self._control_bar.update_speed(speed)
+        
+        # 恢复循环/随机状态
+        loop_mode = self._config.get("playlist.loop_mode", "none")
+        shuffle = self._config.get("playlist.shuffle", False)
+        self._control_bar.update_loop(loop_mode)
+        self._control_bar.update_shuffle(shuffle)
         
         # 保存恢复信息，延迟到 showEvent 后执行
         if self._config.get("general.restore_position", True):
@@ -861,9 +870,19 @@ class MainWindow(QMainWindow):
     def _on_speed_changed(self, speed: float):
         """速度变化"""
         self._player.set_speed(speed)
-        
-        # 显示速度 OSD
         self._player.show_osd(f"⏩ {speed}x", duration=2000)
+    
+    def _on_loop_changed(self, mode: str):
+        """循环模式变化"""
+        self._config.set("playlist.loop_mode", mode)
+        tips = {"none": "▶ 关闭循环", "single": "🔂 单曲循环", "all": "🔄 列表循环"}
+        self._player.show_osd(tips.get(mode, ""), duration=2000)
+    
+    def _on_shuffle_toggled(self, enabled: bool):
+        """随机播放切换"""
+        self._config.set("playlist.shuffle", enabled)
+        tip = "🔀 随机播放已开启" if enabled else "➡️ 随机播放已关闭"
+        self._player.show_osd(tip, duration=2000)
     
     def _show_volume_osd(self, volume: int):
         """显示音量 OSD"""

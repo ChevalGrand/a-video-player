@@ -1,9 +1,11 @@
 """播放控制栏"""
 
 from PyQt6.QtWidgets import (
-    QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QSizePolicy
+    QWidget, QHBoxLayout, QVBoxLayout, QPushButton, QLabel, QSizePolicy,
+    QToolButton, QMenu
 )
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QAction
 
 from ui.widgets.progress_slider import ProgressSlider
 from core.player.playback_state import PlaybackState
@@ -21,6 +23,8 @@ class ControlBar(QWidget):
     next_clicked = pyqtSignal()
     previous_clicked = pyqtSignal()
     fullscreen_clicked = pyqtSignal()
+    loop_changed = pyqtSignal(str)       # "none" / "single" / "all"
+    shuffle_toggled = pyqtSignal(bool)
     
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -111,9 +115,36 @@ class ControlBar(QWidget):
         controls_layout.addLayout(volume_layout)
         controls_layout.addSpacing(8)
         
-        # 速度控制
-        self._btn_speed = QPushButton("1.0x")
-        self._btn_speed.setFixedSize(46, 32)
+        # 循环按钮
+        self._btn_loop = QPushButton("➡️")
+        self._btn_loop.setFixedSize(32, 32)
+        self._btn_loop.setToolTip("循环模式: 关闭")
+        controls_layout.addWidget(self._btn_loop)
+        
+        # 随机按钮
+        self._btn_shuffle = QPushButton("🔀")
+        self._btn_shuffle.setFixedSize(32, 32)
+        self._btn_shuffle.setToolTip("随机播放")
+        self._btn_shuffle.setCheckable(True)
+        controls_layout.addWidget(self._btn_shuffle)
+        
+        controls_layout.addSpacing(4)
+        
+        # 速度控制（下拉菜单）
+        self._btn_speed = QToolButton()
+        self._btn_speed.setText("1.0x")
+        self._btn_speed.setFixedSize(52, 32)
+        self._btn_speed.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._speed_menu = QMenu(self._btn_speed)
+        self._speed_actions = []
+        for sp in [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0, 4.0]:
+            label = f"{sp}x" if sp != 1.0 else "1.0x (正常)"
+            act = QAction(label, self._btn_speed)
+            act.setData(sp)
+            act.triggered.connect(lambda checked, s=sp: self._on_speed_selected(s))
+            self._speed_actions.append(act)
+            self._speed_menu.addAction(act)
+        self._btn_speed.setMenu(self._speed_menu)
         controls_layout.addWidget(self._btn_speed)
         
         # 全屏按钮
@@ -131,7 +162,8 @@ class ControlBar(QWidget):
         self._btn_previous.clicked.connect(self.previous_clicked.emit)
         self._btn_fullscreen.clicked.connect(self.fullscreen_clicked.emit)
         self._btn_mute.clicked.connect(self._on_mute_clicked)
-        self._btn_speed.clicked.connect(self._on_speed_clicked)
+        self._btn_loop.clicked.connect(self._on_loop_clicked)
+        self._btn_shuffle.toggled.connect(self.shuffle_toggled.emit)
         
         self._progress.seek_requested.connect(self.seek_requested.emit)
         self._progress.position_preview.connect(self._on_position_preview)
@@ -156,18 +188,57 @@ class ControlBar(QWidget):
             self._btn_mute.setText("🔇")
             self._volume_slider.setValue(0)
     
-    def _on_speed_clicked(self):
-        """速度按钮点击"""
-        speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 3.0]
-        current = float(self._btn_speed.text().replace("x", ""))
-        try:
-            idx = speeds.index(current)
-            next_idx = (idx + 1) % len(speeds)
-        except ValueError:
-            next_idx = 2  # 1.0x
-        speed = speeds[next_idx]
-        self._btn_speed.setText(f"{speed}x")
+    def _on_speed_selected(self, speed: float):
+        """速度菜单项选择"""
+        label = f"{speed}x" if speed != 1.0 else "1.0x"
+        self._btn_speed.setText(label)
+        self._speed = speed
+        
+        # 更新菜单选中标记
+        for act in self._speed_actions:
+            act.setCheckable(True)
+            act.setChecked(abs(act.data() - speed) < 0.01)
+        
         self.speed_changed.emit(speed)
+    
+    def _on_loop_clicked(self):
+        """循环按钮点击"""
+        modes = ["none", "single", "all"]
+        icons = {"none": "➡️", "single": "🔂", "all": "🔄"}
+        tips = {"none": "循环模式: 关闭", "single": "循环模式: 单曲循环", "all": "循环模式: 列表循环"}
+        try:
+            idx = modes.index(self._loop_mode)
+        except (ValueError, AttributeError):
+            idx = 0
+        next_idx = (idx + 1) % len(modes)
+        self._loop_mode = modes[next_idx]
+        self._btn_loop.setText(icons[self._loop_mode])
+        self._btn_loop.setToolTip(tips[self._loop_mode])
+        self.loop_changed.emit(self._loop_mode)
+    
+    def update_loop(self, mode: str):
+        """外部更新循环模式"""
+        self._loop_mode = mode
+        icons = {"none": "➡️", "single": "🔂", "all": "🔄"}
+        tips = {"none": "循环模式: 关闭", "single": "循环模式: 单曲循环", "all": "循环模式: 列表循环"}
+        self._btn_loop.setText(icons.get(mode, "➡️"))
+        self._btn_loop.setToolTip(tips.get(mode, "循环模式: 关闭"))
+    
+    def update_speed(self, speed: float):
+        """外部更新速度显示"""
+        label = f"{speed}x" if speed != 1.0 else "1.0x"
+        self._btn_speed.setText(label)
+        for act in self._speed_actions:
+            act.setCheckable(True)
+            act.setChecked(abs(act.data() - speed) < 0.01)
+    
+    def update_shuffle(self, enabled: bool):
+        """外部更新随机状态"""
+        self._btn_shuffle.setChecked(enabled)
+        if enabled:
+            self._btn_shuffle.setStyleSheet("QPushButton { background-color: #0078d4; }")
+        else:
+            self._btn_shuffle.setStyleSheet("")
     
     def _on_volume_changed(self, value: int):
         """音量变化"""
