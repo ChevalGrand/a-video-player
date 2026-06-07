@@ -3,10 +3,11 @@
 import os
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QSplitter,
-    QMenuBar, QMenu, QStatusBar, QLabel, QMessageBox, QFileDialog
+    QMenuBar, QMenu, QStatusBar, QLabel, QMessageBox, QFileDialog,
+    QToolBar
 )
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QAction, QKeyEvent, QCloseEvent, QCursor
+from PyQt6.QtGui import QAction, QKeyEvent, QCloseEvent, QCursor, QIcon
 
 from eventbus import EventBus, Event, EventType
 from core.player import MPVPlayer, PlaybackState
@@ -32,6 +33,8 @@ class PlayerAPIImpl(PlayerAPI):
         self._event_bus = EventBus()
         self._config = get_config()
         self._playlist_manager = get_playlist_manager()
+        self._osd_counter = 0
+        self._osd_tracker: dict[str, dict] = {}  # osd_id -> {text, duration, level, osd_type}
     
     def play(self) -> None:
         self._player.play()
@@ -170,7 +173,12 @@ class PlayerAPIImpl(PlayerAPI):
         self._window.add_plugin_menu_item(menu_path, text, callback)
     
     def add_toolbar_button(self, text: str, icon: str = None, callback = None) -> None:
-        pass  # TODO
+        act = QAction(text, self._window._toolbar)
+        if icon:
+            act.setIcon(QIcon(icon))
+        if callback:
+            act.triggered.connect(callback)
+        self._window._toolbar.addAction(act)
     
     def add_settings_page(self, title: str, widget_factory) -> None:
         self._window._plugin_settings_pages[title] = widget_factory
@@ -215,9 +223,14 @@ class PlayerAPIImpl(PlayerAPI):
                  progress_max: int = 100,
                  persistent: bool = False,
                  level: int = 0) -> str:
-        """显示 OSD 信息"""
+        """显示 OSD 信息，返回 osd_id 用于更新/隐藏"""
         self._player.show_osd(text, duration=duration, level=level)
-        return ""
+        self._osd_counter += 1
+        osd_id = f"osd_{self._osd_counter}"
+        self._osd_tracker[osd_id] = {
+            'text': text, 'duration': duration, 'level': level, 'osd_type': osd_type
+        }
+        return osd_id
     
     def show_ass_osd(self, text: str,
                      x: int = 10, y: int = 10,
@@ -244,16 +257,26 @@ class PlayerAPIImpl(PlayerAPI):
                    text: str = None,
                    progress_value: int = None,
                    progress_max: int = None) -> None:
-        """更新 OSD"""
-        pass
-    
+        """更新 OSD（重新显示相同参数+新文本）"""
+        if osd_id not in self._osd_tracker:
+            return
+        entry = self._osd_tracker[osd_id]
+        if text is not None:
+            entry['text'] = text
+        self._player.show_osd(entry['text'], duration=entry['duration'], level=entry['level'])
+
     def hide_osd(self, osd_id: str) -> None:
-        """隐藏 OSD"""
-        pass
-    
+        """隐藏 OSD（显示空文本清除）"""
+        if osd_id in self._osd_tracker:
+            self._player.show_osd("", duration=1, level=self._osd_tracker[osd_id]['level'])
+            del self._osd_tracker[osd_id]
+
     def clear_osd(self, osd_type: str = None) -> None:
-        """清除 OSD"""
-        pass
+        """清除 OSD（按类型过滤，None=全部）"""
+        to_clear = [oid for oid, e in self._osd_tracker.items()
+                    if osd_type is None or e.get('osd_type') == osd_type]
+        for oid in to_clear:
+            self.hide_osd(oid)
 
 
 class MainWindow(QMainWindow):
@@ -317,6 +340,11 @@ class MainWindow(QMainWindow):
         
         # 菜单栏
         self._create_menu_bar()
+        
+        # 工具栏
+        self._toolbar = QToolBar("工具栏")
+        self._toolbar.setMovable(False)
+        self.addToolBar(self._toolbar)
         
         # 中央部件
         central = QWidget()
