@@ -427,8 +427,29 @@ class Plugin(PluginBase):
     
     def _open_manager(self):
         """打开片段管理器"""
-        # TODO: 实现独立管理窗口
-        self._api.show_notification("片段管理器功能开发中...")
+        if not self._current_video:
+            self._api.show_osd("请先打开视频文件", duration=2000)
+            return
+        
+        from .segment_dialog import SegmentDialog
+        
+        def on_segment_selected(start_ms: int):
+            """跳转到片段位置"""
+            self._api.seek(start_ms)
+        
+        dialog = SegmentDialog(
+            self._segment_manager,
+            self._current_video,
+            current_position=self._api.get_position(),
+            format_time=self._segment_manager._format_time,
+            parent=None
+        )
+        dialog.segment_selected.connect(on_segment_selected)
+        dialog.show()
+        
+        # 保存对话框引用，防止被垃圾回收
+        self._manager_dialog = dialog
+        
         print("[SegmentPlayer] 打开片段管理器")
     
     # === OSD 显示 ===
