@@ -635,8 +635,24 @@ class SettingsDialog(QDialog):
         
         def capture_key(event: QKeyEvent):
             name = self._key_event_to_name(event)
-            if name:
-                self._shortcuts_table.item(row, 1).setText(name)
+            if not name:
+                return
+            # 冲突检测
+            for r in range(self._shortcuts_table.rowCount()):
+                if r == row:
+                    continue
+                existing = self._shortcuts_table.item(r, 1)
+                if existing and existing.text() == name:
+                    func_name = self._shortcuts_table.item(r, 0).text()
+                    reply = QMessageBox.warning(
+                        dlg, "快捷键冲突",
+                        f"'{name}' 已被 '{func_name}' 使用。\n是否覆盖？",
+                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+                    if reply != QMessageBox.StandardButton.Yes:
+                        return
+                    existing.setText("")
+                    break
+            self._shortcuts_table.item(row, 1).setText(name)
             dlg.accept()
         
         dlg.keyPressEvent = capture_key
@@ -671,9 +687,12 @@ class SettingsDialog(QDialog):
         if not key_name and Qt.Key.Key_F1 <= key <= Qt.Key.Key_F35:
             key_name = f"F{key - Qt.Key.Key_F1.value + 1}"
         if not key_name and key < 0x1000000:
-            char = chr(key)
-            if char.isprintable() and not char.isspace():
-                key_name = char.upper()
+            try:
+                char = chr(int(key))
+                if char.isprintable() and not char.isspace():
+                    key_name = char.upper()
+            except (ValueError, OverflowError):
+                pass
         
         if key_name:
             parts.append(key_name)
