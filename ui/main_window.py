@@ -4,7 +4,7 @@ import os
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QSplitter,
     QMenuBar, QMenu, QStatusBar, QLabel, QMessageBox, QFileDialog,
-    QToolBar
+    QToolBar, QApplication
 )
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QAction, QKeyEvent, QCloseEvent, QCursor, QIcon
@@ -616,6 +616,27 @@ class MainWindow(QMainWindow):
             self.setStyleSheet(get_theme_style(Theme.DARK))
         else:
             self.setStyleSheet(get_theme_style(Theme.LIGHT))
+        self._set_title_bar_theme(theme)
+    
+    @staticmethod
+    def _set_title_bar_theme(theme: str):
+        """设置 Windows 标题栏暗色/亮色 (Win10 1809+)"""
+        import sys
+        if sys.platform != "win32":
+            return
+        try:
+            import ctypes
+            app = QApplication.instance()
+            if not app or not app.activeWindow():
+                return
+            hwnd = int(app.activeWindow().winId())
+            DWMWA_USE_IMMERSIVE_DARK_MODE = 20
+            dark = 1 if theme == "dark" else 0
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                ctypes.byref(ctypes.c_int(dark)), ctypes.sizeof(ctypes.c_int))
+        except Exception:
+            pass
     
     def _load_plugins(self):
         """加载插件"""

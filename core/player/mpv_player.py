@@ -12,13 +12,22 @@ def _setup_mpv_path():
     """设置 MPV 可执行文件路径"""
     if getattr(sys, 'frozen', False):
         base_dir = os.path.dirname(sys.executable)
+        # 打包后：优先检查 exe 同目录
+        if os.path.exists(os.path.join(base_dir, 'libmpv-2.dll')):
+            os.environ['PATH'] = base_dir + os.pathsep + os.environ.get('PATH', '')
+            return base_dir
+        # 回退到 libs/mpv 子目录
+        mpv_path = os.path.join(base_dir, 'libs', 'mpv')
+        if os.path.exists(mpv_path):
+            os.environ['PATH'] = mpv_path + os.pathsep + os.environ.get('PATH', '')
+            return mpv_path
+        return None
     else:
         base_dir = os.path.dirname(os.path.abspath(__file__))
         base_dir = os.path.join(base_dir, '..', '..')
     
     mpv_path = os.path.join(base_dir, 'libs', 'mpv')
     if os.path.exists(mpv_path):
-        # 将 MPV 路径添加到 PATH
         os.environ['PATH'] = mpv_path + os.pathsep + os.environ.get('PATH', '')
         _log.debug("MPV path added: %s", mpv_path)
         return mpv_path
