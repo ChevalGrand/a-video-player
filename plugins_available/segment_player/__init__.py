@@ -116,14 +116,14 @@ class Plugin(PluginBase):
     
     def _setup_menus(self):
         """设置菜单"""
-        # 主菜单（工具栏）
-        self._api.add_menu_item("segment", "片段管理器", self._open_manager)
-        self._api.add_menu_item("segment", "播放模式", self._toggle_play_mode)
+        # 工具菜单 - 片段管理
+        self._api.add_menu_item("tools/segment", "片段管理器", self._open_manager)
+        self._api.add_menu_item("tools/segment", "播放模式", self._toggle_play_mode)
         
-        # 快捷操作菜单
-        self._api.add_menu_item("segment/quick", "跳转到下一个片段", self._jump_to_next)
-        self._api.add_menu_item("segment/quick", "跳转到上一个片段", self._jump_to_previous)
-        self._api.add_menu_item("segment/quick", "停止片段播放", self._stop_segment_playback)
+        # 工具菜单 - 快捷操作
+        self._api.add_menu_item("tools/segment/quick", "跳转到下一个片段", self._jump_to_next)
+        self._api.add_menu_item("tools/segment/quick", "跳转到上一个片段", self._jump_to_previous)
+        self._api.add_menu_item("tools/segment/quick", "停止片段播放", self._stop_segment_playback)
         
         # 播放菜单 - 仅播放片段选项
         self._api.add_menu_item("play", "仅播放片段", self._toggle_segment_only_mode)

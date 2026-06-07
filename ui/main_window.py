@@ -453,6 +453,7 @@ class MainWindow(QMainWindow):
         
         # 播放菜单
         play_menu = menubar.addMenu("播放(&P)")
+        self._play_menu = play_menu
         
         play_action = QAction("播放/暂停(&P)", self)
         play_action.setShortcut("Space")
@@ -743,10 +744,31 @@ class MainWindow(QMainWindow):
         menu.exec(pos)
     
     def add_plugin_menu_item(self, menu_path: str, text: str, callback):
-        """添加插件菜单项"""
-        parts = menu_path.split("/")
-        current_menu = self._tools_menu
+        """添加插件菜单项
         
+        Args:
+            menu_path: 菜单路径，支持以下格式：
+                - "segment" -> 添加到工具菜单下的 segment 子菜单
+                - "play" -> 添加到播放菜单
+                - "play/segment" -> 添加到播放菜单下的 segment 子菜单
+                - "tools/segment" -> 添加到工具菜单下的 segment 子菜单
+            text: 菜单项文本
+            callback: 点击回调
+        """
+        parts = menu_path.split("/")
+        
+        # 判断顶级菜单
+        if parts[0] == "play":
+            current_menu = self._play_menu
+            parts = parts[1:]  # 移除 "play" 前缀
+        elif parts[0] == "tools":
+            current_menu = self._tools_menu
+            parts = parts[1:]  # 移除 "tools" 前缀
+        else:
+            # 默认添加到工具菜单
+            current_menu = self._tools_menu
+        
+        # 创建子菜单
         for part in parts:
             if part not in self._plugin_menu_items:
                 new_menu = current_menu.addMenu(part)
