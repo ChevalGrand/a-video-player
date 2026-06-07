@@ -38,6 +38,7 @@ class Plugin(PluginBase):
         # 计时器状态
         self._is_timing = False
         self._user_paused = True  # 用户未主动开始或已手动暂停
+        self._last_toggle = 0     # 防抖：上次切换时间
         self._start_time = 0
         self._elapsed_ms = 0
         
@@ -256,6 +257,10 @@ class Plugin(PluginBase):
     
     def _toggle_timer(self):
         """切换计时器暂停/继续"""
+        now = time.time()
+        if now - self._last_toggle < 0.5:
+            return
+        self._last_toggle = now
         if self._is_timing:
             self._pause_timing()
             self._user_paused = True
