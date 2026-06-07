@@ -37,6 +37,7 @@ class Plugin(PluginBase):
         
         # 计时器状态
         self._is_timing = False
+        self._user_paused = True  # 用户未主动开始或已手动暂停
         self._start_time = 0
         self._elapsed_ms = 0
         
@@ -112,7 +113,8 @@ class Plugin(PluginBase):
         state_name = state.name if hasattr(state, 'name') else str(state)
         
         if state_name == 'PLAYING':
-            self._start_timing()
+            if not self._user_paused:
+                self._start_timing()
         elif state_name == 'PAUSED':
             self._pause_timing()
         elif state_name == 'STOPPED':
@@ -123,10 +125,11 @@ class Plugin(PluginBase):
                 self._pause_timing()
     
     def _on_media_opened(self, event):
-        """媒体打开"""
+        """媒体打开 — 显示计时器但不自动开始"""
         file_path = event.data.get("path", "")
         if file_path and file_path not in self._session_videos:
             self._session_videos.append(file_path)
+        self._update_display()
     
     def _on_stop(self, event):
         """停止事件"""
@@ -143,6 +146,7 @@ class Plugin(PluginBase):
             self._is_timing = True
             self._start_time = time.time()
             self._display_timer.start(1000)
+            self._update_display()
             print(f"[PlayTimer] 开始计时")
     
     def _pause_timing(self):
@@ -260,9 +264,11 @@ class Plugin(PluginBase):
         """切换计时器暂停/继续"""
         if self._is_timing:
             self._pause_timing()
+            self._user_paused = True
             status = "暂停"
         else:
             self._start_timing()
+            self._user_paused = False
             status = "继续"
         self._api.show_osd(f"⏱ 计时{status}", duration=2000)
     
