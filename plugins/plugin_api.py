@@ -239,6 +239,18 @@ class PlayerAPI(ABC):
         ...
     
     @abstractmethod
+    def add_checkable_menu_item(self, menu_path: str, text: str, callback: Callable, checked: bool = False) -> None:
+        """添加可勾选菜单项
+        
+        Args:
+            menu_path: 菜单路径
+            text: 菜单项文本
+            callback: 点击回调，接收 checked: bool 参数
+            checked: 初始勾选状态
+        """
+        ...
+    
+    @abstractmethod
     def add_context_menu_item(self, menu_path: str, text: str, callback: Callable) -> None:
         """添加右键菜单项"""
         ...

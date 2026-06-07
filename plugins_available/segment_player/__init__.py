@@ -125,8 +125,15 @@ class Plugin(PluginBase):
         self._api.add_menu_item("tools/segment/quick", "跳转到上一个片段", self._jump_to_previous)
         self._api.add_menu_item("tools/segment/quick", "停止片段播放", self._stop_segment_playback)
         
-        # 播放菜单 - 仅播放片段选项
-        self._api.add_menu_item("play", "仅播放片段", self._toggle_segment_only_mode)
+        # 播放菜单 - 播放模式选项（两个对立的复选框）
+        self._segment_only_action = self._api.add_checkable_menu_item(
+            "play", "仅播放片段", self._on_segment_only_mode,
+            checked=self._segment_only_mode
+        )
+        self._full_video_action = self._api.add_checkable_menu_item(
+            "play", "播放完整视频", self._on_full_video_mode,
+            checked=not self._segment_only_mode
+        )
         
         # 右键菜单
         self._setup_context_menu()
@@ -302,24 +309,51 @@ class Plugin(PluginBase):
         
         self._api.show_osd(f"播放模式: {mode_name}", duration=2000)
     
-    def _toggle_segment_only_mode(self):
-        """切换仅播放片段模式"""
-        self._segment_only_mode = not self._segment_only_mode
-        status = "开启" if self._segment_only_mode else "关闭"
-        self._api.show_osd(f"仅播放片段模式: {status}", duration=2000)
+    def _on_segment_only_mode(self, checked: bool):
+        """仅播放片段模式"""
+        if not checked:
+            # 如果取消勾选，自动勾选另一个选项
+            self._full_video_action.setChecked(True)
+            return
+        
+        self._segment_only_mode = True
+        self._full_video_action.setChecked(False)  # 取消另一个选项
         
         # 保存配置
         self._api.save_plugin_config("segment_player", {
-            "segment_only_mode": self._segment_only_mode
+            "segment_only_mode": True
         })
         
-        # 如果切换到仅播放片段模式，且当前有视频，立即开始片段播放
-        if self._segment_only_mode and self._current_video:
+        self._api.show_osd("模式: 仅播放片段", duration=2000)
+        
+        # 如果当前有视频，立即开始片段播放
+        if self._current_video:
             segments = self._segment_manager.get_segments(self._current_video)
             if segments:
                 self._start_segment_playback()
             else:
                 self._api.show_osd("当前视频没有片段，播放完整视频", duration=2000)
+    
+    def _on_full_video_mode(self, checked: bool):
+        """播放完整视频模式"""
+        if not checked:
+            # 如果取消勾选，自动勾选另一个选项
+            self._segment_only_action.setChecked(True)
+            return
+        
+        self._segment_only_mode = False
+        self._segment_only_action.setChecked(False)  # 取消另一个选项
+        
+        # 保存配置
+        self._api.save_plugin_config("segment_player", {
+            "segment_only_mode": False
+        })
+        
+        self._api.show_osd("模式: 播放完整视频", duration=2000)
+        
+        # 停止片段播放
+        if self._is_playing_segments:
+            self._stop_segment_playback()
     
     # === 片段管理操作 ===
     

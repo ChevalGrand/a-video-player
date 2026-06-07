@@ -172,6 +172,9 @@ class PlayerAPIImpl(PlayerAPI):
     def add_menu_item(self, menu_path: str, text: str, callback) -> None:
         self._window.add_plugin_menu_item(menu_path, text, callback)
     
+    def add_checkable_menu_item(self, menu_path: str, text: str, callback, checked: bool = False) -> None:
+        return self._window.add_plugin_checkable_menu_item(menu_path, text, callback, checked)
+    
     def add_context_menu_item(self, menu_path: str, text: str, callback) -> None:
         self._window.add_plugin_context_menu_item(menu_path, text, callback)
     
@@ -778,6 +781,42 @@ class MainWindow(QMainWindow):
         action = QAction(text, self)
         action.triggered.connect(callback)
         current_menu.addAction(action)
+    
+    def add_plugin_checkable_menu_item(self, menu_path: str, text: str, callback, checked: bool = False):
+        """添加插件可勾选菜单项
+        
+        Args:
+            menu_path: 菜单路径
+            text: 菜单项文本
+            callback: 点击回调，接收 checked: bool 参数
+            checked: 初始勾选状态
+        """
+        parts = menu_path.split("/")
+        
+        # 判断顶级菜单
+        if parts[0] == "play":
+            current_menu = self._play_menu
+            parts = parts[1:]
+        elif parts[0] == "tools":
+            current_menu = self._tools_menu
+            parts = parts[1:]
+        else:
+            current_menu = self._tools_menu
+        
+        # 创建子菜单
+        for part in parts:
+            if part not in self._plugin_menu_items:
+                new_menu = current_menu.addMenu(part)
+                self._plugin_menu_items[part] = new_menu
+            current_menu = self._plugin_menu_items[part]
+        
+        action = QAction(text, self)
+        action.setCheckable(True)
+        action.setChecked(checked)
+        action.triggered.connect(callback)
+        current_menu.addAction(action)
+        
+        return action
     
     def add_plugin_context_menu_item(self, menu_path: str, text: str, callback):
         """添加插件右键菜单项"""
