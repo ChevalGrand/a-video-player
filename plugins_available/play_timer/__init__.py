@@ -60,6 +60,7 @@ class Plugin(PluginBase):
         # 显示定时器（每秒更新）
         self._display_timer = QTimer()
         self._display_timer.timeout.connect(self._update_display)
+        self._display_timer.start(1000)  # 始终运行，_is_timing 控制是否更新
         
         # 订阅事件
         self._api.subscribe(EventType.STATE_CHANGED, self._on_state_changed)
@@ -146,7 +147,6 @@ class Plugin(PluginBase):
         if not self._is_timing:
             self._is_timing = True
             self._start_time = time.time()
-            self._display_timer.start(1000)
             self._update_display()
             print(f"[PlayTimer] 开始计时")
     
@@ -156,7 +156,6 @@ class Plugin(PluginBase):
             self._is_timing = False
             elapsed = int((time.time() - self._start_time) * 1000)
             self._elapsed_ms += elapsed
-            self._display_timer.stop()
             print(f"[PlayTimer] 暂停计时，累计: {self._format_time(self._elapsed_ms)}")
             
             # 保存进度
@@ -166,7 +165,6 @@ class Plugin(PluginBase):
         """重置计时器"""
         was_timing = self._is_timing
         self._is_timing = False
-        self._display_timer.stop()
         
         # 保存当前会话
         if self._elapsed_ms > 0 or was_timing:
