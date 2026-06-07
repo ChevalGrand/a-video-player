@@ -63,6 +63,7 @@ class Plugin(PluginBase):
         self._api.subscribe(EventType.STATE_CHANGED, self._on_state_changed)
         self._api.subscribe(EventType.MEDIA_OPENED, self._on_media_opened)
         self._api.subscribe(EventType.STOP, self._on_stop)
+        self._api.subscribe(EventType.KEY_PRESSED, self._on_key_pressed)
         
         print("[PlayTimer] 插件已加载")
         return True
@@ -240,6 +241,41 @@ class Plugin(PluginBase):
                 bold=bold,
                 duration=0
             )
+    
+    def _on_key_pressed(self, event):
+        """手动控制快捷键"""
+        from PyQt6.QtCore import Qt
+        key = event.data.get("key", 0)
+        mods = event.data.get("modifiers", 0)
+        ctrl_shift = (Qt.KeyboardModifier.ControlModifier.value | Qt.KeyboardModifier.ShiftModifier.value)
+        ctrl_alt = (Qt.KeyboardModifier.ControlModifier.value | Qt.KeyboardModifier.AltModifier.value)
+        
+        if key == ord('T') or key == ord('t'):
+            if (mods & ctrl_shift) == ctrl_shift:
+                self._toggle_timer()
+            elif (mods & ctrl_alt) == ctrl_alt:
+                self._reset_timer()
+    
+    def _toggle_timer(self):
+        """切换计时器暂停/继续"""
+        if self._is_timing:
+            self._pause_timing()
+            status = "暂停"
+        else:
+            self._start_timing()
+            status = "继续"
+        self._api.show_osd(f"⏱ 计时{status}", duration=2000)
+    
+    def _reset_timer(self):
+        """重置计时器"""
+        was_timing = self._is_timing
+        if was_timing:
+            self._pause_timing()
+        self._elapsed_ms = 0
+        if was_timing:
+            self._start_timing()
+        self._update_display()
+        self._api.show_osd("⏱ 计时清零", duration=2000)
     
     # === 数据持久化 ===
     

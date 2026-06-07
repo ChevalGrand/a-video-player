@@ -115,10 +115,22 @@ class ControlBar(QWidget):
         controls_layout.addLayout(volume_layout)
         controls_layout.addSpacing(8)
         
-        # 循环按钮
-        self._btn_loop = QPushButton("➡️")
+        # 循环按钮（下拉菜单）
+        self._btn_loop = QToolButton()
+        self._btn_loop.setText("➡️")
         self._btn_loop.setFixedSize(32, 32)
         self._btn_loop.setToolTip("循环模式: 关闭")
+        self._btn_loop.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self._loop_menu = QMenu(self._btn_loop)
+        self._loop_actions = []
+        loop_items = [("none", "关闭循环"), ("single", "单曲循环"), ("all", "列表循环")]
+        for mode, label in loop_items:
+            act = QAction(label, self._btn_loop)
+            act.setData(mode)
+            act.triggered.connect(lambda checked, m=mode: self._on_loop_selected(m))
+            self._loop_actions.append(act)
+            self._loop_menu.addAction(act)
+        self._btn_loop.setMenu(self._loop_menu)
         controls_layout.addWidget(self._btn_loop)
         
         # 随机按钮
@@ -162,7 +174,6 @@ class ControlBar(QWidget):
         self._btn_previous.clicked.connect(self.previous_clicked.emit)
         self._btn_fullscreen.clicked.connect(self.fullscreen_clicked.emit)
         self._btn_mute.clicked.connect(self._on_mute_clicked)
-        self._btn_loop.clicked.connect(self._on_loop_clicked)
         self._btn_shuffle.toggled.connect(self.shuffle_toggled.emit)
         
         self._progress.seek_requested.connect(self.seek_requested.emit)
@@ -201,20 +212,17 @@ class ControlBar(QWidget):
         
         self.speed_changed.emit(speed)
     
-    def _on_loop_clicked(self):
-        """循环按钮点击"""
-        modes = ["none", "single", "all"]
+    def _on_loop_selected(self, mode: str):
+        """循环菜单项选择"""
+        self._loop_mode = mode
         icons = {"none": "➡️", "single": "🔂", "all": "🔄"}
         tips = {"none": "循环模式: 关闭", "single": "循环模式: 单曲循环", "all": "循环模式: 列表循环"}
-        try:
-            idx = modes.index(self._loop_mode)
-        except (ValueError, AttributeError):
-            idx = 0
-        next_idx = (idx + 1) % len(modes)
-        self._loop_mode = modes[next_idx]
-        self._btn_loop.setText(icons[self._loop_mode])
-        self._btn_loop.setToolTip(tips[self._loop_mode])
-        self.loop_changed.emit(self._loop_mode)
+        self._btn_loop.setText(icons.get(mode, "➡️"))
+        self._btn_loop.setToolTip(tips.get(mode, "循环模式: 关闭"))
+        for act in self._loop_actions:
+            act.setCheckable(True)
+            act.setChecked(act.data() == mode)
+        self.loop_changed.emit(mode)
     
     def update_loop(self, mode: str):
         """外部更新循环模式"""
@@ -223,6 +231,9 @@ class ControlBar(QWidget):
         tips = {"none": "循环模式: 关闭", "single": "循环模式: 单曲循环", "all": "循环模式: 列表循环"}
         self._btn_loop.setText(icons.get(mode, "➡️"))
         self._btn_loop.setToolTip(tips.get(mode, "循环模式: 关闭"))
+        for act in self._loop_actions:
+            act.setCheckable(True)
+            act.setChecked(act.data() == mode)
     
     def update_speed(self, speed: float):
         """外部更新速度显示"""
