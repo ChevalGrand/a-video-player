@@ -616,25 +616,26 @@ class MainWindow(QMainWindow):
             self.setStyleSheet(get_theme_style(Theme.DARK))
         else:
             self.setStyleSheet(get_theme_style(Theme.LIGHT))
-        self._set_title_bar_theme(theme)
     
     @staticmethod
-    def _set_title_bar_theme(theme: str):
-        """设置 Windows 标题栏暗色/亮色 (Win10 1809+)"""
+    def _set_dark_titlebar(hwnd: int, dark: bool):
+        """设置 Windows 标题栏暗色/亮色"""
         import sys
-        if sys.platform != "win32":
+        if sys.platform != "win32" or hwnd == 0:
             return
         try:
             import ctypes
-            app = QApplication.instance()
-            if not app or not app.activeWindow():
-                return
-            hwnd = int(app.activeWindow().winId())
-            DWMWA_USE_IMMERSIVE_DARK_MODE = 20
-            dark = 1 if theme == "dark" else 0
-            ctypes.windll.dwmapi.DwmSetWindowAttribute(
-                hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
-                ctypes.byref(ctypes.c_int(dark)), ctypes.sizeof(ctypes.c_int))
+            value = 1 if dark else 0
+            # Win10 2004+ = 20, Win10 1809-1909 = 19
+            for attr in (20, 19):
+                try:
+                    ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                        hwnd, attr,
+                        ctypes.byref(ctypes.c_int(value)),
+                        ctypes.sizeof(ctypes.c_int))
+                    return
+                except Exception:
+                    continue
         except Exception:
             pass
     
@@ -1085,8 +1086,9 @@ class MainWindow(QMainWindow):
     
     def _on_settings_changed(self):
         """设置变化处理"""
-        # 应用主题
         self._apply_theme()
+        theme = self._config.get("general.theme", "dark")
+        QTimer.singleShot(200, lambda: self._set_dark_titlebar(int(self.winId()), theme == "dark"))
         
         # 更新播放器设置
         volume = self._config.get("player.default_volume", 80)
@@ -1444,6 +1446,9 @@ class MainWindow(QMainWindow):
         if not self._state_restored:
             self._state_restored = True
             QTimer.singleShot(200, self._restore_playback)
+        # 延迟设置标题栏主题（需窗口完全显示后生效）
+        theme = self._config.get("general.theme", "dark")
+        QTimer.singleShot(300, lambda: self._set_dark_titlebar(int(self.winId()), theme == "dark"))
     
     def _restore_playback(self):
         """延迟恢复上次播放位置（窗口已就绪）"""
