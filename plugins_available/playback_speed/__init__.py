@@ -44,19 +44,20 @@ class Plugin(PluginBase):
     
     def _on_key(self, event):
         """处理按键事件"""
+        from PyQt6.QtCore import Qt
         key = event.data.get("key")
         
-        if key == "]":
+        if key == Qt.Key.Key_BracketRight:
             current = self._api.get_speed()
             for speed in self.SPEEDS:
                 if speed > current:
                     self._set_speed(speed)
                     break
-        elif key == "[":
+        elif key == Qt.Key.Key_BracketLeft:
             current = self._api.get_speed()
             for speed in reversed(self.SPEEDS):
                 if speed < current:
                     self._set_speed(speed)
                     break
-        elif key == "\\":
+        elif key == Qt.Key.Key_Backslash:
             self._set_speed(1.0)
