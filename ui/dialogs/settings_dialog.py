@@ -634,6 +634,10 @@ class SettingsDialog(QDialog):
         dlg_layout.addWidget(label)
         
         def capture_key(event: QKeyEvent):
+            # 忽略独立修饰键，等待完整组合键
+            if event.key() in (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt,
+                                Qt.Key.Key_Meta, Qt.Key.Key_AltGr):
+                return
             name = self._key_event_to_name(event)
             if not name:
                 return
