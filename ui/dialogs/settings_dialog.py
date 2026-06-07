@@ -560,7 +560,9 @@ class SettingsDialog(QDialog):
             "fullscreen_exit": "退出全屏",
             "next": "下一个",
             "previous": "上一个",
-            "screenshot": "截图"
+            "screenshot": "截图",
+            "play_timer_toggle": "计时器 暂停/继续",
+            "play_timer_reset": "计时器 重置",
         }
         
         self._shortcuts_table.setRowCount(len(shortcut_names))

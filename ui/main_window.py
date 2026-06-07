@@ -1312,6 +1312,22 @@ class MainWindow(QMainWindow):
         key_previous = get_key("previous", "P")
         key_screenshot = get_key("screenshot", "F12")
         
+        # Play timer 快捷键（支持组合键 Ctrl+Shift+T）
+        if self._check_compound_shortcut("play_timer_toggle", "Ctrl+Shift+T", key, modifiers):
+            self._event_bus.emit(Event(
+                type=EventType.CUSTOM,
+                data={"action": "play_timer_toggle"},
+                source="shortcut"
+            ))
+            return
+        if self._check_compound_shortcut("play_timer_reset", "Ctrl+Alt+T", key, modifiers):
+            self._event_bus.emit(Event(
+                type=EventType.CUSTOM,
+                data={"action": "play_timer_reset"},
+                source="shortcut"
+            ))
+            return
+        
         if key == key_play_pause:
             self._on_play_pause()
         elif key == key_seek_forward:
@@ -1373,6 +1389,28 @@ class MainWindow(QMainWindow):
             if 1 <= fn <= 35:
                 return getattr(Qt.Key, f"Key_F{fn}", 0)
         return key_map.get(name, 0)
+    
+    @staticmethod
+    def _parse_shortcut(name: str):
+        """解析组合键 "Ctrl+Shift+T" -> (modifiers_mask, key_code)"""
+        from PyQt6.QtCore import Qt
+        parts = name.split("+")
+        key_name = parts[-1]
+        mods = 0
+        for p in parts[:-1]:
+            if p == "Ctrl":  mods |= Qt.KeyboardModifier.ControlModifier.value
+            elif p == "Shift": mods |= Qt.KeyboardModifier.ShiftModifier.value
+            elif p == "Alt":  mods |= Qt.KeyboardModifier.AltModifier.value
+        return mods, MainWindow._key_name_to_code(key_name)
+    
+    def _check_compound_shortcut(self, config_name: str, default: str, key: int, modifiers) -> bool:
+        """检查组合键是否匹配配置中的快捷键"""
+        raw = self._config.get(f"shortcuts.{config_name}", default)
+        exp_mods, exp_key = self._parse_shortcut(raw)
+        if exp_key == 0:
+            return False
+        actual_mods = int(modifiers.value)
+        return key == exp_key and (exp_mods == 0 or (actual_mods & exp_mods) == exp_mods)
     
     def keyPressEvent(self, event: QKeyEvent):
         """按键事件"""

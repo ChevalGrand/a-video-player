@@ -39,6 +39,8 @@ DEFAULTS = {
         "next": "N",
         "previous": "P",
         "screenshot": "F12",
+        "play_timer_toggle": "Ctrl+Shift+T",
+        "play_timer_reset": "Ctrl+Alt+T",
     },
     "osd": {
         "enabled": True,

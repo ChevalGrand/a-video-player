@@ -64,7 +64,7 @@ class Plugin(PluginBase):
         self._api.subscribe(EventType.STATE_CHANGED, self._on_state_changed)
         self._api.subscribe(EventType.MEDIA_OPENED, self._on_media_opened)
         self._api.subscribe(EventType.STOP, self._on_stop)
-        self._api.subscribe(EventType.KEY_PRESSED, self._on_key_pressed)
+        self._api.subscribe(EventType.CUSTOM, self._on_custom_event)
         
         print("[PlayTimer] 插件已加载")
         return True
@@ -246,19 +246,13 @@ class Plugin(PluginBase):
                 duration=0
             )
     
-    def _on_key_pressed(self, event):
-        """手动控制快捷键"""
-        from PyQt6.QtCore import Qt
-        key = event.data.get("key", 0)
-        mods = event.data.get("modifiers", 0)
-        ctrl_shift = (Qt.KeyboardModifier.ControlModifier.value | Qt.KeyboardModifier.ShiftModifier.value)
-        ctrl_alt = (Qt.KeyboardModifier.ControlModifier.value | Qt.KeyboardModifier.AltModifier.value)
-        
-        if key == ord('T') or key == ord('t'):
-            if (mods & ctrl_shift) == ctrl_shift:
-                self._toggle_timer()
-            elif (mods & ctrl_alt) == ctrl_alt:
-                self._reset_timer()
+    def _on_custom_event(self, event):
+        """接收快捷键触发的自定义事件"""
+        action = event.data.get("action", "")
+        if action == "play_timer_toggle":
+            self._toggle_timer()
+        elif action == "play_timer_reset":
+            self._reset_timer()
     
     def _toggle_timer(self):
         """切换计时器暂停/继续"""
