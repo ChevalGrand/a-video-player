@@ -42,7 +42,11 @@ class Plugin(PluginBase):
         
         # 播放模式
         self._play_mode = "continuous"  # continuous, loop, single
-        self._auto_play = True
+        self._segment_only_mode = False  # 是否仅播放片段模式
+        
+        # 恢复配置
+        config = self._api.get_plugin_config("segment_player")
+        self._segment_only_mode = config.get("segment_only_mode", False)
         
         # OSD 显示
         self._overlay_id = None
@@ -121,6 +125,9 @@ class Plugin(PluginBase):
         self._api.add_menu_item("segment/quick", "跳转到上一个片段", self._jump_to_previous)
         self._api.add_menu_item("segment/quick", "停止片段播放", self._stop_segment_playback)
         
+        # 播放菜单 - 仅播放片段选项
+        self._api.add_menu_item("play", "仅播放片段", self._toggle_segment_only_mode)
+        
         # 右键菜单
         self._setup_context_menu()
     
@@ -177,6 +184,13 @@ class Plugin(PluginBase):
             segments = self._segment_manager.get_segments(file_path)
             if segments:
                 print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
+            
+            # 如果是仅播放片段模式，自动开始片段播放
+            if self._segment_only_mode:
+                if segments:
+                    self._start_segment_playback()
+                else:
+                    self._api.show_osd("当前视频没有片段，播放完整视频", duration=2000)
     
     def _on_media_ended(self, event):
         """媒体播放结束事件"""
@@ -287,6 +301,25 @@ class Plugin(PluginBase):
         mode_name = mode_names[next_index]
         
         self._api.show_osd(f"播放模式: {mode_name}", duration=2000)
+    
+    def _toggle_segment_only_mode(self):
+        """切换仅播放片段模式"""
+        self._segment_only_mode = not self._segment_only_mode
+        status = "开启" if self._segment_only_mode else "关闭"
+        self._api.show_osd(f"仅播放片段模式: {status}", duration=2000)
+        
+        # 保存配置
+        self._api.save_plugin_config("segment_player", {
+            "segment_only_mode": self._segment_only_mode
+        })
+        
+        # 如果切换到仅播放片段模式，且当前有视频，立即开始片段播放
+        if self._segment_only_mode and self._current_video:
+            segments = self._segment_manager.get_segments(self._current_video)
+            if segments:
+                self._start_segment_playback()
+            else:
+                self._api.show_osd("当前视频没有片段，播放完整视频", duration=2000)
     
     # === 片段管理操作 ===
     
