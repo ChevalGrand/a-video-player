@@ -57,6 +57,8 @@ class PluginManager:
     
     def discover_plugins(self) -> list[PluginInfo]:
         """发现所有可用插件"""
+        import sys
+        is_frozen = getattr(sys, 'frozen', False)
         discovered = []
         
         for plugin_dir in self._plugin_dirs:
@@ -68,7 +70,7 @@ class PluginManager:
                     plugin_toml = item / "plugin.toml"
                     init_py = item / "__init__.py"
                     
-                    if plugin_toml.exists() and init_py.exists():
+                    if plugin_toml.exists() and (is_frozen or init_py.exists()):
                         try:
                             info = self._load_plugin_info(plugin_toml)
                             discovered.append(info)
@@ -98,6 +100,8 @@ class PluginManager:
     
     def load_plugin(self, plugin_name: str) -> bool:
         """加载指定插件"""
+        import sys
+        
         if plugin_name in self._plugins:
             return True
         
@@ -111,13 +115,16 @@ class PluginManager:
             return False
         
         try:
-            init_py = plugin_dir / "__init__.py"
-            spec = importlib.util.spec_from_file_location(
-                f"plugins_available.{plugin_name}",
-                init_py
-            )
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
+            if getattr(sys, 'frozen', False):
+                module = importlib.import_module(f"plugins_available.{plugin_name}")
+            else:
+                init_py = plugin_dir / "__init__.py"
+                spec = importlib.util.spec_from_file_location(
+                    f"plugins_available.{plugin_name}",
+                    init_py
+                )
+                module = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(module)
             
             plugin_class = getattr(module, "Plugin", None)
             if not plugin_class or not issubclass(plugin_class, PluginBase):
