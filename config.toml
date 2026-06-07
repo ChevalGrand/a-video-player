@@ -18,7 +18,7 @@ long_seek_step_ms = 30000
 volume = 80
 speed = 1.0
 file_path = "F:/新建文件夹/我睡觉前的精神状态.mp4"
-position = 1700
+position = 8550
 playlist_path = "F:/Document/python1/video_player_pro/plist1.json"
 
 [player.video_filters]
