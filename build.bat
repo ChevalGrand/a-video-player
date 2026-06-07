@@ -16,8 +16,8 @@ python -m nuitka ^
     --disable-console ^
     --enable-plugin=pyqt6 ^
     %ICON_FLAG% ^
-    --include-data-dir=plugins_available=plugins_available ^
-    --include-data-dir=plugins=plugins ^
+    --include-package=plugins_available ^
+    --include-package-data=plugins_available ^
     --include-data-file=config.toml=config.toml ^
     --include-data-file=libs\mpv\libmpv-2.dll=libmpv-2.dll ^
     --output-dir=dist ^

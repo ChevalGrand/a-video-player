@@ -1,0 +1,50 @@
+[1/5] Cleaning old build...
+[2/5] Building with Nuitka (standalone)...
+Nuitka-Options:INFO: Used command line options: --standalone --disable-console --enable-plugin=pyqt6 --windows-icon-from-ico=resources\app.ico --include-data-dir=plugins_available=plugins_available --include-data-dir=plugins=plugins --include-data-file=config.toml=config.toml --include-data-file=libs\mpv\libmpv-2.dll=libmpv-2.dll --output-dir=dist main.py
+Nuitka:WARNING: The Python version '3.11' is only experimentally supported by Nuitka '1.5.7', but an upcoming release
+Nuitka:WARNING: will change that. In the mean time use Python version '3.10' instead or newer Nuitka.
+Nuitka-Plugins:INFO: pyqt6: Support for PyQt6 is not perfect, e.g. Qt threading does not work, so prefer PySide6 if you can.
+Nuitka:INFO: Starting Python compilation with Nuitka '1.5.7' on Python '3.11' commercial grade 'not installed'.
+Nuitka-Options:WARNING: No data files in directory 'plugins.'
+Nuitka-Plugins:INFO: pyqt6: Injecting pre-module load code for module 'PyQt6':
+Nuitka-Plugins:INFO: pyqt6:     Adding binary folder to runtime 'PATH' environment variable for proper Qt loading.
+Nuitka-Plugins:INFO: pyqt6: Injecting post-module load code for module 'PyQt6.QtCore':
+Nuitka-Plugins:INFO: pyqt6:     Setting Qt library path to distribution folder. We need to avoid loading target
+Nuitka-Plugins:INFO: pyqt6:     system Qt plugins, which may be from another Qt version.
+Nuitka-Plugins:INFO: pyqt6: Unwanted import of 'PySide6' that conflicts with 'PyQt6' encountered, preventing its inclusion. As a result an "ImportError" might be given at run time. Uninstall the module it for fully compatible behavior with the uncompiled code.
+Nuitka-Plugins:INFO: multiprocessing: Injecting pre-module load code for module 'multiprocessing':
+Nuitka-Plugins:INFO: multiprocessing:     Monkey patching "multiprocessing" load environment.
+Nuitka-Plugins:INFO: multiprocessing: Injecting post-module load code for module 'multiprocessing':
+Nuitka-Plugins:INFO: multiprocessing:     Monkey patching "multiprocessing" for compiled methods.
+Nuitka-Plugins:WARNING: pyqt6: Unwanted import of 'tkinter' that is redundant with 'PyQt6' encountered. Use
+Nuitka-Plugins:WARNING: '--nofollow-import-to=tkinter' or uninstall it for best compatibility with pure Python
+Nuitka-Plugins:WARNING: execution.
+Nuitka:INFO: Completed Python level compilation and optimization.
+Nuitka:INFO: Generating source code for C backend compiler.
+Nuitka:INFO: Running data composer tool for optimal constant value handling.
+Nuitka:INFO: Running C compilation via Scons.
+Nuitka-Scons:INFO: Backend C compiler: cl (cl 14.3).
+Nuitka-Scons:INFO: Backend linking program with 263 files (no progress information available).
+Nuitka-Scons:INFO: Compiled 263 C files using clcache with 262 cache hits and 1 cache misses.
+Nuitka-Postprocessing:INFO: Adding 4 icon(s) from icon file 'resources\app.ico'.
+Nuitka-Options:INFO: Included data file 'config.toml' due to specified data file 'config.toml=config.toml' on command line.
+Nuitka-Options:INFO: Included data file 'libmpv-2.dll' due to specified data file 'libs\mpv\libmpv-2.dll=libmpv-2.dll' on command line.
+Nuitka-Options:INFO: Included data file 'plugins_available\osd_test\plugin.toml' due to specified data dir 'plugins_available' on command line.
+Nuitka-Options:INFO: Included data file 'plugins_available\play_timer\plugin.toml' due to specified data dir 'plugins_available' on command line.
+Nuitka-Options:INFO: Included data file 'plugins_available\playback_speed\plugin.toml' due to specified data dir 'plugins_available' on command line.
+Nuitka-Options:INFO: Included data file 'plugins_available\screenshot\plugin.toml' due to specified data dir 'plugins_available' on command line.
+Nuitka-Options:INFO: Included data file 'plugins_available\subtitle_loader\plugin.toml' due to specified data dir 'plugins_available' on command line.
+Nuitka-Options:INFO: Included data file 'plugins_available\system_time\plugin.toml' due to specified data dir 'plugins_available' on command line.
+Nuitka-Plugins:INFO: pyqt6: Including Qt plugins 'iconengines,imageformats,platforms,styles,tls' below 'PyQt6\qt-plugins'.
+Nuitka:INFO: Keeping build directory 'dist\main.build'.
+Nuitka:INFO: Successfully created 'dist\main.dist\main.exe'.
+[3/5] Cleaning build artifacts...
+[4/5] Creating runtime folders...
+[5/5] Done.
+
+Output folder: dist\main.dist\
+
+To distribute: rename dist\main.dist\ to VideoPlayerPro and zip it.
+Users run VideoPlayerPro\main.exe
+
+请按任意键继续. . .
