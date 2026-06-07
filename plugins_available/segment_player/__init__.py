@@ -6,6 +6,7 @@ from PyQt6.QtCore import QTimer
 from plugins.plugin_base import PluginBase, PluginInfo
 from plugins.plugin_api import PlayerAPI
 from eventbus import EventType
+from core.player import PlaybackState
 
 from .data_models import VideoSegment
 from .segment_manager import SegmentManager
@@ -39,6 +40,7 @@ class Plugin(PluginBase):
         
         # 片段标记状态
         self._pending_start_ms = None  # 待确认的起点
+        self._pending_segment_seek = False  # 是否有待处理的片段 seek
         
         # 播放模式
         self._play_mode = "continuous"  # continuous, loop, single
@@ -62,6 +64,7 @@ class Plugin(PluginBase):
         
         # 订阅事件
         self._api.subscribe(EventType.POSITION_CHANGED, self._on_position_changed)
+        self._api.subscribe(EventType.STATE_CHANGED, self._on_state_changed)
         self._api.subscribe(EventType.MEDIA_OPENED, self._on_media_opened)
         self._api.subscribe(EventType.MEDIA_ENDED, self._on_media_ended)
         self._api.subscribe(EventType.SEEK, self._on_seek)
@@ -174,6 +177,18 @@ class Plugin(PluginBase):
         # 更新 OSD 显示
         self._update_osd()
     
+    def _on_state_changed(self, event):
+        """监听播放器状态变化"""
+        if not self._enabled:
+            return
+        
+        state = event.data.get("state")
+        
+        # 当播放器进入 PLAYING 状态时，检查待处理的片段 seek
+        if state == PlaybackState.PLAYING and self._pending_segment_seek:
+            self._pending_segment_seek = False
+            self._start_segment_playback()
+    
     def _on_media_opened(self, event):
         """媒体打开事件"""
         if not self._enabled:
@@ -192,10 +207,10 @@ class Plugin(PluginBase):
             if segments:
                 print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
             
-            # 如果是仅播放片段模式，自动开始片段播放
+            # 如果是仅播放片段模式，标记待处理的 seek（等待播放器准备好）
             if self._segment_only_mode:
                 if segments:
-                    self._start_segment_playback()
+                    self._pending_segment_seek = True
                 else:
                     self._api.show_osd("当前视频没有片段，播放完整视频", duration=2000)
     
