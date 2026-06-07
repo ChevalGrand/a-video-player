@@ -302,6 +302,13 @@ class MainWindow(QMainWindow):
         self._apply_theme()
         self._load_plugins()
         self._load_video_filters()
+        
+        # 恢复控制栏 UI 状态
+        self._control_bar.update_speed(self._player.get_speed())
+        loop_mode = self._config.get("playlist.loop_mode", "none")
+        shuffle = self._config.get("playlist.shuffle", False)
+        self._control_bar.update_loop(loop_mode)
+        self._control_bar.update_shuffle(shuffle)
     
     def _init_ui(self):
         """初始化界面"""
@@ -615,13 +622,6 @@ class MainWindow(QMainWindow):
         
         self._player.set_volume(volume)
         self._player.set_speed(speed)
-        self._control_bar.update_speed(speed)
-        
-        # 恢复循环/随机状态
-        loop_mode = self._config.get("playlist.loop_mode", "none")
-        shuffle = self._config.get("playlist.shuffle", False)
-        self._control_bar.update_loop(loop_mode)
-        self._control_bar.update_shuffle(shuffle)
         
         # 保存恢复信息，延迟到 showEvent 后执行
         if self._config.get("general.restore_position", True):
