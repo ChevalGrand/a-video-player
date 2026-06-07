@@ -172,6 +172,9 @@ class PlayerAPIImpl(PlayerAPI):
     def add_menu_item(self, menu_path: str, text: str, callback) -> None:
         self._window.add_plugin_menu_item(menu_path, text, callback)
     
+    def add_context_menu_item(self, menu_path: str, text: str, callback) -> None:
+        self._window.add_plugin_context_menu_item(menu_path, text, callback)
+    
     def add_toolbar_button(self, text: str, icon: str = None, callback = None) -> None:
         act = QAction(text, self._window._toolbar)
         if icon:
@@ -300,6 +303,7 @@ class MainWindow(QMainWindow):
         
         self._is_fullscreen = False
         self._plugin_menu_items: dict[str, QMenu] = {}
+        self._context_menu_items: list[tuple[str, str, Callable]] = []  # (menu_path, text, callback)
         self._fullscreen_hint = None  # 全屏提示标签
         self._hide_control_timer = QTimer()  # 隐藏控制栏定时器
         self._hide_control_timer.setSingleShot(True)
@@ -711,6 +715,31 @@ class MainWindow(QMainWindow):
         action_screenshot.triggered.connect(self._on_screenshot)
         menu.addAction(action_screenshot)
         
+        # 动态添加插件右键菜单项
+        if self._context_menu_items:
+            menu.addSeparator()
+            
+            # 按 menu_path 分组
+            grouped_items: dict[str, list[tuple[str, Callable]]] = {}
+            for menu_path, text, callback in self._context_menu_items:
+                if menu_path not in grouped_items:
+                    grouped_items[menu_path] = []
+                grouped_items[menu_path].append((text, callback))
+            
+            # 添加菜单
+            for menu_path, items in grouped_items.items():
+                if menu_path:
+                    sub_menu = menu.addMenu(menu_path)
+                    for text, callback in items:
+                        action = QAction(text, self)
+                        action.triggered.connect(callback)
+                        sub_menu.addAction(action)
+                else:
+                    for text, callback in items:
+                        action = QAction(text, self)
+                        action.triggered.connect(callback)
+                        menu.addAction(action)
+        
         menu.exec(pos)
     
     def add_plugin_menu_item(self, menu_path: str, text: str, callback):
@@ -727,6 +756,10 @@ class MainWindow(QMainWindow):
         action = QAction(text, self)
         action.triggered.connect(callback)
         current_menu.addAction(action)
+    
+    def add_plugin_context_menu_item(self, menu_path: str, text: str, callback):
+        """添加插件右键菜单项"""
+        self._context_menu_items.append((menu_path, text, callback))
     
     # === 播放控制 ===
     

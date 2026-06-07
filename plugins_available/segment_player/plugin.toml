@@ -1,0 +1,15 @@
+name = "segment_player"
+version = "1.0.0"
+author = "VideoPlayerPro"
+description = "视频片段管理 - 存储和播放视频的特定片段"
+website = ""
+min_player_version = "1.0.0"
+dependencies = []
+
+[osd_overlay]
+x = 10
+y = 980
+font_size = 16
+text_color = "#FFFFFF"
+bold = false
+background_color = "rgba(0, 0, 0, 150)"

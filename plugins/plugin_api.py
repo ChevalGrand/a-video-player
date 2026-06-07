@@ -239,6 +239,11 @@ class PlayerAPI(ABC):
         ...
     
     @abstractmethod
+    def add_context_menu_item(self, menu_path: str, text: str, callback: Callable) -> None:
+        """添加右键菜单项"""
+        ...
+    
+    @abstractmethod
     def add_toolbar_button(self, text: str, icon: str = None, callback: Callable = None) -> None:
         """添加工具栏按钮"""
         ...

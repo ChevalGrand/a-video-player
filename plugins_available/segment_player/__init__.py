@@ -1,0 +1,488 @@
+"""视频片段管理插件 - 存储和播放视频的特定片段"""
+
+import os
+from PyQt6.QtCore import QTimer
+
+from plugins.plugin_base import PluginBase, PluginInfo
+from plugins.plugin_api import PlayerAPI
+from eventbus import EventType
+
+from .data_models import VideoSegment
+from .segment_manager import SegmentManager
+
+
+class Plugin(PluginBase):
+    """视频片段管理插件"""
+    
+    @property
+    def info(self) -> PluginInfo:
+        return PluginInfo(
+            name="segment_player",
+            version="1.0.0",
+            author="VideoPlayerPro",
+            description="视频片段管理 - 存储和播放视频的特定片段",
+        )
+    
+    def on_load(self, api: PlayerAPI) -> bool:
+        """插件加载时调用"""
+        self._api = api
+        self._enabled = True
+        
+        # 初始化片段管理器
+        self._segment_manager = SegmentManager("data/segments")
+        
+        # 当前播放状态
+        self._current_video = None
+        self._current_segment = None
+        self._is_playing_segments = False
+        self._segment_index = -1
+        
+        # 片段标记状态
+        self._pending_start_ms = None  # 待确认的起点
+        
+        # 播放模式
+        self._play_mode = "continuous"  # continuous, loop, single
+        self._auto_play = True
+        
+        # OSD 显示
+        self._overlay_id = None
+        self._show_osd = True
+        
+        # 注册 OSD 覆盖层
+        self._api.register_osd_overlay("segment_player", {
+            "x": 10, "y": 980,
+            "font_size": 16,
+            "text_color": "#FFFFFF",
+            "bold": False,
+        })
+        
+        # 订阅事件
+        self._api.subscribe(EventType.POSITION_CHANGED, self._on_position_changed)
+        self._api.subscribe(EventType.MEDIA_OPENED, self._on_media_opened)
+        self._api.subscribe(EventType.MEDIA_ENDED, self._on_media_ended)
+        self._api.subscribe(EventType.SEEK, self._on_seek)
+        self._api.subscribe(EventType.CUSTOM, self._on_custom_event)
+        
+        # 添加菜单项
+        self._setup_menus()
+        
+        # 添加工具栏按钮
+        self._setup_toolbar()
+        
+        # 添加快捷键
+        self._setup_shortcuts()
+        
+        print("[SegmentPlayer] 插件已加载")
+        return True
+    
+    def on_unload(self):
+        """插件卸载时调用"""
+        self._enabled = False
+        
+        # 移除 OSD
+        if self._overlay_id is not None:
+            self._api.remove_ass_osd(self._overlay_id)
+        
+        print("[SegmentPlayer] 插件已卸载")
+    
+    def on_enable(self):
+        """插件启用时调用"""
+        self._enabled = True
+        self._update_osd()
+    
+    def on_disable(self):
+        """插件禁用时调用"""
+        self._enabled = False
+        self._is_playing_segments = False
+        
+        # 移除 OSD
+        if self._overlay_id is not None:
+            self._api.remove_ass_osd(self._overlay_id)
+            self._overlay_id = None
+    
+    # === 菜单和工具栏设置 ===
+    
+    def _setup_menus(self):
+        """设置菜单"""
+        # 主菜单（工具栏）
+        self._api.add_menu_item("segment", "片段管理器", self._open_manager)
+        self._api.add_menu_item("segment", "播放模式", self._toggle_play_mode)
+        
+        # 快捷操作菜单
+        self._api.add_menu_item("segment/quick", "跳转到下一个片段", self._jump_to_next)
+        self._api.add_menu_item("segment/quick", "跳转到上一个片段", self._jump_to_previous)
+        self._api.add_menu_item("segment/quick", "停止片段播放", self._stop_segment_playback)
+        
+        # 右键菜单
+        self._setup_context_menu()
+    
+    def _setup_context_menu(self):
+        """设置右键菜单"""
+        self._api.add_context_menu_item("片段", "设置为片段起点", self._set_segment_start)
+        self._api.add_context_menu_item("片段", "设置为片段终点", self._set_segment_end)
+        self._api.add_context_menu_item("片段", "添加当前片段（10秒）", self._add_current_segment)
+    
+    def _setup_toolbar(self):
+        """设置工具栏"""
+        self._api.add_toolbar_button("片段管理", None, self._open_manager)
+        self._api.add_toolbar_button("上一个片段", None, self._jump_to_previous)
+        self._api.add_toolbar_button("下一个片段", None, self._jump_to_next)
+    
+    def _setup_shortcuts(self):
+        """设置快捷键"""
+        # 注册自定义快捷键动作
+        # 注意：实际快捷键绑定需要在 config.toml 中配置
+        pass
+    
+    # === 事件处理 ===
+    
+    def _on_position_changed(self, event):
+        """监听播放位置变化"""
+        if not self._enabled or not self._current_video:
+            return
+        
+        position_ms = event.data.get("position", 0)
+        
+        # 检查是否在片段播放模式
+        if self._is_playing_segments and self._current_segment:
+            # 检查是否到达片段结尾
+            if position_ms >= self._current_segment.end_ms:
+                self._on_segment_ended()
+        
+        # 更新 OSD 显示
+        self._update_osd()
+    
+    def _on_media_opened(self, event):
+        """媒体打开事件"""
+        if not self._enabled:
+            return
+        
+        file_path = event.data.get("path", "")
+        if file_path:
+            self._current_video = file_path
+            self._current_segment = None
+            self._is_playing_segments = False
+            self._segment_index = -1
+            self._pending_start_ms = None  # 清除待确认的起点
+            
+            # 加载该视频的片段
+            segments = self._segment_manager.get_segments(file_path)
+            if segments:
+                print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
+    
+    def _on_media_ended(self, event):
+        """媒体播放结束事件"""
+        if not self._enabled:
+            return
+        
+        # 如果正在播放片段，停止片段播放
+        if self._is_playing_segments:
+            self._stop_segment_playback()
+    
+    def _on_seek(self, event):
+        """跳转事件"""
+        if not self._enabled or not self._current_video:
+            return
+        
+        position_ms = event.data.get("position", 0)
+        
+        # 更新当前片段
+        segment = self._segment_manager.get_segment_at(self._current_video, position_ms)
+        if segment:
+            self._current_segment = segment
+            self._update_osd()
+    
+    def _on_custom_event(self, event):
+        """接收自定义事件"""
+        action = event.data.get("action", "")
+        
+        if action == "segment_toggle":
+            self._toggle_segment_mode()
+        elif action == "segment_next":
+            self._jump_to_next()
+        elif action == "segment_prev":
+            self._jump_to_previous()
+        elif action == "segment_add":
+            self._add_current_segment()
+        elif action == "segment_manager":
+            self._open_manager()
+    
+    # === 片段播放控制 ===
+    
+    def _on_segment_ended(self):
+        """片段播放结束"""
+        if self._play_mode == "loop":
+            # 循环播放当前片段
+            if self._current_segment:
+                self._api.seek(self._current_segment.start_ms)
+        elif self._play_mode == "continuous":
+            # 连续播放下一个片段
+            next_segment = self._segment_manager.get_next_segment(
+                self._current_video, self._current_segment
+            )
+            if next_segment:
+                self._current_segment = next_segment
+                self._api.seek(next_segment.start_ms)
+            else:
+                # 没有下一个片段，停止片段播放
+                self._stop_segment_playback()
+                self._api.show_osd("片段播放完成", duration=2000)
+        elif self._play_mode == "single":
+            # 单个片段播放后暂停
+            self._api.pause()
+            self._stop_segment_playback()
+    
+    def _start_segment_playback(self, segment: VideoSegment = None):
+        """开始片段播放"""
+        if not self._current_video:
+            return
+        
+        if segment is None:
+            # 使用当前播放位置的片段
+            position_ms = self._api.get_position()
+            segment = self._segment_manager.get_segment_at(self._current_video, position_ms)
+        
+        if segment:
+            self._current_segment = segment
+            self._is_playing_segments = True
+            
+            # 跳转到片段起始位置
+            self._api.seek(segment.start_ms)
+            
+            self._api.show_osd(f"开始播放片段: {segment.name}", duration=2000)
+        else:
+            self._api.show_osd("未找到可播放的片段", duration=2000)
+    
+    def _stop_segment_playback(self):
+        """停止片段播放"""
+        self._is_playing_segments = False
+        self._current_segment = None
+        self._update_osd()
+    
+    def _toggle_segment_mode(self):
+        """切换片段播放模式"""
+        if self._is_playing_segments:
+            self._stop_segment_playback()
+            self._api.show_osd("片段播放模式: 关闭", duration=2000)
+        else:
+            self._start_segment_playback()
+    
+    def _toggle_play_mode(self):
+        """切换播放模式"""
+        modes = ["continuous", "loop", "single"]
+        mode_names = ["连续播放", "循环播放", "单个播放"]
+        
+        current_index = modes.index(self._play_mode) if self._play_mode in modes else 0
+        next_index = (current_index + 1) % len(modes)
+        
+        self._play_mode = modes[next_index]
+        mode_name = mode_names[next_index]
+        
+        self._api.show_osd(f"播放模式: {mode_name}", duration=2000)
+    
+    # === 片段管理操作 ===
+    
+    def _set_segment_start(self):
+        """设置当前播放位置为片段起点"""
+        if not self._current_video:
+            self._api.show_osd("请先打开视频文件", duration=2000)
+            return
+        
+        position_ms = self._api.get_position()
+        self._pending_start_ms = position_ms
+        
+        time_str = self._segment_manager._format_time(position_ms)
+        self._api.show_osd(f"已设置片段起点: {time_str}", duration=2000)
+    
+    def _set_segment_end(self):
+        """设置当前播放位置为片段终点并创建片段"""
+        if not self._current_video:
+            self._api.show_osd("请先打开视频文件", duration=2000)
+            return
+        
+        if self._pending_start_ms is None:
+            self._api.show_osd("请先设置片段起点", duration=2000)
+            return
+        
+        position_ms = self._api.get_position()
+        start_ms = self._pending_start_ms
+        end_ms = position_ms
+        
+        # 确保 start < end
+        if start_ms > end_ms:
+            start_ms, end_ms = end_ms, start_ms
+        
+        # 创建片段
+        segment = self._segment_manager.add_segment(
+            self._current_video, start_ms, end_ms
+        )
+        
+        # 清除待确认的起点
+        self._pending_start_ms = None
+        
+        self._api.show_osd(f"已添加片段: {segment.name}", duration=2000)
+    
+    def _add_current_segment(self):
+        """添加当前播放位置为片段"""
+        if not self._current_video:
+            self._api.show_osd("请先打开视频文件", duration=2000)
+            return
+        
+        position_ms = self._api.get_position()
+        duration_ms = self._api.get_duration()
+        
+        # 默认片段长度为 10 秒或视频剩余长度
+        segment_length = min(10000, duration_ms - position_ms)
+        if segment_length <= 0:
+            self._api.show_osd("无法添加片段", duration=2000)
+            return
+        
+        start_ms = position_ms
+        end_ms = position_ms + segment_length
+        
+        segment = self._segment_manager.add_segment(
+            self._current_video, start_ms, end_ms,
+            name=f"片段 {self._segment_manager._format_time(start_ms)}-{self._segment_manager._format_time(end_ms)}"
+        )
+        
+        self._api.show_osd(f"已添加片段: {segment.name}", duration=2000)
+    
+    def _jump_to_next(self):
+        """跳转到下一个片段"""
+        if not self._current_video:
+            return
+        
+        segments = self._segment_manager.get_segments(self._current_video)
+        if not segments:
+            self._api.show_osd("没有片段", duration=2000)
+            return
+        
+        # 找到当前片段的下一个
+        if self._current_segment:
+            next_segment = self._segment_manager.get_next_segment(
+                self._current_video, self._current_segment
+            )
+        else:
+            # 使用当前播放位置
+            position_ms = self._api.get_position()
+            current_segment = self._segment_manager.get_segment_at(self._current_video, position_ms)
+            if current_segment:
+                next_segment = self._segment_manager.get_next_segment(
+                    self._current_video, current_segment
+                )
+            else:
+                # 找到第一个片段
+                next_segment = segments[0] if segments else None
+        
+        if next_segment:
+            self._current_segment = next_segment
+            self._is_playing_segments = True
+            self._api.seek(next_segment.start_ms)
+            self._api.show_osd(f"跳转到: {next_segment.name}", duration=2000)
+        else:
+            self._api.show_osd("已经是最后一个片段", duration=2000)
+    
+    def _jump_to_previous(self):
+        """跳转到上一个片段"""
+        if not self._current_video:
+            return
+        
+        segments = self._segment_manager.get_segments(self._current_video)
+        if not segments:
+            self._api.show_osd("没有片段", duration=2000)
+            return
+        
+        # 找到当前片段的上一个
+        if self._current_segment:
+            prev_segment = self._segment_manager.get_previous_segment(
+                self._current_video, self._current_segment
+            )
+        else:
+            # 使用当前播放位置
+            position_ms = self._api.get_position()
+            current_segment = self._segment_manager.get_segment_at(self._current_video, position_ms)
+            if current_segment:
+                prev_segment = self._segment_manager.get_previous_segment(
+                    self._current_video, current_segment
+                )
+            else:
+                # 找到最后一个片段
+                prev_segment = segments[-1] if segments else None
+        
+        if prev_segment:
+            self._current_segment = prev_segment
+            self._is_playing_segments = True
+            self._api.seek(prev_segment.start_ms)
+            self._api.show_osd(f"跳转到: {prev_segment.name}", duration=2000)
+        else:
+            self._api.show_osd("已经是第一个片段", duration=2000)
+    
+    def _open_manager(self):
+        """打开片段管理器"""
+        # TODO: 实现独立管理窗口
+        self._api.show_notification("片段管理器功能开发中...")
+        print("[SegmentPlayer] 打开片段管理器")
+    
+    # === OSD 显示 ===
+    
+    def _update_osd(self):
+        """更新 OSD 显示"""
+        if not self._enabled or not self._show_osd:
+            return
+        
+        if not self._current_video:
+            return
+        
+        # 获取当前片段信息
+        segments = self._segment_manager.get_segments(self._current_video)
+        if not segments:
+            return
+        
+        position_ms = self._api.get_position()
+        current_segment = self._segment_manager.get_segment_at(self._current_video, position_ms)
+        
+        # 构建显示文本
+        if current_segment:
+            segment_info = f"当前片段: {current_segment.name}"
+        else:
+            segment_info = "不在任何片段中"
+        
+        # 片段统计
+        total_segments = len(segments)
+        current_index = -1
+        if current_segment:
+            try:
+                current_index = segments.index(current_segment) + 1
+            except ValueError:
+                pass
+        
+        if current_index >= 0:
+            status_text = f"[{current_index}/{total_segments}] {segment_info}"
+        else:
+            status_text = f"[{total_segments}个片段] {segment_info}"
+        
+        # 播放模式
+        mode_names = {"continuous": "连续", "loop": "循环", "single": "单个"}
+        mode_name = mode_names.get(self._play_mode, "连续")
+        
+        if self._is_playing_segments:
+            status_text += f" | 模式: {mode_name}"
+        
+        # 读取配置
+        x = self._api.get_osd_overlay_config("segment_player", "x", 10)
+        y = self._api.get_osd_overlay_config("segment_player", "y", 980)
+        font_size = self._api.get_osd_overlay_config("segment_player", "font_size", 16)
+        color = self._api.get_osd_overlay_config("segment_player", "text_color", "#FFFFFF")
+        bold = self._api.get_osd_overlay_config("segment_player", "bold", False)
+        
+        if self._overlay_id is not None:
+            self._api.update_ass_osd(self._overlay_id, status_text)
+        else:
+            self._overlay_id = self._api.show_ass_osd(
+                text=status_text,
+                x=x, y=y,
+                font_size=font_size,
+                color=color,
+                bold=bold,
+                duration=0,  # 永久显示
+            )
