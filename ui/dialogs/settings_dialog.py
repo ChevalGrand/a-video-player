@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QHeaderView, QMessageBox, QColorDialog
 )
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QFont, QKeyEvent
 
 from core.config import get_config
 from plugins import get_plugin_manager
@@ -193,13 +193,15 @@ class SettingsDialog(QDialog):
         
         # 快捷键表格
         self._shortcuts_table = QTableWidget()
-        self._shortcuts_table.setColumnCount(3)
-        self._shortcuts_table.setHorizontalHeaderLabels(["功能", "快捷键", "操作"])
+        self._shortcuts_table.setColumnCount(4)
+        self._shortcuts_table.setHorizontalHeaderLabels(["功能", "快捷键", "修改", "重置"])
         self._shortcuts_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self._shortcuts_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
         self._shortcuts_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
+        self._shortcuts_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
         self._shortcuts_table.setColumnWidth(1, 150)
-        self._shortcuts_table.setColumnWidth(2, 80)
+        self._shortcuts_table.setColumnWidth(2, 60)
+        self._shortcuts_table.setColumnWidth(3, 60)
         self._shortcuts_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._shortcuts_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         
@@ -573,11 +575,17 @@ class SettingsDialog(QDialog):
             shortcut_item = QTableWidgetItem(shortcut)
             self._shortcuts_table.setItem(row, 1, shortcut_item)
             
-            # 操作按钮
+            # 修改按钮
+            btn_modify = QPushButton("修改")
+            btn_modify.setFixedWidth(56)
+            btn_modify.clicked.connect(lambda checked, r=row, k=key: self._on_modify_shortcut(r, k))
+            self._shortcuts_table.setCellWidget(row, 2, btn_modify)
+            
+            # 重置按钮
             btn_reset = QPushButton("重置")
-            btn_reset.setFixedWidth(60)
+            btn_reset.setFixedWidth(56)
             btn_reset.clicked.connect(lambda checked, r=row, k=key: self._reset_shortcut(r, k))
-            self._shortcuts_table.setCellWidget(row, 2, btn_reset)
+            self._shortcuts_table.setCellWidget(row, 3, btn_reset)
             
             # 存储快捷键键名
             name_item.setData(Qt.ItemDataRole.UserRole, key)
@@ -612,6 +620,62 @@ class SettingsDialog(QDialog):
                 status = "未加载"
             status_item = QTableWidgetItem(status)
             self._plugins_table.setItem(row, 3, status_item)
+    
+    def _on_modify_shortcut(self, row: int, key: str):
+        """修改快捷键 - 弹出按键捕获对话框"""
+        dlg = QDialog(self)
+        dlg.setWindowTitle("按下新快捷键")
+        dlg.setFixedSize(300, 100)
+        dlg_layout = QVBoxLayout(dlg)
+        label = QLabel(f"按下 {key} 的新快捷键...")
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        dlg_layout.addWidget(label)
+        
+        def capture_key(event: QKeyEvent):
+            name = self._key_event_to_name(event)
+            if name:
+                self._shortcuts_table.item(row, 1).setText(name)
+            dlg.accept()
+        
+        dlg.keyPressEvent = capture_key
+        dlg.exec()
+    
+    @staticmethod
+    def _key_event_to_name(event: QKeyEvent) -> str:
+        """将 QKeyEvent 转换为快捷键名称"""
+        from PyQt6.QtCore import Qt
+        key = event.key()
+        mods = event.modifiers()
+        parts = []
+        if mods & Qt.KeyboardModifier.ControlModifier:
+            parts.append("Ctrl")
+        if mods & Qt.KeyboardModifier.ShiftModifier:
+            parts.append("Shift")
+        if mods & Qt.KeyboardModifier.AltModifier:
+            parts.append("Alt")
+        
+        # 提取主键名
+        key_map = {
+            Qt.Key.Key_Space: "Space", Qt.Key.Key_Return: "Return",
+            Qt.Key.Key_Escape: "Escape", Qt.Key.Key_Tab: "Tab",
+            Qt.Key.Key_Backspace: "Backspace", Qt.Key.Key_Delete: "Delete",
+            Qt.Key.Key_Insert: "Insert", Qt.Key.Key_Home: "Home",
+            Qt.Key.Key_End: "End", Qt.Key.Key_PageUp: "PageUp",
+            Qt.Key.Key_PageDown: "PageDown",
+            Qt.Key.Key_Left: "Left", Qt.Key.Key_Right: "Right",
+            Qt.Key.Key_Up: "Up", Qt.Key.Key_Down: "Down",
+        }
+        key_name = key_map.get(key, "")
+        if not key_name and Qt.Key.Key_F1 <= key <= Qt.Key.Key_F35:
+            key_name = f"F{key - Qt.Key.Key_F1.value + 1}"
+        if not key_name and key < 0x1000000:
+            char = chr(key)
+            if char.isprintable() and not char.isspace():
+                key_name = char.upper()
+        
+        if key_name:
+            parts.append(key_name)
+        return "+".join(parts) if parts else ""
     
     def _reset_shortcut(self, row: int, key: str):
         """重置单个快捷键"""
