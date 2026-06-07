@@ -1130,6 +1130,7 @@ class MainWindow(QMainWindow):
         
         # 隐藏 UI 元素
         self.menuBar().hide()
+        self._toolbar.hide()
         self._control_bar.hide()
         self._playlist_view.hide()
         self.statusBar().hide()
@@ -1159,6 +1160,7 @@ class MainWindow(QMainWindow):
         # 恢复显示 UI 元素
         self.showNormal()
         self.menuBar().show()
+        self._toolbar.show()
         self._control_bar.show()
         self._playlist_view.show()
         self.statusBar().show()
