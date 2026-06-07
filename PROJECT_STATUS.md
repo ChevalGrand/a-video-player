@@ -1,183 +1,200 @@
-# Video Player Pro - 项目状态文档
+# Video Player Pro — 项目开发文档
 
-> 最后更新：2026-06-02
-
----
-
-## 一、项目基本信息
-
-| 项目 | 说明 |
-|------|------|
-| **项目名称** | Video Player Pro |
-| **项目位置** | `F:\Document\python1\video_player_pro` |
-| **技术栈** | PyQt6 + python-mpv |
-| **架构模式** | MVC + Event-Driven 混合架构 |
-| **Python 版本** | 3.11+ |
+> 最后更新：2026-06-07 | 版本 v1.0.0
 
 ---
 
-## 二、依赖清单
+## 一、项目概述
 
-### Python 依赖
+基于 PyQt6 + python-mpv 的本地视频播放器，支持完整播放功能、插件扩展系统、ASS OSD 显示、亮暗双主题。
 
-```txt
-PyQt6>=6.5.0
-python-mpv>=1.0.0
-Pillow>=10.0.0
-tomli>=2.0.0;python_version<"3.11"
-tomli-w>=1.0.0
+### 技术栈
+
+| 层 | 技术 |
+|----|------|
+| GUI | PyQt6 |
+| 播放核心 | python-mpv (mpv) |
+| 配置 | TOML |
+| 插件 | 动态导入 + 事件驱动 |
+| 架构 | MVC + Event-Driven |
+| 打包 | Nuitka standalone |
+
+### 快速启动
+
+```bash
+pip install -r requirements.txt
+python main.py
 ```
 
-### 系统依赖
+---
 
-| 依赖 | 版本 | 位置 |
-|------|------|------|
-| libmpv-2.dll | 20260530 | `libs/mpv/libmpv-2.dll` |
+## 二、架构概览
+
+```
+┌──────────────────────────────────────────────┐
+│  main.py          应用入口                    │
+├──────────────────────────────────────────────┤
+│  ui/              界面层                      │
+│  ├── main_window.py  主窗口 + PlayerAPI 实现   │
+│  ├── widgets/        控件 (控制栏/进度条/列表)  │
+│  ├── dialogs/        对话框 (设置/音轨/滤镜)    │
+│  └── styles/         主题 (暗色/亮色 QSS)       │
+├──────────────────────────────────────────────┤
+│  core/             核心层                      │
+│  ├── player/         MPV 播放器 + OSD 渲染器    │
+│  ├── playlist/       播放列表模型和管理器        │
+│  ├── config/         TOML 配置管理器            │
+│  └── logger.py       日志系统                   │
+├──────────────────────────────────────────────┤
+│  eventbus/          事件总线                   │
+│  ├── event_bus.py    发布/订阅 + 优先级         │
+│  └── event_types.py  25 种事件类型              │
+├──────────────────────────────────────────────┤
+│  plugins/           插件框架                   │
+│  ├── plugin_base.py  基类 + PluginInfo        │
+│  ├── plugin_api.py   PlayerAPI 抽象接口        │
+│  └── plugin_manager.py 发现/加载/卸载管理       │
+└──────────────────────────────────────────────┘
+```
+
+### 事件驱动流程
+
+```
+用户操作 → keyPressEvent / mouseEvent
+  → _on_key_pressed() 读取 config shortcuts
+  → emit KEY_PRESSED 事件 (插件可拦截)
+  → emit CUSTOM 事件 (插件动作)
+  → if-elif 执行内置动作
+  → mpv_player 执行命令
+  → property_observer 发射 STATE_CHANGED / POSITION_CHANGED 等
+  → UI 更新 + 插件响应
+```
 
 ---
 
-## 三、已完成的功能模块
+## 三、已完成功能
 
-### Phase 1：核心功能 ✅
+### Phase 1-3: 核心功能 ✅
 
-| 模块 | 状态 | 文件 | 说明 |
-|------|------|------|------|
-| MPV 播放核心 | ✅ | `core/player/mpv_player.py` | 播放/暂停/停止/跳转/音量/速度 |
-| 事件总线 | ✅ | `eventbus/` | 发布/订阅模式，支持优先级 |
-| 配置管理 | ✅ | `core/config/` | TOML 配置文件，支持点号路径访问 |
-| 播放列表 | ✅ | `core/playlist/` | 添加/删除/保存/加载 JSON |
-| 插件系统 | ✅ | `plugins/` | 插件基类、API 接口、管理器 |
-| 主窗口 | ✅ | `ui/main_window.py` | 菜单栏、快捷键、事件处理 |
-| 控制栏 | ✅ | `ui/widgets/control_bar.py` | 播放控制、音量、速度、全屏 |
-| 播放列表视图 | ✅ | `ui/widgets/playlist_view.py` | 列表显示、拖放、双击播放 |
-| 进度条 | ✅ | `ui/widgets/progress_slider.py` | 点击跳转、拖拽预览 |
-| 视频叠加层 | ✅ | `ui/widgets/video_overlay.py` | 鼠标事件捕获 |
-| 设置对话框 | ✅ | `ui/dialogs/settings_dialog.py` | 常规/播放器/快捷键/插件 |
-| 媒体信息对话框 | ✅ | `ui/dialogs/media_info_dialog.py` | 显示视频详细信息 |
-| 右键菜单 | ✅ | 事件过滤器 | 媒体信息、截图 |
-| 全屏播放 | ✅ | 鼠标检测 | 鼠标悬停显示控制栏 |
-| 最近打开文件 | ✅ | 菜单功能 | 记录/清除/文件不存在检查 |
+| 模块 | 文件 |
+|------|------|
+| MPV 播放核心 (播放/暂停/停止/跳转/音量/速度/音轨/字幕) | `core/player/mpv_player.py` |
+| 事件总线 (25种事件，优先级，取消传播) | `eventbus/` |
+| 配置管理 (TOML，点号路径，深度合并) | `core/config/` |
+| 播放列表 (添加/删除/移动/保存JSON/拖放排序) | `core/playlist/` |
+| 插件系统 (基类/API/管理器/动态导入) | `plugins/` |
+| 主窗口 (菜单栏/快捷键/事件处理/工具栏) | `ui/main_window.py` |
+| 控制栏 (播放/停止/循环/随机/倍速下拉/音量) | `ui/widgets/control_bar.py` |
+| 进度条 (点击跳转/拖拽预览/节流) | `ui/widgets/progress_slider.py` |
+| OSD 系统 (MPV原生 + ASS叠加层) | `core/player/mpv_osd_renderer.py` |
+| 视频滤镜 (亮度/对比度/饱和度/色相 -100~100) | `ui/dialogs/video_filter_dialog.py` |
+| AB 循环 / 书签 | `core/bookmark_manager.py` |
+| 全屏播放 (鼠标检测显示控制栏) | `ui/main_window.py` |
 
-### Phase 2：OSD 显示系统 ✅
+### Phase 4: 用户体验优化 ✅
 
-| 模块 | 状态 | 文件 | 说明 |
-|------|------|------|------|
-| MPV 原生 OSD | ✅ | `core/player/mpv_player.py` | 使用 `show_text` 显示 |
-| ASS OSD 渲染器 | ✅ | `core/player/mpv_osd_renderer.py` | 使用 ASS 叠加层 |
-| 音量 OSD | ✅ | `ui/main_window.py` | 滚轮/按键调整音量时显示 |
-| 播放状态 OSD | ✅ | `ui/main_window.py` | 播放/暂停时显示 |
-| 跳转进度 OSD | ✅ | `ui/main_window.py` | 跳转时显示 |
-| 速度变化 OSD | ✅ | `ui/main_window.py` | 速度变化时显示 |
-| 插件 OSD API | ✅ | `plugins/plugin_api.py` | show_osd / show_ass_osd |
+| 功能 | 说明 |
+|------|------|
+| 日志系统 | `core/logger.py` → `data/player.log`，控制台仅 WARNING+ |
+| 快捷键系统 | config 驱动，设置对话框可视化修改 + 按键捕获 + 冲突检测 |
+| 快捷键自定义 | 设置→快捷键，点击"修改"弹出捕获对话框 |
+| 亮色/暗色主题 | `theme.py` LIGHT_STYLE / DARK_STYLE，标题栏 DWM 跟随 |
+| 倍速下拉菜单 | QToolButton + QMenu (0.25x~4.0x，9档)，替代循环按钮 |
+| 循环模式 | 控制栏按钮 + 下拉菜单 (关闭/单曲/列表) |
+| 随机播放 | 🔀 按钮，激活时蓝色高亮 |
+| Play Timer 手动控制 | 显示即待命，快捷键切换/重置，防抖保护 |
+| 插件管理面板 | `ui/dialogs/plugin_manager_dialog.py` 完整生命周期 |
+| OSD 可视化设置 | 设置→OSD，全局 + 每插件独立，粗体/颜色/位置 |
+| OSD 自注册 | `plugin.toml [osd_overlay]` 声明 → 自动发现 |
+| 播放列表排序 | 拖放重排 + ↑↓ 按钮 + 持久化 |
+| 位置恢复 | 启动恢复上次文件和播放位置 + 整个播放列表 |
+| 工具栏 | QToolBar + `add_toolbar_button` API |
+| OSD 管理 | `update_osd / hide_osd / clear_osd` 完整实现 |
+| 标题栏主题 | Windows DWM API 暗/亮跟随 |
+| 文档 | README.md + PLUGIN_DEV.md |
 
-**OSD 技术方案**：
-- 简单文本使用 MPV 原生 `show_text` 方法
-- 自定义样式使用 ASS 叠加层（`mpv_osd_renderer.py`）
-- 支持自定义位置、字体、颜色
+### Phase 5: 打包发布 ✅
 
-### Phase 3：高级播放功能 ✅
+| 功能 | 说明 |
+|------|------|
+| Nuitka 打包 | `build.bat` 一键构建 standalone exe |
+| 图标支持 | `resources/app.ico` 自动嵌入 |
+| 路径适配 | frozen 模式 DLL 路径自动检测 |
 
-| 模块 | 状态 | 文件 | 说明 |
-|------|------|------|------|
-| 音轨选择 | ✅ | `ui/dialogs/audio_subtitle_dialog.py` | 多音轨切换 |
-| 字幕轨选择 | ✅ | `ui/dialogs/audio_subtitle_dialog.py` | 多字幕切换、显示/隐藏 |
-| 视频滤镜 | ✅ | `ui/dialogs/video_filter_dialog.py` | 亮度/对比度/饱和度/色相 |
-| AB 循环播放 | ✅ | `ui/main_window.py` | Ctrl+Shift+A/B/C |
-| 书签功能 | ✅ | `core/bookmark_manager.py` | 添加/删除/跳转/分类 |
-| 配置持久化 | ✅ | `ui/main_window.py` | 视频滤镜、播放器状态自动保存 |
+### 内置插件 (6个)
 
-**视频滤镜范围**（MPV 官方规范）：
-
-| 滤镜 | 范围 | 默认值 |
-|------|------|--------|
-| 亮度 (brightness) | -100 到 100 | 0 |
-| 对比度 (contrast) | -100 到 100 | 0 |
-| 饱和度 (saturation) | -100 到 100 | 0 |
-| 色相 (hue) | -100 到 100 | 0 |
-
-### 内置插件
-
-| 插件 | 状态 | 文件 | 说明 |
-|------|------|------|------|
-| screenshot | ✅ | `plugins_available/screenshot/` | 截图功能 |
-| playback_speed | ✅ | `plugins_available/playback_speed/` | 播放速度控制 |
-| subtitle_loader | ✅ | `plugins_available/subtitle_loader/` | 字幕加载 |
-| system_time | ✅ | `plugins_available/system_time/` | 系统时间显示（ASS OSD） |
-| play_timer | ✅ | `plugins_available/play_timer/` | 播放计时器（ASS OSD） |
-| osd_test | ✅ | `plugins_available/osd_test/` | OSD 样式测试 |
+| 插件 | 功能 | OSD |
+|------|------|:---:|
+| `system_time` | 视频左上角显示系统时间 | ASS |
+| `play_timer` | 手动控制播放计时器，数据持久化 | ASS |
+| `playback_speed` | 菜单 + `[` `]` `\` 键速度控制 | — |
+| `screenshot` | F12 截图保存 | — |
+| `subtitle_loader` | 自动查找外部字幕 | — |
+| `osd_test` | OSD 样式测试套件 | ASS |
 
 ---
 
-## 四、项目目录结构
+## 四、目录结构
 
 ```
 video_player_pro/
-├── main.py                          # 应用入口
-├── requirements.txt                 # 依赖清单
-├── config.toml                      # 配置文件
-├── PROJECT_STATUS.md                # 本文档
+├── main.py                     # 应用入口
+├── build.bat                   # Nuitka 打包脚本
+├── requirements.txt            # pip 依赖
+├── config.toml                 # 配置文件 (首次运行生成)
+├── README.md                   # 用户手册
+├── PLUGIN_DEV.md               # 插件开发文档
+├── PROJECT_STATUS.md           # 本文档
 │
-├── core/                            # 核心层
+├── core/
+│   ├── logger.py               # 日志系统
+│   ├── bookmark_manager.py     # 书签 CRUD + 持久化
 │   ├── player/
-│   │   ├── __init__.py
-│   │   ├── mpv_player.py            # MPV 播放器封装
-│   │   ├── mpv_osd_renderer.py      # ASS OSD 渲染器
-│   │   └── playback_state.py        # 播放状态数据类
+│   │   ├── mpv_player.py       # MPV 封装 (562行)
+│   │   ├── mpv_osd_renderer.py # ASS OSD 渲染器
+│   │   └── playback_state.py   # PlaybackState + MediaInfo
 │   ├── playlist/
-│   │   ├── __init__.py
-│   │   ├── playlist_manager.py      # 播放列表管理器
-│   │   └── playlist_model.py        # 播放列表数据模型
-│   ├── bookmark_manager.py          # 书签管理器
+│   │   ├── playlist_manager.py # 管理器 (单例)
+│   │   └── playlist_model.py   # 数据模型
 │   └── config/
-│       ├── __init__.py
-│       ├── config_manager.py        # 配置管理器
-│       └── defaults.py              # 默认配置
+│       ├── config_manager.py   # TOML 配置 (单例)
+│       └── defaults.py         # 默认值
 │
-├── eventbus/                        # 事件总线
-│   ├── __init__.py
-│   ├── event_bus.py                 # 事件总线实现
-│   └── event_types.py               # 事件类型枚举
+├── eventbus/
+│   ├── event_bus.py            # 发布/订阅
+│   └── event_types.py          # 25 种事件类型
 │
-├── plugins/                         # 插件系统
-│   ├── __init__.py
-│   ├── plugin_base.py               # 插件基类
-│   ├── plugin_api.py                # 插件 API 接口
-│   └── plugin_manager.py            # 插件管理器
+├── plugins/
+│   ├── plugin_base.py          # 基类 + PluginInfo
+│   ├── plugin_api.py           # PlayerAPI 抽象接口
+│   └── plugin_manager.py       # 发现/加载/卸载
 │
-├── ui/                              # UI 层
-│   ├── main_window.py               # 主窗口
+├── ui/
+│   ├── main_window.py          # 主窗口 (1500+行)
 │   ├── widgets/
-│   │   ├── video_widget.py          # 视频显示控件
-│   │   ├── video_overlay.py         # 叠加层（鼠标事件）
-│   │   ├── control_bar.py           # 控制栏
-│   │   ├── playlist_view.py         # 播放列表视图
-│   │   └── progress_slider.py       # 进度条
+│   │   ├── video_widget.py     # 视频 embedding
+│   │   ├── video_overlay.py    # 鼠标事件
+│   │   ├── control_bar.py      # 播放控制
+│   │   ├── playlist_view.py    # 播放列表
+│   │   └── progress_slider.py  # 进度条
 │   ├── dialogs/
-│   │   ├── settings_dialog.py       # 设置对话框
-│   │   ├── media_info_dialog.py     # 媒体信息对话框
-│   │   ├── audio_subtitle_dialog.py # 音轨/字幕选择对话框
-│   │   ├── video_filter_dialog.py   # 视频滤镜对话框
-│   │   └── bookmark_dialog.py       # 书签对话框
+│   │   ├── settings_dialog.py  # 设置 (4+1标签页)
+│   │   ├── media_info_dialog.py
+│   │   ├── audio_subtitle_dialog.py
+│   │   ├── video_filter_dialog.py
+│   │   ├── bookmark_dialog.py
+│   │   └── plugin_manager_dialog.py
 │   └── styles/
-│       └── theme.py                 # 暗色主题
+│       └── theme.py            # 暗色 + 亮色 QSS
 │
-├── plugins_available/               # 内置插件
-│   ├── screenshot/
-│   ├── playback_speed/
-│   ├── subtitle_loader/
-│   ├── system_time/
-│   ├── play_timer/
-│   └── osd_test/
-│
-├── libs/
-│   └── mpv/
-│       └── libmpv-2.dll             # MPV 动态链接库
-│
-└── data/                            # 数据目录
-    ├── thumbnails/
+├── plugins_available/          # 6 个内置插件
+├── libs/mpv/libmpv-2.dll       # MPV 动态库
+├── resources/app.ico           # 应用图标 (可选)
+└── data/                       # 运行时数据
+    ├── bookmarks/
+    ├── play_timer/
     ├── plugins/
-    ├── bookmarks/                   # 书签数据
-    └── play_timer/                  # 计时器数据
+    └── thumbnails/
 ```
 
 ---
@@ -186,295 +203,79 @@ video_player_pro/
 
 | 决策 | 选择 | 理由 |
 |------|------|------|
-| GUI 框架 | PyQt6 | 功能强大、用户选择 |
-| 播放核心 | MPV | 格式支持广、性能好、OSD 支持完善 |
-| 架构模式 | MVC + Event-Driven | 核心用 MVC，插件用事件驱动 |
+| 播放核心 | MPV | 格式广、性能好、OSD 完善 |
 | 配置格式 | TOML | 可读性好、支持注释 |
-| 插件系统 | 动态导入 + 事件订阅 | 灵活扩展 |
-| OSD 方案 | MPV 原生 + ASS 叠加层 | 简单文本用原生，自定义样式用 ASS |
-| 视频滤镜 | MPV 属性直接设置 | 范围 -100 到 100 |
-
-### 播放核心迁移记录
-
-| 阶段 | 播放核心 | 原因 |
-|------|----------|------|
-| 初始 | VLC (python-vlc) | 格式支持广 |
-| 迁移 | MPV (python-mpv) | VLC 拦截鼠标消息，MPV OSD 支持更好 |
+| 插件发现 | `plugin.toml` 静态声明 | 不依赖插件是否加载 |
+| OSD 方案 | ASS 叠加层 | 完全自定义样式 |
+| 状态管理 | `play/pause` 手动 emit + `_on_state_changed` 去重 | 确保事件一定发送 |
+| 音频容错 | `ao='wasapi,winmm,null'` | 多驱动自动降级 |
+| 打包 | Nuitka standalone | 体积优于 PyInstaller |
+| QTimer 安全 | 初始化后始终运行 | 避免跨线程操作 |
 
 ---
 
-## 六、已知问题
+## 六、已修复问题 (14项)
+
+| # | 问题 | 修复方案 |
+|---|------|----------|
+| 1 | 视频结束无法自动播放下一个 | `end-file` 事件替代 `eof_observer` |
+| 2-3 | end-file 类型/格式错误 | `event.as_dict()` + `reason == b'eof'` |
+| 4 | QTimer 无法执行 | 直接 emit 事件 |
+| 5 | seek 命令失败 | ENDED 状态 loadfile + 延迟 seek |
+| 6 | 进度条拖动无法预览 | 释放时才发送 seek |
+| 7 | 视频滤镜范围错误 | 修正为 -100~100 |
+| 8 | 暂停功能失效 | 强制更新状态 |
+| 9 | 自动播放跳过视频 | 移除 `_on_state_changed` 中的 `_on_next` |
+| 10 | 音频驱动失败 | `ao='wasapi,winmm,null'` |
+| 11 | 播放结束后 seek + 自动切换失效 | `keep_open='no'` + 双重容错 |
+| 12 | 虚假 PLAYING + 卡 OPENING | `_content_loaded` 守卫 + 去重 |
+| 13 | 加载播放列表后播放无效 | `_on_play()` 改用 `state` 判断 |
+| 14 | 记住播放位置不生效 + 窗口闪烁 | showEvent 延迟恢复 + playlist 路径 |
+
+---
+
+## 七、已知问题
 
 | 问题 | 状态 | 说明 |
-|------|------|------|
-| 音频初始化警告 | ⚠️ 可忽略 | 当无音频输出设备时（如耳机断开+系统静音），wasapi 驱动初始化失败，但视频仍可播放 |
+|------|:---:|------|
+| 音频 `AUDCLNT_E_UNSUPPORTED_FORMAT` | ⚠️ | 系统无音频输出时出现，不影响播放 |
 
 ---
 
-## 七、已修复问题
+## 八、构建 & 打包
 
-### Phase 3 Bug 修复
-
-| 编号 | 问题描述 | 原因分析 | 修复方案 |
-|------|----------|----------|----------|
-| 1 | 视频播放结束后无法自动播放下一个 | `eof_observer` 不会返回 `True`，导致状态无法更新为 `ENDED` | 使用 `end-file` 事件回调，正确检测播放结束 |
-| 2 | end-file 回调中 reason 类型错误 | `MpvEvent` 对象不是字典，不能使用 `event.get('reason')` | 使用 `event.as_dict()` 方法获取事件数据 |
-| 3 | end-file reason 返回字节字符串 | `reason` 返回 `b'eof'` 而不是整数 `0` | 修改比较逻辑：`reason == b'eof'` |
-| 4 | QTimer.singleShot 无法正确执行 | MPV 回调在非主线程中，QTimer 无法正确执行 | 直接发送事件，不使用 QTimer |
-| 5 | seek 命令执行失败 | 视频播放结束后，MPV 状态异常 | 添加 ENDED 状态检查，重新加载视频 |
-| 6 | 进度条拖动后无法预览 | 拖动时频繁触发 seek 命令 | 只在释放鼠标时发送 seek 请求 |
-| 7 | 视频滤镜范围错误 | 使用了错误的值范围（0-2.0） | 修改为 MPV 官方规范（-100 到 100） |
-| 8 | 暂停功能失效 | 暂停后状态未正确更新 | 在 pause() 方法中强制更新状态 |
-| 9 | 自动播放跳过视频 | `_on_state_changed` 和 `_on_media_ended` 都调用了 `_on_next()` | 只在 `_on_media_ended` 中调用 `_on_next()` |
-| 10 | 音频驱动初始化失败 | 无音频输出设备时 wasapi 驱动失败 | 多驱动自动尝试 + 忽略音频错误 |
-| 11 | 播放结束后 seek 失败 + 自动切换失效 | `keep_open` 语义冲突 + ENDED 状态不处理 | `keep_open='no'` + seek() ENDED 容错 + play() ENDED 处理 |
-| 12 | 虚假 PLAYING 状态 + 程序无响应 | MPV 初始化时 `pause_observer` 触发 + pause 属性不变时 observer 不触发 | `_content_loaded` 守卫 + 恢复 play/pause 手动 emit + `_on_state_changed` 去重 |
-| 13 | 加载播放列表后播放无效 | `_on_play()` 仅靠 `current_item` 判断 | `_on_play()` 改用 `state` 判断 |
-| 14 | "记住上次播放位置"不生效 + 窗口闪烁 + 播放列表未恢复 + seek 级联 | `_load_player_state()` 过早执行、未保存播放列表路径、seek() 立即执行 | 延迟恢复到 showEvent + 保存 playlist_path + seek ENDED 改用延迟 seek |
-
-### 音频驱动问题
-
-| 问题 | 原因 | 解决方案 |
-|------|------|----------|
-| wasapi 驱动初始化失败 | 无音频输出设备（耳机断开+系统静音） | 多驱动自动尝试：`ao='wasapi,winmm,null'` |
-| 视频播放后 end-file reason=b'error' | 音频错误导致 MPV 认为播放异常 | 忽略音频错误，继续播放视频 |
-
----
-
-## 八、后续开发计划
-
-### Phase 4：用户体验优化
-
-| 功能 | 优先级 | 预计时间 | 说明 |
-|------|--------|----------|------|
-| 快捷键自定义 | P3 | 3 天 | 图形化配置界面 |
-| 主题切换 | P3 | 2 天 | 亮色/暗色主题切换 |
-
-### Phase 5：打包发布
-
-| 功能 | 优先级 | 预计时间 | 说明 |
-|------|--------|----------|------|
-| Nuitka 打包 | P4 | 1 周 | 生成独立可执行文件 |
-
----
-
-## 八、快捷键参考
-
-| 快捷键 | 功能 |
-|--------|------|
-| `Space` | 播放/暂停 |
-| `S` | 停止 |
-| `N` | 下一个 |
-| `P` | 上一个 |
-| `F` | 全屏 |
-| `Escape` | 退出全屏 |
-| `Right` | 快进 5 秒 |
-| `Left` | 快退 5 秒 |
-| `Ctrl+Right` | 长快进 30 秒 |
-| `Ctrl+Left` | 长快退 30 秒 |
-| `Up` | 音量增加 |
-| `Down` | 音量减少 |
-| `M` | 静音 |
-| `F12` | 截图 |
-| `Ctrl+O` | 打开文件 |
-| `Ctrl+S` | 保存播放列表 |
-| `Ctrl+L` | 显示/隐藏播放列表 |
-| `Ctrl+,` | 设置 |
-| `Ctrl+B` | 添加书签 |
-| `Ctrl+Shift+A` | 设置 AB 循环 A 点 |
-| `Ctrl+Shift+B` | 设置 AB 循环 B 点 |
-| `Ctrl+Shift+C` | 清除 AB 循环 |
-
----
-
-## 九、插件开发参考
-
-### 插件目录结构
-
-```
-plugins_available/
-└── my_plugin/
-    ├── __init__.py      # 插件入口
-    └── plugin.toml      # 插件元数据
-```
-
-### plugin.toml 示例
-
-```toml
-name = "my_plugin"
-version = "1.0.0"
-author = "Author"
-description = "插件描述"
-```
-
-### 插件代码模板
-
-```python
-"""我的插件"""
-
-from plugins.plugin_base import PluginBase, PluginInfo
-from plugins.plugin_api import PlayerAPI
-from eventbus import EventType
-
-
-class Plugin(PluginBase):
-    
-    @property
-    def info(self) -> PluginInfo:
-        return PluginInfo(
-            name="my_plugin",
-            version="1.0.0",
-            author="Author",
-            description="插件描述",
-        )
-    
-    def on_load(self, api: PlayerAPI) -> bool:
-        self._api = api
-        
-        # 订阅事件
-        api.subscribe(EventType.PLAY, self._on_play)
-        
-        # 添加菜单项
-        api.add_menu_item("tools", "我的功能", self._my_function)
-        
-        return True
-    
-    def on_unload(self):
-        pass
-    
-    def _on_play(self, event):
-        """播放事件处理"""
-        pass
-    
-    def _my_function(self):
-        """自定义功能"""
-        # 显示 OSD
-        self._api.show_osd("Hello from plugin!")
-```
-
-### 可用 API 方法
-
-#### 播放控制
-
-```python
-api.play()
-api.pause()
-api.stop()
-api.toggle_play_pause()
-api.seek(position_ms)
-api.seek_relative(offset_ms)
-api.set_volume(volume)  # 0-100
-api.get_volume()
-api.set_speed(speed)    # 0.25-4.0
-api.get_speed()
-```
-
-#### 媒体信息
-
-```python
-api.get_current_media()  # 返回文件路径
-api.get_media_info()     # 返回字典
-api.get_position()       # 毫秒
-api.get_duration()       # 毫秒
-api.capture_frame(output_path)
-```
-
-#### 音轨/字幕
-
-```python
-api.get_audio_tracks()
-api.get_subtitle_tracks()
-api.set_audio_track(track_id)
-api.set_subtitle_track(track_id)
-api.get_subtitle_visibility()
-api.set_subtitle_visibility(visible)
-```
-
-#### 视频滤镜
-
-```python
-api.set_brightness(value)   # -100 到 100
-api.set_contrast(value)     # -100 到 100
-api.set_saturation(value)   # -100 到 100
-api.set_hue(value)          # -100 到 100
-api.reset_filters()
-```
-
-#### AB 循环
-
-```python
-api.set_ab_loop(a_pos_ms, b_pos_ms)
-api.clear_ab_loop()
-```
-
-#### 播放列表
-
-```python
-api.get_playlist()
-api.add_to_playlist(file_path)
-api.remove_from_playlist(index)
-api.play_at(index)
-```
-
-#### 事件订阅
-
-```python
-api.subscribe(event_type, handler, priority=0)
-api.unsubscribe(event_type, handler)
-api.emit_event(event_type, data={})
-```
-
-#### OSD 显示
-
-```python
-# MPV 原生 OSD（简单文本）
-api.show_osd(text="显示文本", duration=3000)
-
-# ASS OSD（自定义样式）
-api.show_ass_osd(
-    text="显示文本",
-    x=50, y=30,           # 像素坐标
-    font_size=24,         # 字体大小
-    color="#FFFFFF",      # 颜色
-    duration=2000         # 毫秒，0 表示永久
-)
-
-# 更新 ASS OSD
-api.update_ass_osd(overlay_id, text="新文本")
-
-# 移除 ASS OSD
-api.remove_ass_osd(overlay_id)
-```
-
-#### 配置访问
-
-```python
-api.get_config("player.volume_step")
-api.set_config("player.volume_step", 10)
-api.get_plugin_config("my_plugin")
-api.save_plugin_config("my_plugin", {"key": "value"})
-```
-
----
-
-## 十、运行和测试
-
-### 启动程序
+### 开发运行
 
 ```bash
-cd F:\Document\python1\video_player_pro
+pip install -r requirements.txt
 python main.py
 ```
 
-### 打开指定文件
+### 打包为 EXE (Nuitka)
 
 ```bash
-python main.py "path/to/video.mp4"
+# 安装 Nuitka (首次)
+pip install nuitka
+
+# 构建
+build.bat
+
+# 输出: dist/main.dist/main.exe
 ```
+
+### 发布
+
+1. 将 `dist/main.dist/` 重命名为 `VideoPlayerPro`
+2. 整体 ZIP 压缩
+3. 用户解压后运行 `VideoPlayerPro/main.exe`
+
+### 添加图标
+
+将 `app.ico` 放入 `resources/` 目录，`build.bat` 自动嵌入。
 
 ---
 
-## 十一、版本历史
+## 九、版本历史
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
@@ -488,3 +289,35 @@ python main.py "path/to/video.mp4"
 | 0.8.0 | 2026-06-03 | 修复自动播放跳过问题，音频驱动优化 |
 | 0.8.1 | 2026-06-03 | 修复播放结束后无法 seek + 虚假状态问题 |
 | 0.8.2 | 2026-06-03 | 实现"记住上次播放位置"功能 |
+| 0.9.0 | 2026-06-07 | 日志系统 / 快捷键自定义 / 主题切换 / 循环+随机 |
+| 1.0.0 | 2026-06-07 | 倍速菜单 / play_timer / OSD可视化 / 插件面板 / 打包 / 文档 |
+
+---
+
+## 十、快捷键参考 (可自定义)
+
+| 快捷键 | 功能 | 配置路径 |
+|--------|------|----------|
+| `Space` | 播放/暂停 | `shortcuts.play_pause` |
+| `S` | 停止 | `shortcuts.stop` |
+| `N` / `P` | 下一个 / 上一个 | `shortcuts.next` / `previous` |
+| `F` / `Escape` | 全屏 / 退出 | `shortcuts.fullscreen` / `fullscreen_exit` |
+| `Right` / `Left` | 快进/快退 5s | `shortcuts.seek_forward` / `seek_backward` |
+| `Ctrl+Right/Left` | 长快进/退 | `shortcuts.long_seek_*` |
+| `Up` / `Down` | 音量±5% | `shortcuts.volume_up` / `volume_down` |
+| `M` | 静音 | `shortcuts.mute` |
+| `F12` | 截图 | `shortcuts.screenshot` |
+| `Ctrl+Shift+T` | 计时器切换 | `shortcuts.play_timer_toggle` |
+| `Ctrl+Alt+T` | 计时器重置 | `shortcuts.play_timer_reset` |
+
+控制栏：`⏮ ← → Stop → ▶/⏸ → ⏭ → 🔄(循环) → 🔀(随机) → 🔊 vol → 1.0x▼(速度) → ⛶`
+
+---
+
+## 十一、文档索引
+
+| 文档 | 内容 |
+|------|------|
+| `README.md` | 用户使用手册 + 安装 + 播放控制 |
+| `PLUGIN_DEV.md` | 插件开发完整指南 + OSD 插件模板 |
+| `PROJECT_STATUS.md` | 本文档 — 项目状态 + 架构 + 版本历史 |
