@@ -184,8 +184,14 @@ class Plugin(PluginBase):
         
         state = event.data.get("state")
         
+        if state is None:
+            return
+        
+        # 使用 state.name 获取状态名称（兼容字符串和枚举）
+        state_name = state.name if hasattr(state, 'name') else str(state)
+        
         # 当播放器进入 PLAYING 状态时，检查待处理的片段 seek
-        if state == PlaybackState.PLAYING and self._pending_segment_seek:
+        if state_name == 'PLAYING' and self._pending_segment_seek:
             self._pending_segment_seek = False
             self._start_segment_playback()
     
