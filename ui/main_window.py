@@ -614,6 +614,8 @@ class MainWindow(QMainWindow):
         theme = self._config.get("general.theme", "dark")
         if theme == "dark":
             self.setStyleSheet(get_theme_style(Theme.DARK))
+        else:
+            self.setStyleSheet(get_theme_style(Theme.LIGHT))
     
     def _load_plugins(self):
         """加载插件"""
