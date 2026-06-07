@@ -39,7 +39,11 @@ class PluginManager:
         self._enabled: dict[str, bool] = {}
         self._plugin_dirs: list[Path] = []
         
-        base_dir = Path(__file__).parent.parent
+        import sys
+        if getattr(sys, 'frozen', False):
+            base_dir = Path(sys.executable).parent
+        else:
+            base_dir = Path(__file__).parent.parent
         self._plugin_dirs.append(base_dir / "plugins_available")
         self._plugin_dirs.append(base_dir / "data" / "plugins")
     
