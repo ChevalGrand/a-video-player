@@ -63,6 +63,14 @@ class Plugin(PluginBase):
         self._api.subscribe(EventType.SEEK, self._on_seek)
         self._api.subscribe(EventType.CUSTOM, self._on_custom_event)
         
+        # 检查当前是否已有视频打开
+        current_media = self._api.get_current_media()
+        if current_media:
+            self._current_video = current_media
+            segments = self._segment_manager.get_segments(current_media)
+            if segments:
+                print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
+        
         # 添加菜单项
         self._setup_menus()
         
