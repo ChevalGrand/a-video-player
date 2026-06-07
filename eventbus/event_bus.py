@@ -75,9 +75,3 @@ class EventBus:
     def clear_handlers(self, event_type: EventType):
         """清除指定事件的所有处理器"""
         self._handlers[event_type].clear()
-
-
-def get_event_bus() -> EventBus:
-    ...
-
-    def clear_handlers(self, event_type: EventType):
