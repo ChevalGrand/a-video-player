@@ -1,7 +1,7 @@
 """视频片段管理插件 - 存储和播放视频的特定片段"""
 
 import os
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import QTimer, QObject, pyqtSignal
 
 from plugins.plugin_base import PluginBase, PluginInfo
 from plugins.plugin_api import PlayerAPI
@@ -13,6 +13,9 @@ from .segment_manager import SegmentManager
 
 class Plugin(PluginBase):
     """视频片段管理插件"""
+    
+    # 定义信号，确保在主线程中执行
+    _start_playback_signal = pyqtSignal()
     
     @property
     def info(self) -> PluginInfo:
@@ -57,6 +60,9 @@ class Plugin(PluginBase):
         self._deferred_timer.setSingleShot(True)
         self._deferred_timer.timeout.connect(self._deferred_start_segment_playback)
         
+        # 连接信号到延迟播放方法
+        self._start_playback_signal.connect(self._on_start_playback_signal)
+        
         # 注册 OSD 覆盖层
         self._api.register_osd_overlay("segment_player", {
             "x": 10, "y": 980,
@@ -79,9 +85,9 @@ class Plugin(PluginBase):
             segments = self._segment_manager.get_segments(current_media)
             if segments:
                 print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
-                # 如果是仅播放片段模式，延迟开始片段播放（等待播放器准备好）
+                # 如果是仅播放片段模式，使用信号触发延迟播放（等待播放器准备好）
                 if self._segment_only_mode:
-                    self._deferred_timer.start(500)
+                    self._start_playback_signal.emit()
         
         # 添加菜单项
         self._setup_menus()
@@ -200,10 +206,10 @@ class Plugin(PluginBase):
             if segments:
                 print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
             
-            # 如果是仅播放片段模式，延迟开始片段播放（等待播放器准备好）
+            # 如果是仅播放片段模式，使用信号触发延迟播放（确保在主线程中执行）
             if self._segment_only_mode:
                 if segments:
-                    self._deferred_timer.start(500)
+                    self._start_playback_signal.emit()
                 else:
                     self._api.show_osd("当前视频没有片段，播放完整视频", duration=2000)
     
@@ -225,9 +231,25 @@ class Plugin(PluginBase):
         
         # 更新当前片段
         segment = self._segment_manager.get_segment_at(self._current_video, position_ms)
+        
         if segment:
+            # 跳转到了片段中
             self._current_segment = segment
-            self._update_osd()
+            if self._segment_only_mode and not self._is_playing_segments:
+                self._is_playing_segments = True
+        else:
+            # 跳转到了片段外
+            if self._segment_only_mode and self._is_playing_segments:
+                # 在仅播放片段模式下，跳转到最近的片段
+                nearest_segment = self._find_nearest_segment(position_ms)
+                if nearest_segment:
+                    self._current_segment = nearest_segment
+                    self._api.seek(nearest_segment.start_ms)
+                else:
+                    # 没有片段，停止片段播放
+                    self._stop_segment_playback()
+        
+        self._update_osd()
     
     def _on_custom_event(self, event):
         """接收自定义事件"""
@@ -317,6 +339,10 @@ class Plugin(PluginBase):
             # 获取第一个片段开始播放
             self._start_segment_playback(segments[0])
     
+    def _on_start_playback_signal(self):
+        """信号触发的延迟播放（确保在主线程中执行）"""
+        self._deferred_timer.start(500)
+    
     def _start_segment_playback(self, segment: VideoSegment = None):
         """开始片段播放"""
         if not self._current_video:
@@ -343,6 +369,32 @@ class Plugin(PluginBase):
         self._is_playing_segments = False
         self._current_segment = None
         self._update_osd()
+    
+    def _find_nearest_segment(self, position_ms: int) -> VideoSegment:
+        """查找最近的片段
+        
+        Args:
+            position_ms: 当前播放位置（毫秒）
+            
+        Returns:
+            最近的片段，如果没有则返回 None
+        """
+        segments = self._segment_manager.get_segments(self._current_video)
+        if not segments:
+            return None
+        
+        # 查找距离最近的片段
+        nearest = None
+        min_distance = float('inf')
+        
+        for segment in segments:
+            # 计算到片段起始位置的距离
+            distance = abs(position_ms - segment.start_ms)
+            if distance < min_distance:
+                min_distance = distance
+                nearest = segment
+        
+        return nearest
     
     def _toggle_segment_mode(self):
         """切换片段播放模式"""
