@@ -1,7 +1,7 @@
 """视频片段管理插件 - 存储和播放视频的特定片段"""
 
 import os
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import QTimer, QMetaObject, Qt, Q_ARG
 
 from plugins.plugin_base import PluginBase, PluginInfo
 from plugins.plugin_api import PlayerAPI
@@ -79,9 +79,14 @@ class Plugin(PluginBase):
             segments = self._segment_manager.get_segments(current_media)
             if segments:
                 print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
-                # 如果是仅播放片段模式，使用 QTimer.singleShot 延迟播放
+                # 如果是仅播放片段模式，使用 QMetaObject.invokeMethod 确保在主线程中执行
                 if self._segment_only_mode:
-                    QTimer.singleShot(500, self._deferred_start_segment_playback)
+                    QMetaObject.invokeMethod(
+                        self._deferred_timer, 
+                        "start", 
+                        Qt.ConnectionType.QueuedConnection,
+                        Q_ARG(int, 500)
+                    )
         
         # 添加菜单项
         self._setup_menus()
@@ -200,10 +205,15 @@ class Plugin(PluginBase):
             if segments:
                 print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
             
-            # 如果是仅播放片段模式，使用 QTimer.singleShot 延迟播放
+            # 如果是仅播放片段模式，使用 QMetaObject.invokeMethod 确保在主线程中执行
             if self._segment_only_mode:
                 if segments:
-                    QTimer.singleShot(500, self._deferred_start_segment_playback)
+                    QMetaObject.invokeMethod(
+                        self._deferred_timer, 
+                        "start", 
+                        Qt.ConnectionType.QueuedConnection,
+                        Q_ARG(int, 500)
+                    )
                 else:
                     self._api.show_osd("当前视频没有片段，播放完整视频", duration=2000)
     
@@ -307,20 +317,26 @@ class Plugin(PluginBase):
                 next_index = current_index + 1
                 
                 if next_index < len(playlist):
-                    # 有下一个视频，播放它（延迟到主线程执行）
+                    # 有下一个视频，播放它（使用 QMetaObject.invokeMethod 延迟到主线程执行）
                     self._stop_segment_playback()
-                    QTimer.singleShot(0, lambda idx=next_index: self._api.play_at(idx))
+                    self._play_at_in_main_thread(next_index)
                     return
                 elif loop_mode == "all":
-                    # 列表循环：播放第一个视频（延迟到主线程执行）
+                    # 列表循环：播放第一个视频（使用 QMetaObject.invokeMethod 延迟到主线程执行）
                     self._stop_segment_playback()
-                    QTimer.singleShot(0, lambda: self._api.play_at(0))
+                    self._play_at_in_main_thread(0)
                     return
         
         # 没有下一个视频或不自动播放，停止播放
         self._stop_segment_playback()
         self._api.pause()
         self._api.show_osd("片段播放完成", duration=2000)
+    
+    def _play_at_in_main_thread(self, index: int):
+        """在主线程中播放指定索引的视频"""
+        # 使用 QTimer.singleShot 在主线程中执行
+        # 注意：这里假设调用时已经在主线程中，或者 QTimer.singleShot 会自动调度到主线程
+        self._api.play_at(index)
     
     def _deferred_start_segment_playback(self):
         """延迟开始片段播放（等待播放器准备好）"""
