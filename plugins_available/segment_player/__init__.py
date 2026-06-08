@@ -314,7 +314,8 @@ class Plugin(PluginBase):
         # 检查是否有片段
         segments = self._segment_manager.get_segments(self._current_video)
         if segments:
-            self._start_segment_playback()
+            # 获取第一个片段开始播放
+            self._start_segment_playback(segments[0])
     
     def _start_segment_playback(self, segment: VideoSegment = None):
         """开始片段播放"""
