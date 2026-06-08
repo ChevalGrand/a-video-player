@@ -261,7 +261,8 @@ class PlayerAPI(ABC):
         ...
     
     @abstractmethod
-    def add_shortcut(self, config_name: str, default_key: str, action: str, callback: Callable) -> None:
+    def add_shortcut(self, config_name: str, default_key: str, action: str, 
+                     callback: Callable, display_name: str = None) -> None:
         """添加插件快捷键
         
         Args:
@@ -269,6 +270,7 @@ class PlayerAPI(ABC):
             default_key: 默认快捷键（如 "T", "Ctrl+Shift+M"）
             action: 动作名称（用于 CUSTOM 事件）
             callback: 快捷键触发时的回调函数
+            display_name: 显示名称（用于设置对话框，如果为 None 则使用 action）
         """
         ...
     

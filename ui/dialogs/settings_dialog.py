@@ -546,6 +546,7 @@ class SettingsDialog(QDialog):
         """加载快捷键设置"""
         shortcuts = self._config.get("shortcuts", {})
         
+        # 硬编码的快捷键
         shortcut_names = {
             "play_pause": "播放/暂停",
             "stop": "停止",
@@ -564,6 +565,12 @@ class SettingsDialog(QDialog):
             "play_timer_toggle": "计时器 暂停/继续",
             "play_timer_reset": "计时器 重置",
         }
+        
+        # 从主窗口获取插件快捷键
+        parent = self.parent()
+        if hasattr(parent, '_plugin_shortcuts'):
+            for config_name, (action, display_name, callback) in parent._plugin_shortcuts.items():
+                shortcut_names[config_name] = display_name
         
         self._shortcuts_table.setRowCount(len(shortcut_names))
         

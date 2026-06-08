@@ -187,8 +187,9 @@ class PlayerAPIImpl(PlayerAPI):
             act.triggered.connect(callback)
         self._window._toolbar.addAction(act)
     
-    def add_shortcut(self, config_name: str, default_key: str, action: str, callback: Callable) -> None:
-        self._window.add_plugin_shortcut(config_name, default_key, action, callback)
+    def add_shortcut(self, config_name: str, default_key: str, action: str, 
+                     callback: Callable, display_name: str = None) -> None:
+        self._window.add_plugin_shortcut(config_name, default_key, action, callback, display_name)
     
     def add_settings_page(self, title: str, widget_factory) -> None:
         self._window._plugin_settings_pages[title] = widget_factory
@@ -311,7 +312,7 @@ class MainWindow(QMainWindow):
         self._is_fullscreen = False
         self._plugin_menu_items: dict[str, QMenu] = {}
         self._context_menu_items: list[tuple[str, str, Callable]] = []  # (menu_path, text, callback)
-        self._plugin_shortcuts: dict[str, tuple[str, Callable]] = {}  # config_name -> (action, callback)
+        self._plugin_shortcuts: dict[str, tuple[str, str, Callable]] = {}  # config_name -> (action, display_name, callback)
         self._fullscreen_hint = None  # 全屏提示标签
         self._hide_control_timer = QTimer()  # 隐藏控制栏定时器
         self._hide_control_timer.setSingleShot(True)
@@ -827,7 +828,8 @@ class MainWindow(QMainWindow):
         """添加插件右键菜单项"""
         self._context_menu_items.append((menu_path, text, callback))
     
-    def add_plugin_shortcut(self, config_name: str, default_key: str, action: str, callback: Callable) -> None:
+    def add_plugin_shortcut(self, config_name: str, default_key: str, action: str, 
+                           callback: Callable, display_name: str = None) -> None:
         """添加插件快捷键
         
         Args:
@@ -835,8 +837,9 @@ class MainWindow(QMainWindow):
             default_key: 默认快捷键（如 "T", "Ctrl+Shift+M"）
             action: 动作名称（用于 CUSTOM 事件）
             callback: 快捷键触发时的回调函数
+            display_name: 显示名称（用于设置对话框，如果为 None 则使用 action）
         """
-        self._plugin_shortcuts[config_name] = (action, callback)
+        self._plugin_shortcuts[config_name] = (action, display_name or action, callback)
         # 设置默认值（如果 config 中没有配置）
         if self._config.get(f"shortcuts.{config_name}") is None:
             self._config.set(f"shortcuts.{config_name}", default_key)
@@ -1467,7 +1470,7 @@ class MainWindow(QMainWindow):
             return
         
         # 插件快捷键
-        for config_name, (action, callback) in self._plugin_shortcuts.items():
+        for config_name, (action, display_name, callback) in self._plugin_shortcuts.items():
             default_key = self._config.get(f"shortcuts.{config_name}", "")
             if default_key and self._check_compound_shortcut(config_name, default_key, key, modifiers):
                 self._event_bus.emit(Event(
