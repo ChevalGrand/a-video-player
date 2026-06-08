@@ -261,6 +261,18 @@ class PlayerAPI(ABC):
         ...
     
     @abstractmethod
+    def add_shortcut(self, config_name: str, default_key: str, action: str, callback: Callable) -> None:
+        """添加插件快捷键
+        
+        Args:
+            config_name: 配置名称（用于 config.toml 中的 shortcuts 部分）
+            default_key: 默认快捷键（如 "T", "Ctrl+Shift+M"）
+            action: 动作名称（用于 CUSTOM 事件）
+            callback: 快捷键触发时的回调函数
+        """
+        ...
+    
+    @abstractmethod
     def add_settings_page(self, title: str, widget_factory: Callable) -> None:
         """添加设置页面"""
         ...

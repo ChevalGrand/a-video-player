@@ -165,9 +165,23 @@ class Plugin(PluginBase):
     
     def _setup_shortcuts(self):
         """设置快捷键"""
-        # 注册自定义快捷键动作
-        # 注意：实际快捷键绑定需要在 config.toml 中配置
-        pass
+        # 切换片段播放模式
+        self._api.add_shortcut("segment_toggle", "T", "segment_toggle", self._toggle_segment_mode)
+        
+        # 跳转到下一个片段
+        self._api.add_shortcut("segment_next", "]", "segment_next", self._jump_to_next)
+        
+        # 跳转到上一个片段
+        self._api.add_shortcut("segment_prev", "[", "segment_prev", self._jump_to_previous)
+        
+        # 设置为片段起点
+        self._api.add_shortcut("segment_start", "Shift+[", "segment_start", self._set_segment_start)
+        
+        # 设置为片段终点
+        self._api.add_shortcut("segment_end", "Shift+]", "segment_end", self._set_segment_end)
+        
+        # 打开管理器
+        self._api.add_shortcut("segment_manager", "Ctrl+Shift+M", "segment_manager", self._open_manager)
     
     # === 事件处理 ===
     
