@@ -111,6 +111,7 @@ play_pause = "Space"        # 可自定义所有快捷键
 | `screenshot` | 截图（F12） |
 | `subtitle_loader` | 自动查找并加载外部字幕 |
 | `osd_test` | OSD 样式测试 |
+| `segment_player` | 视频片段管理（支持片段播放、快捷键） |
 
 管理入口：`插件 → 插件管理`
 

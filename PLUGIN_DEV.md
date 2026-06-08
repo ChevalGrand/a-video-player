@@ -6,8 +6,10 @@
 2. [plugin.toml 格式](#plugintoml-格式)
 3. [PluginBase 生命周期](#pluginbase-生命周期)
 4. [PlayerAPI 参考](#playerapi-参考)
-5. [OSD 类插件开发（重要）](#osd-类插件开发)
-6. [完整示例](#完整示例)
+5. [UI 扩展 API](#ui-扩展-api)
+6. [OSD 类插件开发（重要）](#osd-类插件开发)
+7. [完整示例](#完整示例)
+8. [API 变更记录](#api-变更记录)
 
 ---
 
@@ -193,6 +195,141 @@ api.get_config("key.path", default)      # 读取配置
 api.set_config("key.path", value)        # 写入配置
 api.save_plugin_config("my_name", {...}) # 保存插件专属配置
 api.get_plugin_config("my_name") -> dict # 读取插件专属配置
+```
+
+### 播放列表
+
+```python
+api.get_playlist() -> list[str]         # 获取播放列表（文件路径列表）
+api.add_to_playlist(file_path)          # 添加到播放列表
+api.remove_from_playlist(index)         # 从播放列表移除
+api.play_at(index)                      # 播放指定索引的媒体
+```
+
+---
+
+## UI 扩展 API
+
+### 菜单项
+
+```python
+# 添加菜单项到工具菜单
+api.add_menu_item(menu_path, text, callback)
+
+# 添加可勾选菜单项（支持复选框）
+api.add_checkable_menu_item(menu_path, text, callback, checked=False)
+
+# 添加右键菜单项
+api.add_context_menu_item(menu_path, text, callback)
+```
+
+**menu_path 格式**：
+- `"segment"` → 添加到工具菜单下的 segment 子菜单
+- `"play"` → 添加到播放菜单
+- `"play/segment"` → 添加到播放菜单下的 segment 子菜单
+- `"tools/segment"` → 添加到工具菜单下的 segment 子菜单
+
+**示例**：
+```python
+def on_load(self, api: PlayerAPI) -> bool:
+    self._api = api
+    
+    # 添加到工具菜单
+    self._api.add_menu_item("tools/my_plugin", "打开管理器", self._open_manager)
+    
+    # 添加到播放菜单
+    self._api.add_menu_item("play", "仅播放片段", self._toggle_mode)
+    
+    # 添加可勾选菜单项
+    self._api.add_checkable_menu_item("play", "仅播放片段", 
+                                       self._on_mode_changed, checked=False)
+    
+    # 添加右键菜单项
+    self._api.add_context_menu_item("我的插件", "执行操作", self._do_action)
+    
+    return True
+```
+
+### 工具栏按钮
+
+```python
+api.add_toolbar_button(text, icon=None, callback=None)
+```
+
+**示例**：
+```python
+self._api.add_toolbar_button("我的插件", None, self._open_manager)
+```
+
+### 快捷键
+
+```python
+api.add_shortcut(config_name, default_key, action, callback, display_name=None)
+```
+
+**参数说明**：
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `config_name` | str | 配置名称（用于 config.toml 中的 shortcuts 部分） |
+| `default_key` | str | 默认快捷键（如 "T", "Ctrl+Shift+M"） |
+| `action` | str | 动作名称（用于 CUSTOM 事件） |
+| `callback` | Callable | 快捷键触发时的回调函数 |
+| `display_name` | str | 显示名称（用于设置对话框，如果为 None 则使用 action） |
+
+**示例**：
+```python
+def _setup_shortcuts(self):
+    """设置快捷键"""
+    # 切换模式
+    self._api.add_shortcut(
+        config_name="my_plugin_toggle",
+        default_key="Ctrl+Shift+T",
+        action="toggle_mode",
+        callback=self._toggle_mode,
+        display_name="切换模式"  # 在设置对话框中显示
+    )
+    
+    # 打开管理器
+    self._api.add_shortcut(
+        config_name="my_plugin_manager",
+        default_key="Ctrl+Shift+M",
+        action="open_manager",
+        callback=self._open_manager,
+        display_name="打开管理器"
+    )
+```
+
+**快捷键自定义**：
+用户可以在 `config.toml` 的 `[shortcuts]` 部分自定义快捷键：
+```toml
+[shortcuts]
+my_plugin_toggle = "Ctrl+Shift+T"
+my_plugin_manager = "Ctrl+Shift+M"
+```
+
+快捷键也会自动出现在设置对话框的"快捷键"标签页中，用户可以在那里修改。
+
+### 设置页面
+
+```python
+api.add_settings_page(title, widget_factory)
+```
+
+**示例**：
+```python
+def on_load(self, api: PlayerAPI) -> bool:
+    self._api = api
+    self._api.add_settings_page("我的插件", self._create_settings_widget)
+    return True
+
+def _create_settings_widget(self):
+    """创建设置页面控件"""
+    from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel
+    
+    widget = QWidget()
+    layout = QVBoxLayout(widget)
+    layout.addWidget(QLabel("插件设置"))
+    return widget
 ```
 
 ### OSD 覆盖层 API（仅 OSD 类插件）
@@ -417,3 +554,98 @@ SPEED_CHANGED       # 速度变化
 3. **OSD 叠加层永久显示用 duration=0** — 避免被自动清理
 4. **配置优先用 get_osd_overlay_config()** — 自动处理三层继承，无需手动判断
 5. **第三方 OSD 插件只需 plugin.toml 中声明 [osd_overlay]** — 无需额外代码即可出现在设置中
+
+---
+
+## API 变更记录
+
+### 2026-06-08 新增 UI 扩展 API
+
+#### 新增方法
+
+| 方法 | 说明 | 版本 |
+|------|------|------|
+| `add_menu_item` | 添加菜单项到工具菜单或播放菜单 | 1.0.0 |
+| `add_checkable_menu_item` | 添加可勾选菜单项（支持复选框） | 1.0.0 |
+| `add_context_menu_item` | 添加右键菜单项 | 1.0.0 |
+| `add_toolbar_button` | 添加工具栏按钮 | 1.0.0 |
+| `add_shortcut` | 添加快捷键（支持自定义） | 1.0.0 |
+| `add_settings_page` | 添加设置页面 | 1.0.0 |
+
+#### 快捷键系统
+
+- 插件可以通过 `add_shortcut` 方法注册快捷键
+- 快捷键会自动出现在设置对话框的"快捷键"标签页中
+- 用户可以在 `config.toml` 的 `[shortcuts]` 部分自定义快捷键
+- 快捷键支持组合键（如 `Ctrl+Shift+T`）
+
+#### 菜单路径
+
+- `"play"` → 添加到播放菜单
+- `"tools"` → 添加到工具菜单
+- `"tools/segment"` → 添加到工具菜单下的 segment 子菜单
+
+---
+
+## 附录：segment_player 插件示例
+
+`segment_player` 插件是一个完整的插件示例，展示了：
+
+1. **UI 扩展**：菜单项、右键菜单、工具栏按钮、快捷键
+2. **事件订阅**：POSITION_CHANGED、MEDIA_OPENED、MEDIA_ENDED 等
+3. **数据持久化**：使用 JSON 文件存储片段数据
+4. **OSD 显示**：显示当前片段信息
+5. **播放控制**：自动跳转、循环播放等
+
+### 文件结构
+
+```
+plugins_available/segment_player/
+├── __init__.py          # 插件主代码
+├── plugin.toml          # 插件元数据
+├── data_models.py       # 数据模型
+├── segment_manager.py   # 片段管理器
+├── segment_dialog.py    # 片段管理对话框
+└── README.md            # 使用说明
+```
+
+### 快捷键示例
+
+```python
+def _setup_shortcuts(self):
+    """设置快捷键"""
+    self._api.add_shortcut("segment_toggle", "T", "segment_toggle", 
+                          self._toggle_segment_mode, "切换片段播放模式")
+    self._api.add_shortcut("segment_next", "]", "segment_next", 
+                          self._jump_to_next, "跳转到下一个片段")
+    self._api.add_shortcut("segment_prev", "[", "segment_prev", 
+                          self._jump_to_previous, "跳转到上一个片段")
+    self._api.add_shortcut("segment_start", "Shift+[", "segment_start", 
+                          self._set_segment_start, "设置为片段起点")
+    self._api.add_shortcut("segment_end", "Shift+]", "segment_end", 
+                          self._set_segment_end, "设置为片段终点")
+    self._api.add_shortcut("segment_manager", "Ctrl+Shift+M", "segment_manager", 
+                          self._open_manager, "打开片段管理器")
+```
+
+### 菜单示例
+
+```python
+def _setup_menus(self):
+    """设置菜单"""
+    # 工具菜单 - 片段管理
+    self._api.add_menu_item("tools/segment", "片段管理器", self._open_manager)
+    self._api.add_menu_item("tools/segment", "播放模式", self._toggle_play_mode)
+    
+    # 播放菜单 - 仅播放片段选项
+    self._segment_only_action = self._api.add_checkable_menu_item(
+        "play", "仅播放片段", self._on_segment_only_mode, checked=False
+    )
+    self._full_video_action = self._api.add_checkable_menu_item(
+        "play", "播放完整视频", self._on_full_video_mode, checked=True
+    )
+    
+    # 右键菜单
+    self._api.add_context_menu_item("片段", "设置为片段起点", self._set_segment_start)
+    self._api.add_context_menu_item("片段", "设置为片段终点", self._set_segment_end)
+```
