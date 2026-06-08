@@ -6,7 +6,6 @@ from PyQt6.QtCore import QTimer
 from plugins.plugin_base import PluginBase, PluginInfo
 from plugins.plugin_api import PlayerAPI
 from eventbus import EventType
-from core.player import PlaybackState
 
 from .data_models import VideoSegment
 from .segment_manager import SegmentManager
@@ -40,7 +39,6 @@ class Plugin(PluginBase):
         
         # 片段标记状态
         self._pending_start_ms = None  # 待确认的起点
-        self._pending_segment_seek = False  # 是否有待处理的片段 seek
         
         # 播放模式
         self._play_mode = "continuous"  # continuous, loop, single
@@ -64,7 +62,6 @@ class Plugin(PluginBase):
         
         # 订阅事件
         self._api.subscribe(EventType.POSITION_CHANGED, self._on_position_changed)
-        self._api.subscribe(EventType.STATE_CHANGED, self._on_state_changed)
         self._api.subscribe(EventType.MEDIA_OPENED, self._on_media_opened)
         self._api.subscribe(EventType.MEDIA_ENDED, self._on_media_ended)
         self._api.subscribe(EventType.SEEK, self._on_seek)
@@ -77,6 +74,9 @@ class Plugin(PluginBase):
             segments = self._segment_manager.get_segments(current_media)
             if segments:
                 print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
+                # 如果是仅播放片段模式，延迟开始片段播放（等待播放器准备好）
+                if self._segment_only_mode:
+                    QTimer.singleShot(500, self._deferred_start_segment_playback)
         
         # 添加菜单项
         self._setup_menus()
@@ -177,24 +177,6 @@ class Plugin(PluginBase):
         # 更新 OSD 显示
         self._update_osd()
     
-    def _on_state_changed(self, event):
-        """监听播放器状态变化"""
-        if not self._enabled:
-            return
-        
-        state = event.data.get("state")
-        
-        if state is None:
-            return
-        
-        # 使用 state.name 获取状态名称（兼容字符串和枚举）
-        state_name = state.name if hasattr(state, 'name') else str(state)
-        
-        # 当播放器进入 PLAYING 状态时，检查待处理的片段 seek
-        if state_name == 'PLAYING' and self._pending_segment_seek:
-            self._pending_segment_seek = False
-            self._start_segment_playback()
-    
     def _on_media_opened(self, event):
         """媒体打开事件"""
         if not self._enabled:
@@ -213,10 +195,10 @@ class Plugin(PluginBase):
             if segments:
                 print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
             
-            # 如果是仅播放片段模式，标记待处理的 seek（等待播放器准备好）
+            # 如果是仅播放片段模式，延迟开始片段播放（等待播放器准备好）
             if self._segment_only_mode:
                 if segments:
-                    self._pending_segment_seek = True
+                    QTimer.singleShot(500, self._deferred_start_segment_playback)
                 else:
                     self._api.show_osd("当前视频没有片段，播放完整视频", duration=2000)
     
@@ -281,6 +263,16 @@ class Plugin(PluginBase):
             # 单个片段播放后暂停
             self._api.pause()
             self._stop_segment_playback()
+    
+    def _deferred_start_segment_playback(self):
+        """延迟开始片段播放（等待播放器准备好）"""
+        if not self._enabled or not self._current_video:
+            return
+        
+        # 检查是否有片段
+        segments = self._segment_manager.get_segments(self._current_video)
+        if segments:
+            self._start_segment_playback()
     
     def _start_segment_playback(self, segment: VideoSegment = None):
         """开始片段播放"""
