@@ -1,6 +1,7 @@
 """主窗口"""
 
 import os
+from typing import Callable
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QSplitter,
     QMenuBar, QMenu, QStatusBar, QLabel, QMessageBox, QFileDialog,
