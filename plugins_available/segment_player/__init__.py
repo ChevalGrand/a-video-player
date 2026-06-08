@@ -52,6 +52,11 @@ class Plugin(PluginBase):
         self._overlay_id = None
         self._show_osd = True
         
+        # 延迟执行定时器
+        self._deferred_timer = QTimer()
+        self._deferred_timer.setSingleShot(True)
+        self._deferred_timer.timeout.connect(self._deferred_start_segment_playback)
+        
         # 注册 OSD 覆盖层
         self._api.register_osd_overlay("segment_player", {
             "x": 10, "y": 980,
@@ -76,7 +81,7 @@ class Plugin(PluginBase):
                 print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
                 # 如果是仅播放片段模式，延迟开始片段播放（等待播放器准备好）
                 if self._segment_only_mode:
-                    QTimer.singleShot(500, self._deferred_start_segment_playback)
+                    self._deferred_timer.start(500)
         
         # 添加菜单项
         self._setup_menus()
@@ -198,7 +203,7 @@ class Plugin(PluginBase):
             # 如果是仅播放片段模式，延迟开始片段播放（等待播放器准备好）
             if self._segment_only_mode:
                 if segments:
-                    QTimer.singleShot(500, self._deferred_start_segment_playback)
+                    self._deferred_timer.start(500)
                 else:
                     self._api.show_osd("当前视频没有片段，播放完整视频", duration=2000)
     
@@ -256,13 +261,50 @@ class Plugin(PluginBase):
                 self._current_segment = next_segment
                 self._api.seek(next_segment.start_ms)
             else:
-                # 没有下一个片段，停止片段播放
-                self._stop_segment_playback()
-                self._api.show_osd("片段播放完成", duration=2000)
+                # 没有下一个片段，处理所有片段播放结束
+                self._on_all_segments_ended()
         elif self._play_mode == "single":
             # 单个片段播放后暂停
             self._api.pause()
             self._stop_segment_playback()
+    
+    def _on_all_segments_ended(self):
+        """所有片段播放结束"""
+        # 获取播放列表配置
+        auto_play_next = self._api.get_config("playlist.auto_play_next", True)
+        loop_mode = self._api.get_config("playlist.loop_mode", "none")
+        
+        if loop_mode == "single":
+            # 单曲循环：循环到第一个片段
+            segments = self._segment_manager.get_segments(self._current_video)
+            if segments:
+                self._current_segment = segments[0]
+                self._api.seek(segments[0].start_ms)
+                return
+        
+        # 检查播放列表中是否有下一个视频
+        if auto_play_next:
+            playlist = self._api.get_playlist()
+            current_media = self._api.get_current_media()
+            if current_media in playlist:
+                current_index = playlist.index(current_media)
+                next_index = current_index + 1
+                
+                if next_index < len(playlist):
+                    # 有下一个视频，播放它
+                    self._stop_segment_playback()
+                    self._api.play_at(next_index)
+                    return
+                elif loop_mode == "all":
+                    # 列表循环：播放第一个视频
+                    self._stop_segment_playback()
+                    self._api.play_at(0)
+                    return
+        
+        # 没有下一个视频或不自动播放，停止播放
+        self._stop_segment_playback()
+        self._api.pause()
+        self._api.show_osd("片段播放完成", duration=2000)
     
     def _deferred_start_segment_playback(self):
         """延迟开始片段播放（等待播放器准备好）"""
