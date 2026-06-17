@@ -23,6 +23,7 @@ from ui.widgets.control_bar import ControlBar
 from ui.widgets.playlist_view import PlaylistView
 from ui.styles.theme import Theme, get_theme_style
 from ui.dialogs import SettingsDialog
+from ui.dialogs.video_shortcut_dialog import VideoShortcutDialog
 
 
 class PlayerAPIImpl(PlayerAPI):
@@ -329,12 +330,15 @@ class MainWindow(QMainWindow):
         self._plugin_settings_pages: dict = {}  # 插件注册的设置页
         self._osd_overlays: dict = {}  # OSD 覆盖层注册表
         self._load_player_state_config()
+        # 视频快捷键
+        self._video_shortcuts: dict[str, str] = self._config.get("video_shortcuts", {})
         # 全屏鼠标检测定时器
         self._mouse_check_timer = QTimer()
         self._mouse_check_timer.timeout.connect(self._check_mouse_position)
         
         self._init_ui()
         self._connect_signals()
+        self._sync_video_shortcuts_to_playlist()
         self._apply_theme()
         self._load_plugins()
         self._load_video_filters()
@@ -608,6 +612,8 @@ class MainWindow(QMainWindow):
         # 播放列表
         self._playlist_view.item_selected.connect(self._play_at_index)
         self._playlist_view.files_dropped.connect(self._on_files_dropped)
+        self._playlist_view.set_video_shortcut_requested.connect(self._on_set_video_shortcut)
+        self._playlist_view.clear_video_shortcut_requested.connect(self._on_clear_video_shortcut)
         
         # 视频控件
         self._video_widget.double_clicked.connect(self._toggle_fullscreen)
@@ -843,7 +849,60 @@ class MainWindow(QMainWindow):
         # 设置默认值（如果 config 中没有配置）
         if self._config.get(f"shortcuts.{config_name}") is None:
             self._config.set(f"shortcuts.{config_name}", default_key)
-    
+
+    # === 视频快捷键 ===
+
+    def _on_set_video_shortcut(self, row_index: int, file_path: str):
+        file_name = os.path.basename(file_path)
+        reserved = self._get_all_reserved_shortcuts()
+        dlg = VideoShortcutDialog(file_name, reserved, self)
+        if dlg.exec() != VideoShortcutDialog.DialogCode.Accepted:
+            return
+        shortcut_name = dlg.shortcut_name()
+        old_sc = None
+        for sc, p in list(self._video_shortcuts.items()):
+            if p == file_path:
+                old_sc = sc
+                break
+        if old_sc:
+            del self._video_shortcuts[old_sc]
+        self._video_shortcuts[shortcut_name] = file_path
+        self._config.set("video_shortcuts", self._video_shortcuts)
+        self._config.save()
+        self._sync_video_shortcuts_to_playlist()
+
+    def _on_clear_video_shortcut(self, file_path: str):
+        to_remove = None
+        for sc, p in self._video_shortcuts.items():
+            if p == file_path:
+                to_remove = sc
+                break
+        if to_remove:
+            del self._video_shortcuts[to_remove]
+            self._config.set("video_shortcuts", self._video_shortcuts)
+            self._config.save()
+        self._sync_video_shortcuts_to_playlist()
+
+    def _get_all_reserved_shortcuts(self) -> set[str]:
+        reserved: set[str] = set()
+        for key_name in ("play_pause", "stop", "seek_forward", "seek_backward",
+                          "long_seek_forward", "long_seek_backward",
+                          "volume_up", "volume_down", "mute", "fullscreen",
+                          "fullscreen_exit", "next", "previous", "screenshot",
+                          "play_timer_toggle", "play_timer_reset"):
+            val = self._config.get(f"shortcuts.{key_name}", "")
+            if val:
+                reserved.add(val)
+        for config_name in self._plugin_shortcuts:
+            val = self._config.get(f"shortcuts.{config_name}", "")
+            if val:
+                reserved.add(val)
+        reserved.update(self._video_shortcuts.keys())
+        return reserved
+
+    def _sync_video_shortcuts_to_playlist(self):
+        self._playlist_view.set_video_shortcuts_map(self._video_shortcuts)
+
     # === 播放控制 ===
     
     def _on_open_file(self):
@@ -967,18 +1026,25 @@ class MainWindow(QMainWindow):
                 "文件不存在",
                 f"无法找到文件：\n{file_path}\n\n文件可能已被移动或删除。"
             )
-            # 从最近打开列表中移除
             self._remove_from_recent(file_path)
             return
-        
+
         # 添加到最近打开列表
         self._add_to_recent(file_path)
-        
+
+        # 确保文件在播放列表中
         index = self._playlist_manager.find_by_path(file_path)
         if index == -1:
             index = self._playlist_manager.add(file_path)
-            self._playlist_view.refresh()
-        self._play_at_index(index)
+
+        # 直接播放，避开 _play_at_index 的 refresh() 链触发 itemDoubleClicked
+        if self._player.open(file_path):
+            self._playlist_manager.set_current(index)
+            self._playlist_view.set_current_index(index)
+            self._player.play()
+            self._status_label.setText(f"正在播放: {os.path.basename(file_path)}")
+            self.setWindowTitle(f"Video Player Pro - {os.path.basename(file_path)}")
+            self._video_widget.setFocus()
     
     def _play_at_index(self, index: int):
         """播放指定索引的媒体"""
@@ -995,6 +1061,7 @@ class MainWindow(QMainWindow):
                 
                 # 更新窗口标题
                 self.setWindowTitle(f"Video Player Pro - {os.path.basename(file_path)}")
+                self._video_widget.setFocus()
     
     def _on_play(self):
         """播放"""
@@ -1417,7 +1484,7 @@ class MainWindow(QMainWindow):
     def _on_key_pressed(self, key: int, modifiers=None):
         """按键按下（从 config 读取快捷键映射）"""
         from PyQt6.QtCore import Qt
-        
+
         if modifiers is None:
             modifiers = Qt.KeyboardModifier.NoModifier
         
@@ -1434,7 +1501,7 @@ class MainWindow(QMainWindow):
         seek_step = self._config.get("player.seek_step_ms", 5000)
         volume_step = self._config.get("player.volume_step", 5)
         ctrl = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
-        
+
         # 从 config 读取快捷键绑定，fallback 到硬编码默认值
         def get_key(config_name, default):
             val = self._config.get(f"shortcuts.{config_name}", default)
@@ -1479,7 +1546,16 @@ class MainWindow(QMainWindow):
                     source="shortcut"
                 ))
                 return
-        
+
+        # 视频快捷键
+        mods_val = int(modifiers.value) if hasattr(modifiers, 'value') else 0
+        for sc_name, file_path in self._video_shortcuts.items():
+            exp_mods, exp_key = self._parse_shortcut(sc_name)
+            if exp_key and key == exp_key and (exp_mods == 0 or (mods_val & exp_mods) == exp_mods):
+                if os.path.exists(file_path):
+                    self._open_and_play(file_path)
+                    return
+
         if key == key_play_pause:
             self._on_play_pause()
         elif key == key_seek_forward:
@@ -1532,8 +1608,8 @@ class MainWindow(QMainWindow):
             "Left": Qt.Key.Key_Left, "Right": Qt.Key.Key_Right,
             "Up": Qt.Key.Key_Up, "Down": Qt.Key.Key_Down,
         }
-        # 单字母键
-        if len(name) == 1 and name.isalpha():
+        # 单字符键（字母、数字、符号）
+        if len(name) == 1 and not name.isspace():
             return ord(name.upper())
         # F1-F12
         if name.upper().startswith("F") and name[1:].isdigit():

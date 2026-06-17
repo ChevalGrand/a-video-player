@@ -2,9 +2,10 @@
 
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
-    QPushButton, QLabel, QFileDialog, QAbstractItemView
+    QPushButton, QLabel, QFileDialog, QAbstractItemView, QMenu
 )
 from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtGui import QAction
 
 from core.playlist import get_playlist_manager
 
@@ -14,6 +15,8 @@ class PlaylistView(QWidget):
     
     item_selected = pyqtSignal(int)  # 索引
     files_dropped = pyqtSignal(list)  # 文件路径列表
+    set_video_shortcut_requested = pyqtSignal(int, str)  # 行索引, 文件路径
+    clear_video_shortcut_requested = pyqtSignal(str)  # 文件路径
     
     SUPPORTED_EXTENSIONS = {
         ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm",
@@ -24,6 +27,7 @@ class PlaylistView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._playlist_manager = get_playlist_manager()
+        self._video_shortcuts_map: dict[str, str] = {}
         self._setup_ui()
         self._connect_signals()
         self._setup_drag_drop()
@@ -81,6 +85,8 @@ class PlaylistView(QWidget):
         self._list_widget = QListWidget()
         self._list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self._list_widget.setAlternatingRowColors(True)
+        self._list_widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._list_widget.customContextMenuRequested.connect(self._on_context_menu)
         layout.addWidget(self._list_widget)
     
     def _connect_signals(self):
@@ -176,8 +182,47 @@ class PlaylistView(QWidget):
         row = self._list_widget.row(item)
         self.item_selected.emit(row)
     
+    def set_video_shortcuts_map(self, shortcuts_map: dict):
+        self._video_shortcuts_map = shortcuts_map
+
+    def _on_context_menu(self, pos):
+        item = self._list_widget.itemAt(pos)
+        if not item:
+            return
+        row = self._list_widget.row(item)
+        playlist_items = self._playlist_manager.get_items()
+        if row < 0 or row >= len(playlist_items):
+            return
+        file_path = playlist_items[row].file_path
+
+        existing_shortcut = None
+        for sc, p in self._video_shortcuts_map.items():
+            if p == file_path:
+                existing_shortcut = sc
+                break
+
+        menu = QMenu(self)
+
+        if existing_shortcut:
+            action_info = QAction(f"快捷键: {existing_shortcut}", self)
+            action_info.setEnabled(False)
+            menu.addAction(action_info)
+
+            action_change = QAction("修改快捷键...", self)
+            action_change.triggered.connect(lambda: self.set_video_shortcut_requested.emit(row, file_path))
+            menu.addAction(action_change)
+
+            action_clear = QAction("清除快捷键", self)
+            action_clear.triggered.connect(lambda: self.clear_video_shortcut_requested.emit(file_path))
+            menu.addAction(action_clear)
+        else:
+            action_set = QAction("设置视频快捷键...", self)
+            action_set.triggered.connect(lambda: self.set_video_shortcut_requested.emit(row, file_path))
+            menu.addAction(action_set)
+
+        menu.exec(self._list_widget.mapToGlobal(pos))
+
     def refresh(self):
-        """刷新列表"""
         self._list_widget.clear()
         items = self._playlist_manager.get_items()
         for item in items:

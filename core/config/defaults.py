@@ -114,6 +114,7 @@ DEFAULTS = {
         "enabled": {},
         "install_dir": "data/plugins",
     },
+    "video_shortcuts": {},
     "recent": {
         "files": [],
         "max_count": 20,

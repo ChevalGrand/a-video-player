@@ -11,7 +11,7 @@ class VideoWidget(QWidget):
     """视频显示控件"""
     
     double_clicked = pyqtSignal()
-    key_pressed = pyqtSignal(int)
+    key_pressed = pyqtSignal(int, object)  # key, modifiers
     
     # 叠加层信号
     right_clicked = pyqtSignal(object)  # QPoint
@@ -77,8 +77,11 @@ class VideoWidget(QWidget):
     
     def keyPressEvent(self, event: QKeyEvent):
         """按键事件"""
-        self.key_pressed.emit(event.key())
-        super().keyPressEvent(event)
+        self.key_pressed.emit(event.key(), event.modifiers())
+        event.accept()
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
     
     def winId(self):
         """获取窗口句柄，用于 MPV 视频输出"""
