@@ -1574,10 +1574,12 @@ class MainWindow(QMainWindow):
             volume = self._player.get_volume() + volume_step
             self._player.set_volume(volume)
             self._show_volume_osd(volume)
+            self._control_bar.set_volume(volume)
         elif key == key_volume_down:
             volume = self._player.get_volume() - volume_step
             self._player.set_volume(volume)
             self._show_volume_osd(volume)
+            self._control_bar.set_volume(volume)
         elif key == key_mute:
             self._player.set_volume(0)
             self._show_volume_osd(0)

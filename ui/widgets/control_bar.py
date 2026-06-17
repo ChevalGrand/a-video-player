@@ -288,6 +288,13 @@ class ControlBar(QWidget):
         """更新时长"""
         self._progress.update_duration(duration_ms)
         self._time_total.setText(self._format_time(duration_ms))
+
+    def set_volume(self, value: int):
+        """外部设置音量（不触发信号循环）"""
+        self._volume_slider.blockSignals(True)
+        self._volume_slider.setValue(value)
+        self._volume_slider.blockSignals(False)
+        self._volume_label.setText(f"{value}%")
     
     def _format_time(self, ms: int) -> str:
         """格式化时间"""
