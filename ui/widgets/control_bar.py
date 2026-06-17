@@ -163,7 +163,14 @@ class ControlBar(QWidget):
         self._btn_fullscreen = QPushButton("⛶")
         self._btn_fullscreen.setFixedSize(32, 32)
         controls_layout.addWidget(self._btn_fullscreen)
-        
+
+        # 所有按钮和滑块不需要键盘焦点(避免偷走焦点导致快捷键失效)
+        for w in (self._progress, self._volume_slider,
+                  self._btn_previous, self._btn_stop, self._btn_play, self._btn_next,
+                  self._btn_mute, self._btn_loop, self._btn_shuffle,
+                  self._btn_speed, self._btn_fullscreen):
+            w.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
         layout.addLayout(controls_layout)
     
     def _connect_signals(self):

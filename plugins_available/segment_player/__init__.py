@@ -646,6 +646,7 @@ class Plugin(PluginBase):
             parent=None
         )
         dialog.segment_selected.connect(on_segment_selected)
+        dialog.finished.connect(lambda: self._api._window._video_widget.setFocus())
         dialog.show()
         
         # 保存对话框引用，防止被垃圾回收

@@ -1320,6 +1320,7 @@ class MainWindow(QMainWindow):
         
         # 进入全屏
         self.showFullScreen()
+        self._video_widget.setFocus()
         
         # 显示提示（3秒后自动隐藏）
         self._show_fullscreen_hint()
@@ -1356,6 +1357,7 @@ class MainWindow(QMainWindow):
             type=EventType.FULLSCREEN_EXIT,
             source="main_window"
         ))
+        self._video_widget.setFocus()
     
     def _show_fullscreen_hint(self):
         """显示全屏提示"""

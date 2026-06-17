@@ -88,6 +88,11 @@ class PlaylistView(QWidget):
         self._list_widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self._list_widget.customContextMenuRequested.connect(self._on_context_menu)
         layout.addWidget(self._list_widget)
+
+        # 所有按钮和列表不需要键盘焦点(避免偷走焦点导致快捷键失效)
+        for w in (self._btn_add, self._btn_remove, self._btn_clear,
+                  self._btn_move_up, self._btn_move_down, self._list_widget):
+            w.setFocusPolicy(Qt.FocusPolicy.NoFocus)
     
     def _connect_signals(self):
         """连接信号"""
