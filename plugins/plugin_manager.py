@@ -1,6 +1,7 @@
 """插件管理器"""
 
 import importlib.util
+import threading
 from pathlib import Path
 from typing import Optional
 import logging
@@ -24,12 +25,14 @@ class PluginManager:
     """插件管理器"""
     
     _instance = None
+    _instance_lock = threading.Lock()
     
     def __new__(cls, api: PlayerAPI = None):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialized = False
-        return cls._instance
+        with cls._instance_lock:
+            if cls._instance is None:
+                cls._instance = super().__new__(cls)
+                cls._instance._initialized = False
+            return cls._instance
     
     def __init__(self, api: PlayerAPI = None):
         if self._initialized:
@@ -103,7 +106,10 @@ class PluginManager:
         )
     
     def load_plugin(self, plugin_name: str) -> bool:
-        """加载指定插件"""
+        """加载指定插件
+        
+        加载前检查 min_player_version（若声明）是否兼容当前播放器版本。
+        """
         import sys
         
         if plugin_name in self._plugins:
@@ -117,6 +123,16 @@ class PluginManager:
         if not plugin_dir:
             _log.warning("Plugin not found: %s", plugin_name)
             return False
+        
+        # 检查 min_player_version（PM5）
+        try:
+            info = self._load_plugin_info(plugin_dir / "plugin.toml")
+            if not self._check_version_compatible(info.min_player_version):
+                _log.warning("Plugin %s requires player version >= %s, skipped",
+                             plugin_name, info.min_player_version)
+                return False
+        except Exception as e:
+            _log.warning("Failed to read plugin info for %s: %s", plugin_name, e)
         
         try:
             if getattr(sys, 'frozen', False):
@@ -156,6 +172,33 @@ class PluginManager:
         except Exception as e:
             _log.exception("Error loading plugin %s: %s", plugin_name, e)
             return False
+    
+    @staticmethod
+    def _check_version_compatible(min_version: str) -> bool:
+        """检查当前播放器版本是否 >= 插件要求的最低版本
+        
+        使用 packaging.version 做语义化版本比较。
+        空字符串表示无要求，直接通过。
+        """
+        if not min_version:
+            return True
+        try:
+            from packaging.version import Version, InvalidVersion
+            try:
+                current = Version("1.0.0")  # 播放器当前版本
+                required = Version(min_version)
+                return current >= required
+            except InvalidVersion:
+                _log.warning("Invalid min_player_version: %s", min_version)
+                return True  # 无法解析则放行
+        except ImportError:
+            # packaging 不可用，回退到元组比较
+            try:
+                def parse(v):
+                    return tuple(int(x) for x in v.split('.')[:3] if x.isdigit())
+                return parse("1.0.0") >= parse(min_version)
+            except Exception:
+                return True
     
     def unload_plugin(self, plugin_name: str):
         """卸载指定插件"""
@@ -207,10 +250,81 @@ class PluginManager:
         return self._enabled.get(plugin_name, False)
     
     def load_enabled_plugins(self, config: dict):
-        """根据配置加载启用的插件"""
-        for name, enabled in config.items():
-            if enabled:
-                self.load_plugin(name)
+        """根据配置加载启用的插件
+        
+        按 dependencies 做拓扑排序后加载（PM4）：
+        - 被依赖的插件先加载
+        - 检测循环依赖，回退到原始顺序
+        - 加载时检查依赖是否已加载，未加载则警告
+        """
+        enabled_names = [name for name, enabled in config.items() if enabled]
+        if not enabled_names:
+            return
+        
+        # 收集所有已启用插件的 PluginInfo
+        all_infos = {info.name: info for info in self.discover_plugins()}
+        
+        # 拓扑排序（Kahn 算法）
+        ordered = self._topological_sort(enabled_names, all_infos)
+        
+        for name in ordered:
+            # 检查依赖是否都已加载
+            info = all_infos.get(name)
+            if info and info.dependencies:
+                missing = [d for d in info.dependencies if d not in self._plugins]
+                if missing:
+                    _log.warning("Plugin %s skipped: missing dependencies %s",
+                                 name, missing)
+                    continue
+            self.load_plugin(name)
+    
+    @staticmethod
+    def _topological_sort(names: list[str],
+                          infos: dict[str, PluginInfo]) -> list[str]:
+        """拓扑排序（Kahn 算法）
+        
+        Args:
+            names: 待排序的插件名列表
+            infos: 所有已发现插件的 PluginInfo 字典
+            
+        Returns:
+            排序后的列表；检测到循环依赖时回退到原始顺序并警告
+        """
+        # 仅保留在 names 中的插件，构建邻接表
+        name_set = set(names)
+        # dep_graph[name] = 该插件依赖的、且在 name_set 中的插件列表
+        dep_graph = {}
+        in_degree = {n: 0 for n in names}
+        dependents = {n: [] for n in names}  # n -> 依赖 n 的插件列表
+        
+        for n in names:
+            info = infos.get(n)
+            deps = [d for d in (info.dependencies if info else []) if d in name_set]
+            dep_graph[n] = deps
+            in_degree[n] = len(deps)
+            for d in deps:
+                dependents[d].append(n)
+        
+        # Kahn
+        queue = [n for n in names if in_degree[n] == 0]
+        result = []
+        while queue:
+            n = queue.pop(0)
+            result.append(n)
+            for m in dependents[n]:
+                in_degree[m] -= 1
+                if in_degree[m] == 0:
+                    queue.append(m)
+        
+        if len(result) != len(names):
+            # 循环依赖，回退到原始顺序
+            unresolved = [n for n in names if n not in result]
+            _log.warning("Circular dependency detected among plugins %s, "
+                         "falling back to original order", unresolved)
+            # 把未解析的按原序追加
+            result.extend(unresolved)
+        
+        return result
     
     def unload_all(self):
         """卸载所有插件"""
@@ -219,12 +333,14 @@ class PluginManager:
 
 
 _plugin_manager: PluginManager | None = None
+_plugin_manager_lock = threading.Lock()
 
 
 def get_plugin_manager() -> PluginManager:
-    """获取全局插件管理器实例"""
+    """获取全局插件管理器实例（线程安全）"""
     global _plugin_manager
-    if _plugin_manager is None:
-        _plugin_manager = PluginManager()
-    return _plugin_manager
+    with _plugin_manager_lock:
+        if _plugin_manager is None:
+            _plugin_manager = PluginManager()
+        return _plugin_manager
 

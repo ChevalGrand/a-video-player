@@ -16,7 +16,7 @@ from PyQt6.QtCore import Qt
 
 from ui.main_window import MainWindow
 from core.config import get_config
-from core.logger import init_logging
+from core.logger import init_logging, shutdown_logging
 
 
 def main():
@@ -58,7 +58,9 @@ def main():
             window._open_and_play(file_path)
     
     # 运行应用
-    sys.exit(app.exec())
+    exit_code = app.exec()
+    shutdown_logging()
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

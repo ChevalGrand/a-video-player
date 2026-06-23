@@ -349,6 +349,7 @@ class MainWindow(QMainWindow):
         self._plugin_manager = PluginManager(self._plugin_api)
         
         self._is_fullscreen = False
+        self._last_keyboard_volume = 80  # 键盘静音 toggle 的恢复音量
         self._plugin_menu_items: dict[str, QMenu] = {}
         self._context_menu_items: list[tuple[str, str, Callable]] = []  # (menu_path, text, callback)
         self._plugin_shortcuts: dict[str, tuple[str, str, Callable]] = {}  # config_name -> (action, display_name, callback)
@@ -1481,6 +1482,8 @@ class MainWindow(QMainWindow):
         
         # 显示音量 OSD
         self._show_volume_osd(new_volume)
+        # 同步控制栏（静音图标/滑块）
+        self._control_bar.set_volume(new_volume)
     
     def _on_video_clicked(self):
         """视频区域左键点击 - 暂停/播放"""
@@ -1631,18 +1634,28 @@ class MainWindow(QMainWindow):
             else:
                 self._player.seek_relative(-seek_step)
         elif key == key_volume_up:
-            volume = self._player.get_volume() + volume_step
+            volume = max(0, min(100, self._player.get_volume() + volume_step))
             self._player.set_volume(volume)
             self._show_volume_osd(volume)
             self._control_bar.set_volume(volume)
         elif key == key_volume_down:
-            volume = self._player.get_volume() - volume_step
+            volume = max(0, min(100, self._player.get_volume() - volume_step))
             self._player.set_volume(volume)
             self._show_volume_osd(volume)
             self._control_bar.set_volume(volume)
         elif key == key_mute:
-            self._player.set_volume(0)
-            self._show_volume_osd(0)
+            # toggle 语义：当前 >0 则存 _last_keyboard_volume 后静音，否则恢复
+            current = self._player.get_volume()
+            if current > 0:
+                self._last_keyboard_volume = current
+                self._player.set_volume(0)
+                self._show_volume_osd(0)
+                self._control_bar.set_volume(0)
+            else:
+                restore = getattr(self, '_last_keyboard_volume', 80) or 80
+                self._player.set_volume(restore)
+                self._show_volume_osd(restore)
+                self._control_bar.set_volume(restore)
         elif key == key_fullscreen:
             self._toggle_fullscreen()
         elif key == key_escape:

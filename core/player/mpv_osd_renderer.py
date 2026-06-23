@@ -1,7 +1,11 @@
 """MPV OSD 渲染器 - 使用 ASS 叠加层实现自定义 OSD"""
 
+import re
 import time
+import logging
 from PyQt6.QtCore import QTimer
+
+_log = logging.getLogger("vpp.osd_renderer")
 
 
 class MPVOSDRenderer:
@@ -105,7 +109,7 @@ class MPVOSDRenderer:
                                     data='', 
                                     format='ass-events')
             except Exception as e:
-                print(f"MPV osd_overlay remove error: {e}")
+                _log.error("MPV osd_overlay remove error: %s", e)
             
             del self._overlays[overlay_id]
             if overlay_id in self._expire_times:
@@ -127,7 +131,7 @@ class MPVOSDRenderer:
                                 z=0, 
                                 format='ass-events')
         except Exception as e:
-            print(f"MPV osd_overlay error: {e}")
+            _log.error("MPV osd_overlay error: %s", e)
     
     def _build_ass_data(self, text: str, x: int, y: int,
                         font_size: int, color: str, bg_color: str = "",
@@ -161,18 +165,59 @@ class MPVOSDRenderer:
         """转换颜色格式为 ASS 格式
         
         ASS 颜色格式: &HAABBGGRR (Alpha, Blue, Green, Red)
+        
+        支持:
+        - 6 位十六进制 #RRGGBB
+        - 8 位十六进制 #AARRGGBB
+        - rgba(r, g, b, a) 其中 a 为 0-255 或 0.0-1.0
+        - 常见命名颜色（white/black 等）
         """
-        hex_color = hex_color.lstrip('#')
-        if len(hex_color) == 6:
-            r = hex_color[0:2]
-            g = hex_color[2:4]
-            b = hex_color[4:6]
+        if not hex_color:
+            return "&H00FFFFFF"
+        
+        s = hex_color.strip()
+        
+        # rgba(r, g, b, a) 格式
+        m = re.match(r'rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)', s)
+        if m:
+            r, g, b = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            a_f = float(m.group(4))
+            # a 可能是 0-255 或 0.0-1.0，归一化到 0-255
+            a = int(a_f) if a_f > 1 else int(a_f * 255)
+            return f"&H{a:02X}{b:02X}{g:02X}{r:02X}"
+        
+        # rgb(r, g, b) 格式（不透明）
+        m = re.match(r'rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)', s)
+        if m:
+            r, g, b = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            return f"&H00{b:02X}{g:02X}{r:02X}"
+        
+        # 命名颜色 fallback
+        named = {
+            "white": "&H00FFFFFF",
+            "black": "&H00000000",
+            "red": "&H000000FF",
+            "green": "&H0000FF00",
+            "blue": "&H00FF0000",
+            "yellow": "&H0000FFFF",
+            "cyan": "&H00FFFF00",
+            "magenta": "&H00FF00FF",
+        }
+        if s.lower() in named:
+            return named[s.lower()]
+        
+        # 十六进制格式
+        s = s.lstrip('#')
+        if len(s) == 6:
+            r = s[0:2]
+            g = s[2:4]
+            b = s[4:6]
             return f"&H00{b}{g}{r}"
-        elif len(hex_color) == 8:
-            a = hex_color[0:2]
-            r = hex_color[2:4]
-            g = hex_color[4:6]
-            b = hex_color[6:8]
+        elif len(s) == 8:
+            a = s[0:2]
+            r = s[2:4]
+            g = s[4:6]
+            b = s[6:8]
             return f"&H{a}{b}{g}{r}"
         return "&H00FFFFFF"
     

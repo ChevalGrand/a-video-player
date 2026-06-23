@@ -49,7 +49,7 @@ DEFAULTS = {
             "font_family": "Microsoft YaHei",
             "font_size": 14,
             "background_color": "rgba(0, 0, 0, 150)",
-            "text_color": "white",
+            "text_color": "#FFFFFF",
             "bold": True,
             "border_radius": 5,
         },

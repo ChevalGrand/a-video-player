@@ -195,16 +195,22 @@ class ControlBar(QWidget):
             self.play_clicked.emit()
     
     def _on_mute_clicked(self):
-        """静音按钮点击"""
-        if self._is_muted:
-            self._is_muted = False
-            self._btn_mute.setText("🔊")
-            self._volume_slider.setValue(self._last_volume)
-        else:
-            self._is_muted = True
-            self._last_volume = self._volume_slider.value()
+        """静音按钮点击 - toggle 语义
+        
+        以当前音量判断状态：volume==0 视为静音，恢复 _last_volume；
+        否则记录 _last_volume 并 emit 0。状态由 player volume 驱动，
+        不再自己管 _is_muted。
+        """
+        current = self._volume_slider.value()
+        if current > 0:
+            # 当前非静音 → 静音
+            self._last_volume = current
             self._btn_mute.setText("🔇")
-            self._volume_slider.setValue(0)
+            self.volume_changed.emit(0)
+        else:
+            # 当前静音 → 恢复
+            self._btn_mute.setText("🔊")
+            self.volume_changed.emit(self._last_volume if self._last_volume > 0 else 80)
     
     def _on_speed_selected(self, speed: float):
         """速度菜单项选择"""
@@ -259,8 +265,12 @@ class ControlBar(QWidget):
             self._btn_shuffle.setStyleSheet("")
     
     def _on_volume_changed(self, value: int):
-        """音量变化"""
+        """音量变化（滑块拖动）"""
         self._volume_label.setText(f"{value}%")
+        # 同步静音按钮图标（状态由 volume 驱动）
+        self._btn_mute.setText("🔇" if value == 0 else "🔊")
+        if value > 0:
+            self._last_volume = value
         self.volume_changed.emit(value)
     
     def _on_position_preview(self, position_ms: int):
@@ -290,11 +300,18 @@ class ControlBar(QWidget):
         self._time_total.setText(self._format_time(duration_ms))
 
     def set_volume(self, value: int):
-        """外部设置音量（不触发信号循环）"""
+        """外部设置音量显示（不触发信号循环）
+        
+        统一入口：同步滑块、标签、静音按钮图标。
+        状态由 player volume 单一驱动。
+        """
         self._volume_slider.blockSignals(True)
         self._volume_slider.setValue(value)
         self._volume_slider.blockSignals(False)
         self._volume_label.setText(f"{value}%")
+        self._btn_mute.setText("🔇" if value == 0 else "🔊")
+        if value > 0:
+            self._last_volume = value
     
     def _format_time(self, ms: int) -> str:
         """格式化时间"""

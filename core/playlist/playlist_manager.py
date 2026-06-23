@@ -2,6 +2,7 @@
 
 import json
 import os
+import threading
 from pathlib import Path
 from typing import Optional
 
@@ -14,12 +15,14 @@ class PlaylistManager:
     """播放列表管理器"""
     
     _instance = None
+    _instance_lock = threading.Lock()
     
     def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialized = False
-        return cls._instance
+        with cls._instance_lock:
+            if cls._instance is None:
+                cls._instance = super().__new__(cls)
+                cls._instance._initialized = False
+            return cls._instance
     
     def __init__(self):
         if self._initialized:
@@ -181,11 +184,13 @@ class PlaylistManager:
 
 
 _playlist_manager: PlaylistManager | None = None
+_playlist_manager_lock = threading.Lock()
 
 
 def get_playlist_manager() -> PlaylistManager:
-    """获取全局播放列表管理器实例"""
+    """获取全局播放列表管理器实例（线程安全）"""
     global _playlist_manager
-    if _playlist_manager is None:
-        _playlist_manager = PlaylistManager()
-    return _playlist_manager
+    with _playlist_manager_lock:
+        if _playlist_manager is None:
+            _playlist_manager = PlaylistManager()
+        return _playlist_manager

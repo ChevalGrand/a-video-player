@@ -239,12 +239,24 @@ QCheckBox::indicator:checked {
     background-color: #0078d4;
     border-color: #0078d4;
 }
+
+QToolButton {
+    background-color: #3d3d3d;
+    border: 1px solid #505050;
+    border-radius: 4px;
+    padding: 4px 8px;
+    color: #e0e0e0;
+}
+
+QToolButton:hover {
+    background-color: #4d4d4d;
+    border-color: #0078d4;
+}
+
+QToolButton::menu-indicator {
+    image: none;
+}
 """
-def get_theme_style(theme: Theme) -> str:
-    """获取主题样式"""
-    if theme == Theme.DARK:
-        return DARK_STYLE
-    return LIGHT_STYLE
 
 
 LIGHT_STYLE = """

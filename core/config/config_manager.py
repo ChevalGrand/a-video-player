@@ -3,6 +3,7 @@
 import os
 import io
 import shutil
+import threading
 from pathlib import Path
 from typing import Any, Callable
 from copy import deepcopy
@@ -32,18 +33,21 @@ class ConfigManager:
     """配置管理器"""
     
     _instance = None
+    _instance_lock = threading.Lock()
     
     def __new__(cls, config_path: str = "config.toml"):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialized = False
-        return cls._instance
+        with cls._instance_lock:
+            if cls._instance is None:
+                cls._instance = super().__new__(cls)
+                cls._instance._initialized = False
+            return cls._instance
     
     def __init__(self, config_path: str = "config.toml"):
         if self._initialized:
             return
         self._initialized = True
         
+        self._lock = threading.RLock()
         self._config_path = Path(config_path)
         self._data = deepcopy(DEFAULTS)
         self._callbacks: list[Callable] = []
@@ -82,8 +86,9 @@ class ConfigManager:
             return
             
         try:
-            buf = io.BytesIO()
-            tomli_w.dump(self._data, buf)
+            with self._lock:
+                buf = io.BytesIO()
+                tomli_w.dump(self._data, buf)
             atomic_write_bytes(self._config_path, buf.getvalue())
         except Exception as e:
             _log.error("Config save error: %s", e)
@@ -94,28 +99,42 @@ class ConfigManager:
         Example:
             config.get("player.volume_step")
         """
-        keys = key.split(".")
-        val = self._data
-        for k in keys:
-            if isinstance(val, dict) and k in val:
-                val = val[k]
-            else:
-                return default
-        return val
+        with self._lock:
+            keys = key.split(".")
+            val = self._data
+            for k in keys:
+                if isinstance(val, dict) and k in val:
+                    val = val[k]
+                else:
+                    return default
+            return val
     
     def set(self, key: str, value: Any):
         """设置配置值
         
         Example:
             config.set("player.volume_step", 10)
+        
+        对 value 做基本类型校验，拒绝不可序列化的对象；
+        覆盖非 dict 现有值时发出警告。
         """
-        keys = key.split(".")
-        d = self._data
-        for k in keys[:-1]:
-            if k not in d or not isinstance(d[k], dict):
-                d[k] = {}
-            d = d[k]
-        d[keys[-1]] = value
+        # 类型校验（5.2）：拒绝 callable 等不可序列化对象
+        if callable(value) or not _is_serializable(value):
+            _log.warning("拒绝设置不可序列化的配置值: %s = %r", key, value)
+            return
+        
+        with self._lock:
+            keys = key.split(".")
+            d = self._data
+            for k in keys[:-1]:
+                # 覆盖非 dict 现有值时警告（5.2 的静默覆盖）
+                if k in d and not isinstance(d[k], dict):
+                    _log.warning("配置键 '%s' 现有值非 dict，将被覆盖为 {}", k)
+                    d[k] = {}
+                elif k not in d:
+                    d[k] = {}
+                d = d[k]
+            d[keys[-1]] = value
         
         for callback in self._callbacks:
             try:
@@ -139,11 +158,13 @@ class ConfigManager:
     
     def to_dict(self) -> dict:
         """导出为字典"""
-        return deepcopy(self._data)
+        with self._lock:
+            return deepcopy(self._data)
     
     def reset(self):
         """重置为默认配置"""
-        self._data = deepcopy(DEFAULTS)
+        with self._lock:
+            self._data = deepcopy(DEFAULTS)
         for callback in self._callbacks:
             try:
                 callback("reset", None)
@@ -151,12 +172,33 @@ class ConfigManager:
                 _log.error("Config callback error: %s", e)
 
 
+def _is_serializable(value) -> bool:
+    """检查值是否可被 tomli_w 序列化"""
+    import types
+    # 拒绝函数、方法、模块、类等
+    if isinstance(value, (types.FunctionType, types.MethodType,
+                          types.ModuleType, type)):
+        return False
+    # 允许基本类型
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return True
+    # 允许 list/dict（递归检查元素）
+    if isinstance(value, list):
+        return all(_is_serializable(v) for v in value)
+    if isinstance(value, dict):
+        return all(isinstance(k, str) and _is_serializable(v)
+                   for k, v in value.items())
+    return False
+
+
 _config_manager: ConfigManager | None = None
+_config_manager_lock = threading.Lock()
 
 
 def get_config() -> ConfigManager:
-    """获取全局配置管理器实例"""
+    """获取全局配置管理器实例（线程安全）"""
     global _config_manager
-    if _config_manager is None:
-        _config_manager = ConfigManager()
-    return _config_manager
+    with _config_manager_lock:
+        if _config_manager is None:
+            _config_manager = ConfigManager()
+        return _config_manager

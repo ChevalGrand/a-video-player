@@ -100,24 +100,38 @@ class VideoFilterDialog(QDialog):
         layout.addLayout(btn_layout)
     
     def _load_values(self):
-        """加载当前值"""
+        """加载当前值
+        
+        blockSignals 包裹 setValue，避免加载时触发 valueChanged
+        重复下发滤镜（F2）；用 round 保留浮点值显示，避免 int() 截断
+        反复叠加（F1）。
+        """
         brightness = self._api.get_brightness()
         contrast = self._api.get_contrast()
         saturation = self._api.get_saturation()
         hue = self._api.get_hue()
         
-        # 所有值都是 -100 到 100
-        self._brightness_slider.setValue(int(brightness))
-        self._brightness_label.setText(f"{int(brightness)}")
+        # blockSignals 防止加载时触发 set_* 重复下发
+        for slider in (self._brightness_slider, self._contrast_slider,
+                       self._saturation_slider, self._hue_slider):
+            slider.blockSignals(True)
         
-        self._contrast_slider.setValue(int(contrast))
-        self._contrast_label.setText(f"{int(contrast)}")
+        # round 保留一位小数显示，避免 int() 截断丢失小数
+        self._brightness_slider.setValue(round(brightness))
+        self._brightness_label.setText(f"{round(brightness)}")
         
-        self._saturation_slider.setValue(int(saturation))
-        self._saturation_label.setText(f"{int(saturation)}")
+        self._contrast_slider.setValue(round(contrast))
+        self._contrast_label.setText(f"{round(contrast)}")
         
-        self._hue_slider.setValue(int(hue))
-        self._hue_label.setText(f"{int(hue)}")
+        self._saturation_slider.setValue(round(saturation))
+        self._saturation_label.setText(f"{round(saturation)}")
+        
+        self._hue_slider.setValue(round(hue))
+        self._hue_label.setText(f"{round(hue)}")
+        
+        for slider in (self._brightness_slider, self._contrast_slider,
+                       self._saturation_slider, self._hue_slider):
+            slider.blockSignals(False)
     
     def _on_brightness_changed(self, value: int):
         """亮度变化"""
