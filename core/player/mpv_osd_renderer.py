@@ -140,14 +140,29 @@ class MPVOSDRenderer:
         
         MPV osd_overlay 命令使用 format='ass-events' 时，
         期望的是纯 ASS 事件内容（样式+文本），不需要 Dialogue 前缀。
+        
+        对 ASS 控制序列（\\N \\n \\h）做白名单保护，避免被转义破坏。
         """
         # 转换颜色格式
         ass_color = self._convert_color(color)
+        
+        # 保护 ASS 控制序列（\N 硬换行、\n 软换行、\h 硬空格）
+        # 用 null 占位符替换，转义后再还原
+        ass_seqs = ['\\N', '\\n', '\\h']
+        placeholders = {}
+        for i, seq in enumerate(ass_seqs):
+            ph = f'\x00A{i}\x00'
+            placeholders[ph] = seq
+            text = text.replace(seq, ph)
         
         # 转义文本内容中的特殊字符
         escaped_text = text.replace('\\', '\\\\')
         escaped_text = escaped_text.replace('{', '\\{')
         escaped_text = escaped_text.replace('}', '\\}')
+        
+        # 还原 ASS 控制序列（占位符不含反斜杠，不会被上面的转义影响）
+        for ph, seq in placeholders.items():
+            escaped_text = escaped_text.replace(ph, seq)
         
         # 粗体控制
         bold_tag = "\\b1" if bold else "\\b0"

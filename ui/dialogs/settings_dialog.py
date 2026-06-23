@@ -641,6 +641,10 @@ class SettingsDialog(QDialog):
         dlg_layout.addWidget(label)
         
         def capture_key(event: QKeyEvent):
+            # ESC 取消捕获，不写入快捷键
+            if event.key() == Qt.Key.Key_Escape:
+                dlg.reject()
+                return
             # 忽略独立修饰键，等待完整组合键
             if event.key() in (Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt,
                                 Qt.Key.Key_Meta, Qt.Key.Key_AltGr):

@@ -17,8 +17,8 @@ long_seek_step_ms = 30000
 [player.last_state]
 volume = 69
 speed = 1.0
-file_path = "F:/4K60_S+_011_002_converted.mp4"
-position = 3100
+file_path = "E:/tmp/凯露HMV.mp4"
+position = 20466
 playlist_path = "F:/Document/python1/video_player_pro/plist1.json"
 
 [player.video_filters]

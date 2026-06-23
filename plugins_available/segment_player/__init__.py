@@ -746,10 +746,9 @@ class Plugin(PluginBase):
         total_segments = len(segments)
         current_index = -1
         if current_segment:
-            try:
-                current_index = segments.index(current_segment) + 1
-            except ValueError:
-                pass
+            idx = self._segment_manager.get_segment_index(self._current_video, current_segment)
+            if idx >= 0:
+                current_index = idx + 1
         
         if current_index >= 0:
             status_text = f"[{current_index}/{total_segments}] {segment_info}"

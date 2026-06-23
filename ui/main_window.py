@@ -1747,6 +1747,7 @@ class MainWindow(QMainWindow):
             if index >= 0:
                 self._play_at_index(index)
                 self._pending_seek = self._restore_position
+                self._arm_pending_seek_timeout()
                 return
         
         # 没有播放列表或文件不在列表中，单独恢复文件
@@ -1754,6 +1755,20 @@ class MainWindow(QMainWindow):
             self._playlist_manager.add(self._restore_file)
             self._play_at_index(0)
             self._pending_seek = self._restore_position
+            self._arm_pending_seek_timeout()
+    
+    def _arm_pending_seek_timeout(self):
+        """为 _pending_seek 设置超时清理，避免恢复失败时永久残留
+        
+        若 5 秒内未消费（duration 事件未到或文件打开失败），
+        清空 _pending_seek，防止下次任意媒体误跳到过期位置。
+        """
+        QTimer.singleShot(5000, self._clear_pending_seek)
+    
+    def _clear_pending_seek(self):
+        """超时清理 _pending_seek"""
+        if self._pending_seek is not None:
+            self._pending_seek = None
     
     def _format_time(self, ms: int) -> str:
         """格式化时间"""

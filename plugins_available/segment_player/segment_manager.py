@@ -177,46 +177,36 @@ class SegmentManager:
         
         return None
     
-    def get_next_segment(self, video_path: str, current_segment: VideoSegment) -> Optional[VideoSegment]:
-        """获取下一个片段
+    def get_segment_index(self, video_path: str, segment: VideoSegment) -> int:
+        """获取片段在列表中的索引（按 id 查找，避免值相等匹配重复片段错位）
         
         Args:
             video_path: 视频文件路径
-            current_segment: 当前片段
+            segment: 目标片段
             
         Returns:
-            下一个片段，如果没有则返回 None
+            索引，未找到返回 -1
         """
         segments = self._segments.get(video_path, [])
-        
-        try:
-            index = segments.index(current_segment)
-            if index + 1 < len(segments):
-                return segments[index + 1]
-        except ValueError:
-            pass
-        
+        for i, s in enumerate(segments):
+            if s.id == segment.id:
+                return i
+        return -1
+    
+    def get_next_segment(self, video_path: str, current_segment: VideoSegment) -> Optional[VideoSegment]:
+        """获取下一个片段（按 id 查找当前索引）"""
+        segments = self._segments.get(video_path, [])
+        index = self.get_segment_index(video_path, current_segment)
+        if index >= 0 and index + 1 < len(segments):
+            return segments[index + 1]
         return None
     
     def get_previous_segment(self, video_path: str, current_segment: VideoSegment) -> Optional[VideoSegment]:
-        """获取上一个片段
-        
-        Args:
-            video_path: 视频文件路径
-            current_segment: 当前片段
-            
-        Returns:
-            上一个片段，如果没有则返回 None
-        """
+        """获取上一个片段（按 id 查找当前索引）"""
         segments = self._segments.get(video_path, [])
-        
-        try:
-            index = segments.index(current_segment)
-            if index - 1 >= 0:
-                return segments[index - 1]
-        except ValueError:
-            pass
-        
+        index = self.get_segment_index(video_path, current_segment)
+        if index >= 0 and index - 1 >= 0:
+            return segments[index - 1]
         return None
     
     def get_segments_by_tag(self, video_path: str, tag: str) -> list[VideoSegment]:
@@ -279,6 +269,54 @@ class SegmentManager:
             self._save_tags()
             return True
         return False
+    
+    def rename_tag(self, old_name: str, new_name: str,
+                   color: str = None, description: str = None) -> bool:
+        """重命名标签，并同步更新所有引用该标签的片段
+        
+        Args:
+            old_name: 旧标签名
+            new_name: 新标签名
+            color: 新颜色（None 表示沿用旧颜色）
+            description: 新描述（None 表示沿用旧描述）
+            
+        Returns:
+            是否重命名成功
+        """
+        if old_name not in self._tags:
+            return False
+        if old_name == new_name:
+            # 同名只更新 color/description
+            tag = self._tags[old_name]
+            if color is not None:
+                tag.color = color
+            if description is not None:
+                tag.description = description
+            self._save_tags()
+            return True
+        # 若新名已存在，合并（覆盖）
+        old_tag = self._tags[old_name]
+        new_color = color if color is not None else old_tag.color
+        new_desc = description if description is not None else old_tag.description
+        del self._tags[old_name]
+        self._tags[new_name] = Tag(name=new_name, color=new_color, description=new_desc)
+        
+        # 遍历所有片段，替换 tags 列表中的 old_name
+        affected = []
+        for video_path, segments in self._segments.items():
+            changed = False
+            for seg in segments:
+                if old_name in seg.tags:
+                    seg.tags = [new_name if t == old_name else t for t in seg.tags]
+                    changed = True
+            if changed:
+                affected.append(video_path)
+        
+        # 保存受影响的文件 + tags
+        for vp in affected:
+            self._save_file(vp)
+        self._save_tags()
+        return True
     
     def get_tags(self) -> list[Tag]:
         """获取所有标签

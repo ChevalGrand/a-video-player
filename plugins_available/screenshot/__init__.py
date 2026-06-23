@@ -41,7 +41,8 @@ class Plugin(PluginBase):
         
         media = self._api.get_current_media()
         title = os.path.splitext(os.path.basename(media))[0] if media else "unknown"
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        # 加毫秒避免同秒多次截图互相覆盖
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]
         filename = f"{title}_{timestamp}.{fmt}"
         
         filepath = os.path.join(save_dir, filename)

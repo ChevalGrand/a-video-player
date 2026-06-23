@@ -307,7 +307,6 @@ class SegmentDialog(QDialog):
         # 刷新列表
         self._load_segments()
         
-        print(f"[SegmentDialog] 添加片段: {segment.name}")
     
     def _on_edit_segment(self):
         """编辑选中的片段"""
@@ -320,11 +319,9 @@ class SegmentDialog(QDialog):
         item = self._table.item(current_row, 0)
         segment = item.data(Qt.ItemDataRole.UserRole)
         
-        # 找到片段在列表中的索引
-        segments = self._segment_manager.get_segments(self._file_path)
-        try:
-            index = segments.index(segment)
-        except ValueError:
+        # 找到片段在列表中的索引（按 id 查找，避免重复片段错位）
+        index = self._segment_manager.get_segment_index(self._file_path, segment)
+        if index < 0:
             return
         
         # 创建编辑对话框
@@ -336,7 +333,6 @@ class SegmentDialog(QDialog):
                 self._file_path, index, **new_data
             )
             self._load_segments()
-            print(f"[SegmentDialog] 更新片段: {segment.name}")
     
     def _on_delete_segment(self):
         """删除选中的片段"""
@@ -349,11 +345,9 @@ class SegmentDialog(QDialog):
         item = self._table.item(current_row, 0)
         segment = item.data(Qt.ItemDataRole.UserRole)
         
-        # 找到片段在列表中的索引
-        segments = self._segment_manager.get_segments(self._file_path)
-        try:
-            index = segments.index(segment)
-        except ValueError:
+        # 找到片段在列表中的索引（按 id 查找）
+        index = self._segment_manager.get_segment_index(self._file_path, segment)
+        if index < 0:
             return
         
         reply = QMessageBox.question(
@@ -367,7 +361,6 @@ class SegmentDialog(QDialog):
         if reply == QMessageBox.StandardButton.Yes:
             self._segment_manager.remove_segment(self._file_path, index)
             self._load_segments()
-            print(f"[SegmentDialog] 删除片段: {segment.name}")
     
     def _on_goto_segment(self):
         """跳转到选中片段的起点"""
@@ -449,7 +442,6 @@ class SegmentDialog(QDialog):
             if name:
                 self._segment_manager.add_tag(name, color)
                 self._load_tags()
-                print(f"[SegmentDialog] 添加标签: {name}")
     
     def _on_edit_tag(self):
         """编辑标签"""
@@ -466,11 +458,9 @@ class SegmentDialog(QDialog):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             new_name, new_color = dialog.get_data()
             if new_name:
-                # 删除旧标签，添加新标签
-                self._segment_manager.remove_tag(tag_name)
-                self._segment_manager.add_tag(new_name, new_color)
+                # 重命名标签，同步更新引用该标签的片段
+                self._segment_manager.rename_tag(tag_name, new_name, new_color)
                 self._load_tags()
-                print(f"[SegmentDialog] 更新标签: {tag_name} -> {new_name}")
     
     def _on_delete_tag(self):
         """删除标签"""
@@ -490,7 +480,6 @@ class SegmentDialog(QDialog):
         if reply == QMessageBox.StandardButton.Yes:
             self._segment_manager.remove_tag(tag_name)
             self._load_tags()
-            print(f"[SegmentDialog] 删除标签: {tag_name}")
 
 
 class SegmentEditDialog(QDialog):

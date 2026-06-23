@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from uuid import uuid4
 
 
 @dataclass
@@ -13,6 +14,7 @@ class VideoSegment:
     tags: list[str] = field(default_factory=list)   # 标签列表
     color: str = "#FFFFFF" # 标签颜色（用于进度条标记）
     created_at: str = ""   # 创建时间
+    id: str = field(default_factory=lambda: uuid4().hex)  # 唯一标识
     
     def __post_init__(self):
         if not self.created_at:
@@ -35,19 +37,24 @@ class VideoSegment:
             "name": self.name,
             "tags": self.tags,
             "color": self.color,
-            "created_at": self.created_at
+            "created_at": self.created_at,
+            "id": self.id,
         }
     
     @classmethod
     def from_dict(cls, data: dict) -> 'VideoSegment':
-        """从字典创建"""
+        """从字典创建
+        
+        旧数据无 id 字段时自动生成，保证兼容。
+        """
         return cls(
             start_ms=data.get("start_ms", 0),
             end_ms=data.get("end_ms", 0),
             name=data.get("name", ""),
             tags=data.get("tags", []),
             color=data.get("color", "#FFFFFF"),
-            created_at=data.get("created_at", "")
+            created_at=data.get("created_at", ""),
+            id=data.get("id") or uuid4().hex,
         )
 
 

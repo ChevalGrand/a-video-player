@@ -43,6 +43,9 @@ class ProgressSlider(QSlider):
         
         # 计算有效区域
         effective_width = self.width() - slider_length
+        # 控件未布局或极窄时避免除零
+        if effective_width <= 0:
+            return self.value()
         
         # 计算比例（限制在 0-1 范围内）
         ratio = max(0.0, min(1.0, (x - slider_length / 2) / effective_width))

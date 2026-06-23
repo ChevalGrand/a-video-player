@@ -43,6 +43,13 @@ class VideoShortcutDialog(QDialog):
         layout.addWidget(btn_box)
 
     def keyPressEvent(self, event: QKeyEvent):
+        # ESC 取消，不解析为快捷键
+        if event.key() == Qt.Key.Key_Escape:
+            self.reject()
+            return
+        # Return/Enter 忽略，由 OK 按钮处理，避免被解析为快捷键 "Return"
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            return
         if event.key() in (
             Qt.Key.Key_Control, Qt.Key.Key_Shift, Qt.Key.Key_Alt,
             Qt.Key.Key_Meta, Qt.Key.Key_AltGr
