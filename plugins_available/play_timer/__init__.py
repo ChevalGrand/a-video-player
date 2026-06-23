@@ -1,8 +1,11 @@
 """播放计时器插件 - 记录视频播放时间"""
 
 import os
+import sys
 import json
 import time
+import logging
+from pathlib import Path
 from datetime import datetime
 from PyQt6.QtCore import QTimer
 
@@ -10,15 +13,28 @@ from plugins.plugin_base import PluginBase, PluginInfo
 from plugins.plugin_api import PlayerAPI
 from eventbus import EventType
 
+_log = logging.getLogger("plugin.play_timer")
+
+
+def _get_base_dir() -> Path:
+    """获取应用根目录（frozen 与开发模式兼容）"""
+    if getattr(sys, 'frozen', False):
+        return Path(sys.executable).parent
+    return Path(__file__).resolve().parents[2]
+
 
 class Plugin(PluginBase):
-    """播放计时器插件"""
+    """播放计时器插件
+    
+    计时使用 time.monotonic() 避免 NTP 校时/系统时间调整影响。
+    总时长采用显式结算语义：_settle() 把 _elapsed_ms 并入 _total_duration_ms。
+    """
     
     @property
     def info(self) -> PluginInfo:
         return PluginInfo(
             name="play_timer",
-            version="1.0.0",
+            version="1.1.0",
             author="VideoPlayerPro",
             description="播放计时器 - 记录视频播放时间",
         )
@@ -26,7 +42,6 @@ class Plugin(PluginBase):
     def on_load(self, api: PlayerAPI) -> bool:
         """插件加载时调用"""
         self._api = api
-        self._enabled = True
         
         # 注册 OSD 覆盖层（设置对话框自动发现）
         self._api.register_osd_overlay("play_timer", {
@@ -34,23 +49,24 @@ class Plugin(PluginBase):
             "font_size": 18,
             "text_color": "#FFFFFF",
         })
+        self.register_overlay("play_timer")
         
         # 计时器状态
         self._is_timing = False
         self._user_paused = True  # 用户未主动开始或已手动暂停
-        self._last_toggle = 0     # 防抖：上次切换时间
-        self._start_time = 0
-        self._elapsed_ms = 0
+        self._last_toggle = 0.0   # 防抖：上次切换时间（monotonic）
+        self._start_time = 0.0    # 本次计时起点（monotonic）
+        self._elapsed_ms = 0      # 当前会话未结算的累计（毫秒）
         
         # ASS OSD overlay ID
         self._overlay_id = None
         
         # 当前会话
-        self._session_id = datetime.now().strftime("session_%Y%m%d_%H%M%S")
+        self._session_id = datetime.now().strftime("session_%Y%m%d_%H%M%S_%f")
         self._session_videos = []
         
-        # 数据目录
-        self._data_dir = "data/play_timer"
+        # 数据目录（绝对路径，不依赖 CWD）
+        self._data_dir = str(_get_base_dir() / "data" / "play_timer")
         os.makedirs(self._data_dir, exist_ok=True)
         
         # 加载历史数据
@@ -60,48 +76,58 @@ class Plugin(PluginBase):
         # 显示定时器（每秒更新）
         self._display_timer = QTimer()
         self._display_timer.timeout.connect(self._update_display)
-        self._display_timer.start(1000)  # 始终运行，_is_timing 控制是否更新
+        self._display_timer.start(1000)
+        self.register_timer(self._display_timer)
         
         # 订阅事件
         self._api.subscribe(EventType.STATE_CHANGED, self._on_state_changed)
+        self.register_event(EventType.STATE_CHANGED, self._on_state_changed)
         self._api.subscribe(EventType.MEDIA_OPENED, self._on_media_opened)
+        self.register_event(EventType.MEDIA_OPENED, self._on_media_opened)
         self._api.subscribe(EventType.STOP, self._on_stop)
+        self.register_event(EventType.STOP, self._on_stop)
         self._api.subscribe(EventType.CUSTOM, self._on_custom_event)
+        self.register_event(EventType.CUSTOM, self._on_custom_event)
         
-        print("[PlayTimer] 插件已加载")
+        _log.info("plugin loaded")
         return True
     
     def on_unload(self):
         """插件卸载时调用"""
-        self._enabled = False
-        
-        # 停止计时
+        # 停止计时并结算
         if self._is_timing:
             self._pause_timing()
+        # 结算并持久化总时长
+        self._settle()
+        self._save_total()
         
-        # 保存数据
-        self._save_session()
-        
-        # 停止显示
-        if hasattr(self, '_display_timer'):
-            self._display_timer.stop()
-        
-        # 移除 OSD
+        # 移除 OSD（基类对登记的 None 跳过；动态 id 在此清理）
         if self._overlay_id is not None:
-            self._api.remove_ass_osd(self._overlay_id)
-        
-        print("[PlayTimer] 插件已卸载")
+            try:
+                self._api.remove_ass_osd(self._overlay_id)
+            except Exception:
+                pass
+            self._overlay_id = None
     
     def on_enable(self):
         """插件启用时调用"""
-        self._enabled = True
+        if hasattr(self, '_display_timer'):
+            self._display_timer.start(1000)
+        self._update_display()
     
     def on_disable(self):
         """插件禁用时调用"""
-        self._enabled = False
         if self._is_timing:
             self._pause_timing()
-        self._display_timer.stop()
+        if hasattr(self, '_display_timer'):
+            self._display_timer.stop()
+        # 移除 OSD
+        if self._overlay_id is not None:
+            try:
+                self._api.remove_ass_osd(self._overlay_id)
+            except Exception:
+                pass
+            self._overlay_id = None
     
     # === 事件处理 ===
     
@@ -137,50 +163,56 @@ class Plugin(PluginBase):
         """停止事件"""
         self._reset_timing()
     
-    # === 计时控制 ===
+    # === 计时控制（使用 monotonic 时钟） ===
     
     def _start_timing(self):
         """开始/继续计时"""
-        if not self._enabled:
-            return
-        
         if not self._is_timing:
             self._is_timing = True
-            self._start_time = time.time()
+            self._start_time = time.monotonic()
             self._update_display()
-            print(f"[PlayTimer] 开始计时")
+            _log.debug("开始计时")
     
     def _pause_timing(self):
         """暂停计时"""
         if self._is_timing:
             self._is_timing = False
-            elapsed = int((time.time() - self._start_time) * 1000)
+            elapsed = int((time.monotonic() - self._start_time) * 1000)
             self._elapsed_ms += elapsed
-            print(f"[PlayTimer] 暂停计时，累计: {self._format_time(self._elapsed_ms)}")
-            
+            _log.debug("暂停计时，累计: %s", self._format_time(self._elapsed_ms))
             # 保存进度
             self._save_session()
+    
+    def _settle(self):
+        """结算：把 _elapsed_ms 并入 _total_duration_ms，清零 _elapsed_ms
+        
+        确保 total.json 永远等于 _total_duration_ms，
+        _elapsed_ms 永远是"未结算的当前会话"，无歧义。
+        """
+        if self._elapsed_ms > 0:
+            self._total_duration_ms += self._elapsed_ms
+            self._elapsed_ms = 0
     
     def _reset_timing(self):
         """重置计时器"""
         was_timing = self._is_timing
         self._is_timing = False
         
-        # 保存当前会话
-        if self._elapsed_ms > 0 or was_timing:
-            if was_timing:
-                elapsed = int((time.time() - self._start_time) * 1000)
-                self._elapsed_ms += elapsed
+        # 结算当前会话到总时长
+        if was_timing:
+            elapsed = int((time.monotonic() - self._start_time) * 1000)
+            self._elapsed_ms += elapsed
+        if self._elapsed_ms > 0:
             self._save_session()
-            self._total_duration_ms += self._elapsed_ms
+            self._settle()
+            self._save_total()
         
-        # 重置
-        self._elapsed_ms = 0
-        self._start_time = 0
-        self._session_id = datetime.now().strftime("session_%Y%m%d_%H%M%S")
+        # 重置会话
+        self._start_time = 0.0
+        self._session_id = datetime.now().strftime("session_%Y%m%d_%H%M%S_%f")
         self._session_videos = []
         
-        print(f"[PlayTimer] 重置计时器")
+        _log.debug("重置计时器")
         self._update_display()
     
     # === 辅助方法 ===
@@ -193,14 +225,14 @@ class Plugin(PluginBase):
             if current and current in playlist:
                 idx = playlist.index(current)
                 return idx < len(playlist) - 1
-        except:
-            pass
+        except Exception as e:
+            _log.warning("has_next_video: %s", e)
         return False
     
     def _get_elapsed_ms(self) -> int:
         """获取累计时间（毫秒）"""
         if self._is_timing:
-            elapsed = int((time.time() - self._start_time) * 1000)
+            elapsed = int((time.monotonic() - self._start_time) * 1000)
             return self._elapsed_ms + elapsed
         return self._elapsed_ms
     
@@ -221,7 +253,14 @@ class Plugin(PluginBase):
     
     def _update_display(self):
         """更新显示"""
-        if not self._enabled:
+        # 无媒体时不显示 OSD，避免常驻"⏱ 00:00"
+        if not self._api.get_current_media():
+            if self._overlay_id is not None:
+                try:
+                    self._api.remove_ass_osd(self._overlay_id)
+                except Exception:
+                    pass
+                self._overlay_id = None
             return
         
         elapsed = self._get_elapsed_ms()
@@ -255,7 +294,7 @@ class Plugin(PluginBase):
     
     def _toggle_timer(self):
         """切换计时器暂停/继续"""
-        now = time.time()
+        now = time.monotonic()
         if now - self._last_toggle < 0.5:
             return
         self._last_toggle = now
@@ -270,7 +309,7 @@ class Plugin(PluginBase):
         self._api.show_osd(f"⏱ 计时{status}", duration=2000)
     
     def _reset_timer(self):
-        """重置计时器"""
+        """快捷键触发的重置（不清零总时长，只重置当前会话）"""
         was_timing = self._is_timing
         if was_timing:
             self._pause_timing()
@@ -280,7 +319,7 @@ class Plugin(PluginBase):
         self._update_display()
         self._api.show_osd("⏱ 计时清零", duration=2000)
     
-    # === 数据持久化 ===
+    # === 数据持久化（原子写） ===
     
     def _save_session(self):
         """保存当前会话"""
@@ -292,18 +331,14 @@ class Plugin(PluginBase):
                 "videos": self._session_videos.copy()
             }
             
-            # 保存到文件
             filename = f"{self._session_id}.json"
             filepath = os.path.join(self._data_dir, filename)
             
-            with open(filepath, 'w', encoding='utf-8') as f:
-                json.dump(session_data, f, ensure_ascii=False, indent=2)
-            
-            # 更新总时长
-            self._update_total_duration()
-            
+            from core.utils import atomic_write_text
+            content = json.dumps(session_data, ensure_ascii=False, indent=2)
+            atomic_write_text(filepath, content)
         except Exception as e:
-            print(f"[PlayTimer] 保存会话失败: {e}")
+            _log.error("保存会话失败: %s", e)
     
     def _load_history(self):
         """加载历史数据"""
@@ -314,17 +349,18 @@ class Plugin(PluginBase):
                     data = json.load(f)
                     self._total_duration_ms = data.get("total_duration_ms", 0)
         except Exception as e:
-            print(f"[PlayTimer] 加载历史数据失败: {e}")
+            _log.error("加载历史数据失败: %s", e)
     
-    def _update_total_duration(self):
-        """更新总时长"""
+    def _save_total(self):
+        """保存总时长（原子写）"""
         try:
             total_file = os.path.join(self._data_dir, "total.json")
             data = {
-                "total_duration_ms": self._total_duration_ms + self._elapsed_ms,
+                "total_duration_ms": self._total_duration_ms,
                 "last_update": datetime.now().isoformat()
             }
-            with open(total_file, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
+            from core.utils import atomic_write_text
+            content = json.dumps(data, ensure_ascii=False, indent=2)
+            atomic_write_text(total_file, content)
         except Exception as e:
-            print(f"[PlayTimer] 更新总时长失败: {e}")
+            _log.error("保存总时长失败: %s", e)

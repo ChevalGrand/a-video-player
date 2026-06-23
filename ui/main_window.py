@@ -171,32 +171,70 @@ class PlayerAPIImpl(PlayerAPI):
     def emit_event(self, event_type: EventType, data: dict = None) -> None:
         self._event_bus.emit(Event(type=event_type, data=data or {}, source="plugin"))
     
-    def add_menu_item(self, menu_path: str, text: str, callback) -> None:
-        self._window.add_plugin_menu_item(menu_path, text, callback)
+    def add_menu_item(self, menu_path: str, text: str, callback) -> object:
+        return self._window.add_plugin_menu_item(menu_path, text, callback)
     
-    def add_checkable_menu_item(self, menu_path: str, text: str, callback, checked: bool = False) -> None:
+    def add_checkable_menu_item(self, menu_path: str, text: str, callback, checked: bool = False) -> object:
         return self._window.add_plugin_checkable_menu_item(menu_path, text, callback, checked)
     
-    def add_context_menu_item(self, menu_path: str, text: str, callback) -> None:
-        self._window.add_plugin_context_menu_item(menu_path, text, callback)
+    def add_context_menu_item(self, menu_path: str, text: str, callback) -> object:
+        return self._window.add_plugin_context_menu_item(menu_path, text, callback)
     
-    def add_toolbar_button(self, text: str, icon: str = None, callback = None) -> None:
+    def add_toolbar_button(self, text: str, icon: str = None, callback = None) -> object:
         act = QAction(text, self._window._toolbar)
         if icon:
             act.setIcon(QIcon(icon))
         if callback:
             act.triggered.connect(callback)
         self._window._toolbar.addAction(act)
+        return act
+    
+    def remove_action(self, action) -> None:
+        """移除菜单项/工具栏按钮
+        
+        对普通 QAction 从父 widget 移除并 deleteLater；
+        对右键菜单占位 action 调用 remove_plugin_context_menu_item。
+        """
+        try:
+            idx = action.property("_ctx_menu_idx")
+            if idx is not None:
+                self._window.remove_plugin_context_menu_item(action)
+                action.deleteLater()
+                return
+            parent = action.parentWidget() if hasattr(action, 'parentWidget') else None
+            if parent is not None:
+                parent.removeAction(action)
+            else:
+                self._window._toolbar.removeAction(action)
+            action.deleteLater()
+        except Exception:
+            pass
     
     def add_shortcut(self, config_name: str, default_key: str, action: str, 
                      callback: Callable, display_name: str = None) -> None:
         self._window.add_plugin_shortcut(config_name, default_key, action, callback, display_name)
     
+    def remove_shortcut(self, config_name: str) -> None:
+        """移除插件快捷键"""
+        self._window.remove_plugin_shortcut(config_name)
+    
     def add_settings_page(self, title: str, widget_factory) -> None:
         self._window._plugin_settings_pages[title] = widget_factory
     
+    def remove_settings_page(self, title: str) -> None:
+        """移除设置页"""
+        self._window._plugin_settings_pages.pop(title, None)
+    
     def register_osd_overlay(self, name: str, defaults: dict) -> None:
         self._window._osd_overlays[name] = defaults
+    
+    def unregister_osd_overlay(self, name: str) -> None:
+        """注销 OSD 覆盖层配置"""
+        self._window._osd_overlays.pop(name, None)
+    
+    def load_external_subtitle(self, path: str) -> bool:
+        """加载外部字幕文件"""
+        return self._player.load_external_subtitle(path)
     
     def get_osd_overlay_config(self, name: str, key: str, default=None):
         # 优先级: plugin 专属 > 全局 osd.style > default
@@ -793,6 +831,7 @@ class MainWindow(QMainWindow):
         action = QAction(text, self)
         action.triggered.connect(callback)
         current_menu.addAction(action)
+        return action
     
     def add_plugin_checkable_menu_item(self, menu_path: str, text: str, callback, checked: bool = False):
         """添加插件可勾选菜单项
@@ -831,11 +870,19 @@ class MainWindow(QMainWindow):
         return action
     
     def add_plugin_context_menu_item(self, menu_path: str, text: str, callback):
-        """添加插件右键菜单项"""
+        """添加插件右键菜单项
+        
+        返回一个占位 QAction（用于 remove_action 识别），实际右键菜单
+        在弹出时根据 _context_menu_items 动态构建。
+        """
         self._context_menu_items.append((menu_path, text, callback))
+        # 返回占位 action 用于登记/移除
+        action = QAction(text, self)
+        action.setProperty("_ctx_menu_idx", len(self._context_menu_items) - 1)
+        return action
     
     def add_plugin_shortcut(self, config_name: str, default_key: str, action: str, 
-                           callback: Callable, display_name: str = None) -> None:
+                            callback: Callable, display_name: str = None) -> None:
         """添加插件快捷键
         
         Args:
@@ -849,6 +896,19 @@ class MainWindow(QMainWindow):
         # 设置默认值（如果 config 中没有配置）
         if self._config.get(f"shortcuts.{config_name}") is None:
             self._config.set(f"shortcuts.{config_name}", default_key)
+    
+    def remove_plugin_shortcut(self, config_name: str) -> None:
+        """移除插件快捷键"""
+        self._plugin_shortcuts.pop(config_name, None)
+    
+    def remove_plugin_context_menu_item(self, action) -> None:
+        """根据占位 action 移除右键菜单项"""
+        try:
+            idx = action.property("_ctx_menu_idx")
+            if idx is not None and 0 <= idx < len(self._context_menu_items):
+                self._context_menu_items[idx] = None  # 置空，避免索引错位
+        except Exception:
+            pass
 
     # === 视频快捷键 ===
 

@@ -252,6 +252,8 @@ class SegmentDialog(QDialog):
     
     def _load_tags(self):
         """加载标签列表"""
+        self._tag_combo.blockSignals(True)
+        self._filter_combo.blockSignals(True)
         self._tag_combo.clear()
         self._tag_list.clear()
         
@@ -262,11 +264,14 @@ class SegmentDialog(QDialog):
             self._tag_combo.addItem(tag.name)
             self._tag_list.addItem(tag.name)
         
-        # 添加筛选下拉框
+        # 筛选下拉框（修复：原代码误写入 _tag_combo，此处应为 _filter_combo）
         self._filter_combo.clear()
         self._filter_combo.addItem("全部标签")
         for tag in tags:
-            self._tag_combo.addItem(tag.name)
+            self._filter_combo.addItem(tag.name)
+        
+        self._tag_combo.blockSignals(False)
+        self._filter_combo.blockSignals(False)
     
     def _on_set_start_current(self):
         """设置起点为当前播放位置"""

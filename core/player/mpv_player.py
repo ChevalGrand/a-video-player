@@ -37,13 +37,24 @@ def _setup_mpv_path():
 _mpv_path = _setup_mpv_path()
 
 import mpv
+from PyQt6.QtCore import QObject, pyqtSignal
 
 from eventbus import EventBus, Event, EventType
 from core.player.playback_state import PlaybackState, MediaInfo
 
 
-class MPVPlayer:
-    """MPV 播放器封装类"""
+class MPVPlayer(QObject):
+    """MPV 播放器封装类
+    
+    继承 QObject 并通过 pyqtSignal 将 MPV 后台线程的回调
+    marshalling 到主线程执行，避免跨线程操作 Qt 控件。
+    """
+    
+    # MPV 回调线程 -> 主线程的桥接信号
+    _sig_state_changed = pyqtSignal(object)   # PlaybackState
+    _sig_position_changed = pyqtSignal(int)   # time_ms
+    _sig_duration_changed = pyqtSignal(int)   # duration_ms
+    _sig_media_ended = pyqtSignal()
     
     @staticmethod
     def _mpv_log(level: str, prefix: str, text: str):
@@ -61,6 +72,7 @@ class MPVPlayer:
             _log.debug("[mpv/%s] %s", prefix, msg)
     
     def __init__(self):
+        super().__init__()
         self._event_bus = EventBus()
         self._state = PlaybackState.IDLE
         self._media_info = MediaInfo()
@@ -70,12 +82,19 @@ class MPVPlayer:
         self._position = 0
         self._content_loaded = False
         self._pending_seek = None  # 延迟到 loadfile 完成后执行的 seek
+        self._disposed = False
         
         # 视频滤镜状态（MPV 范围 -100 ~ 100，0 = 默认）
         self._brightness = 0
         self._contrast = 0
         self._saturation = 0
         self._hue = 0
+        
+        # 连接桥接信号到主线程槽（QueuedConnection 由 Qt 跨线程自动选择）
+        self._sig_state_changed.connect(self._on_state_changed_main)
+        self._sig_position_changed.connect(self._on_position_changed_main)
+        self._sig_duration_changed.connect(self._on_duration_changed_main)
+        self._sig_media_ended.connect(self._on_media_ended_main)
         
         self._init_mpv()
     
@@ -113,46 +132,39 @@ class MPVPlayer:
             raise Exception(f"Failed to initialize MPV: {e}")
     
     def _register_events(self):
-        """注册 MPV 事件回调"""
+        """注册 MPV 事件回调
+        
+        所有回调运行在 python-mpv 的 MPVEventHandlerThread 线程，
+        此处仅通过 pyqtSignal 将事件投递到主线程，不在回调中
+        直接操作共享状态或调用 EventBus.emit。
+        """
         @self._player.property_observer('pause')
         def pause_observer(name, value):
             _log.debug("pause_observer: value=%s", value)
             if value is None or not self._content_loaded:
                 return
             if value:
-                self._on_state_changed(PlaybackState.PAUSED)
+                self._sig_state_changed.emit(PlaybackState.PAUSED)
             else:
-                self._on_state_changed(PlaybackState.PLAYING)
+                self._sig_state_changed.emit(PlaybackState.PLAYING)
         
         @self._player.property_observer('time-pos')
         def time_observer(name, value):
             if value is not None:
                 time_ms = int(value * 1000)
+                # int 赋值在 GIL 下原子，可接受；
+                # 业务逻辑通过信号投递到主线程
                 self._position = time_ms
-                self._event_bus.emit(Event(
-                    type=EventType.POSITION_CHANGED,
-                    data={"position": time_ms},
-                    source="mpv_player"
-                ))
+                self._sig_position_changed.emit(time_ms)
         
         @self._player.property_observer('duration')
         def duration_observer(name, value):
             if value is not None:
                 duration_ms = int(value * 1000)
+                # 仅做原子字段赋值，业务（pending_seek 等）移到主线程槽
                 self._duration = duration_ms
                 self._media_info.duration = duration_ms
-                
-                # ENDED 恢复后执行延迟 seek
-                if self._pending_seek is not None and duration_ms > 0:
-                    self._player.seek(self._pending_seek / 1000, reference='absolute')
-                    self._pending_seek = None
-                    self._on_state_changed(PlaybackState.PLAYING)
-                
-                self._event_bus.emit(Event(
-                    type=EventType.DURATION_CHANGED,
-                    data={"duration": duration_ms},
-                    source="mpv_player"
-                ))
+                self._sig_duration_changed.emit(duration_ms)
         
         # 监听 end-file 事件（视频播放结束）
         @self._player.event_callback('end-file')
@@ -165,7 +177,8 @@ class MPVPlayer:
                 # reason=b'eof' 表示正常播放结束
                 if reason == b'eof':
                     _log.debug("Normal playback end detected")
-                    self._on_state_changed(PlaybackState.ENDED)
+                    self._sig_state_changed.emit(PlaybackState.ENDED)
+                    self._sig_media_ended.emit()
             except Exception as e:
                 _log.debug("end-file callback error: %s", e)
         
@@ -184,9 +197,63 @@ class MPVPlayer:
             if value is not None:
                 self._media_info.codec = str(value)
     
-    def _on_state_changed(self, state: PlaybackState):
-        """状态变化回调"""
-        _log.debug("_on_state_changed: state=%s, current=%s", state, self._state)
+    # === 主线程槽（由 pyqtSignal 投递，保证在主线程执行） ===
+    
+    def _on_state_changed_main(self, state: PlaybackState):
+        """状态变化槽（主线程）"""
+        if self._disposed:
+            return
+        self._apply_state_changed(state)
+    
+    def _on_position_changed_main(self, time_ms: int):
+        """位置变化槽（主线程）"""
+        if self._disposed:
+            return
+        self._event_bus.emit(Event(
+            type=EventType.POSITION_CHANGED,
+            data={"position": time_ms},
+            source="mpv_player"
+        ))
+    
+    def _on_duration_changed_main(self, duration_ms: int):
+        """时长变化槽（主线程）
+        
+        在主线程处理 pending_seek，消除跨线程竞态。
+        """
+        if self._disposed:
+            return
+        # ENDED 恢复后执行延迟 seek
+        if self._pending_seek is not None and duration_ms > 0:
+            try:
+                self._player.seek(self._pending_seek / 1000, reference='absolute')
+            except Exception as e:
+                _log.error("pending seek: %s", e)
+            self._pending_seek = None
+            self._apply_state_changed(PlaybackState.PLAYING)
+        
+        self._event_bus.emit(Event(
+            type=EventType.DURATION_CHANGED,
+            data={"duration": duration_ms},
+            source="mpv_player"
+        ))
+    
+    def _on_media_ended_main(self):
+        """媒体结束槽（主线程）"""
+        if self._disposed:
+            return
+        _log.debug("Sending MEDIA_ENDED event")
+        self._event_bus.emit(Event(
+            type=EventType.MEDIA_ENDED,
+            source="mpv_player"
+        ))
+    
+    def _apply_state_changed(self, state: PlaybackState):
+        """实际的状态变更逻辑（主线程调用）
+        
+        由主线程方法（play/pause/open/stop）和主线程槽共同复用，
+        由于都在主线程，无需锁。
+        """
+        _log.debug("_apply_state_changed: state=%s, current=%s", state, self._state)
         if self._state == state:
             return
         self._state = state
@@ -197,13 +264,16 @@ class MPVPlayer:
             data={"state": state},
             source="mpv_player"
         ))
+    
+    def _on_state_changed(self, state: PlaybackState):
+        """状态变化入口（主线程直接调用，向后兼容）
         
-        if state == PlaybackState.ENDED:
-            _log.debug("Sending MEDIA_ENDED event")
-            self._event_bus.emit(Event(
-                type=EventType.MEDIA_ENDED,
-                source="mpv_player"
-            ))
+        主线程代码（play/pause 等）仍可直接调用此方法，
+        等价于 _apply_state_changed。
+        """
+        if self._disposed:
+            return
+        self._apply_state_changed(state)
     
     def set_hwnd(self, hwnd):
         """设置视频输出窗口句柄"""
@@ -473,6 +543,27 @@ class MPVPlayer:
         except Exception as e:
             _log.error("set_subtitle_visibility: %s", e)
     
+    def load_external_subtitle(self, path: str) -> bool:
+        """加载外部字幕文件
+        
+        使用 MPV 的 sub-add 命令加载并自动显示外部字幕。
+        
+        Args:
+            path: 字幕文件路径
+            
+        Returns:
+            是否加载成功
+        """
+        try:
+            import os
+            title = os.path.basename(path)
+            self._player.command("sub-add", path, "auto", title)
+            _log.info("Loaded external subtitle: %s", title)
+            return True
+        except Exception as e:
+            _log.error("load_external_subtitle: %s", e)
+            return False
+    
     # === 视频滤镜 ===
     
     def set_brightness(self, value: float):
@@ -565,6 +656,7 @@ class MPVPlayer:
     
     def release(self):
         """释放资源"""
+        self._disposed = True
         try:
             self._player.terminate()
         except Exception as e:

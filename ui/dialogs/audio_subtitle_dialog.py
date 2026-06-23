@@ -119,10 +119,31 @@ class AudioSubtitleDialog(QDialog):
                 self._update_info()
     
     def _on_subtitle_changed(self, index: int):
-        """字幕轨道变化"""
+        """字幕轨道变化
+        
+        "无字幕"项 data=-1：关闭字幕可见性；
+        其他项：设置字幕轨道并确保可见。
+        """
+        if index < 0:
+            return
         track_id = self._subtitle_combo.currentData()
-        if track_id is not None and track_id >= 0:
+        if track_id is None:
+            return
+        
+        if track_id < 0:
+            # "无字幕"：关闭字幕可见性
+            self._api.set_subtitle_visibility(False)
+            self._subtitle_visible.blockSignals(True)
+            self._subtitle_visible.setChecked(False)
+            self._subtitle_visible.blockSignals(False)
+        else:
+            # 选择具体字幕轨：设置轨道并确保可见
             self._api.set_subtitle_track(track_id)
+            self._api.set_subtitle_visibility(True)
+            self._subtitle_visible.blockSignals(True)
+            self._subtitle_visible.setChecked(True)
+            self._subtitle_visible.blockSignals(False)
+        
         self._update_info()
     
     def _on_subtitle_visibility_changed(self, checked: bool):

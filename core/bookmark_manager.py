@@ -6,6 +6,14 @@ from pathlib import Path
 from dataclasses import dataclass, asdict
 from datetime import datetime
 
+from core.logger import get_logger
+from core.utils import atomic_write_text, safe_path_hash
+
+_log = get_logger("bookmark")
+
+# Bookmark 构造函数接受的字段集合，用于过滤加载时的多余字段
+_BOOKMARK_FIELDS = {"position_ms", "name", "category", "created_at"}
+
 
 @dataclass
 class Bookmark:
@@ -135,13 +143,24 @@ class BookmarkManager:
         return f"书签 {minutes:02d}:{seconds:02d}"
     
     def _get_file_path(self, video_path: str) -> Path:
-        """获取书签文件路径"""
-        # 使用视频文件名作为书签文件名
-        filename = Path(video_path).stem + ".json"
+        """获取书签文件路径
+        
+        使用 stem + 路径哈希作为文件名，避免不同目录下
+        同名视频的书签文件互相覆盖。
+        """
+        stem = Path(video_path).stem
+        h = safe_path_hash(video_path)
+        filename = f"{stem}_{h}.json"
         return Path(self._data_dir) / filename
     
+    @staticmethod
+    def _parse_bookmark(b: dict) -> Bookmark:
+        """从 dict 构造 Bookmark，过滤未知字段并补默认值"""
+        clean = {k: v for k, v in b.items() if k in _BOOKMARK_FIELDS}
+        return Bookmark(**clean)
+    
     def _save_file(self, video_path: str):
-        """保存书签到文件"""
+        """保存书签到文件（原子写）"""
         file_path = self._get_file_path(video_path)
         bookmarks = self._bookmarks.get(video_path, [])
         
@@ -152,10 +171,22 @@ class BookmarkManager:
         }
         
         try:
-            with open(file_path, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
+            content = json.dumps(data, ensure_ascii=False, indent=2)
+            atomic_write_text(file_path, content)
+            # 迁移：删除可能存在的旧格式（仅 stem 命名）文件
+            self._cleanup_legacy_file(video_path, file_path)
         except Exception as e:
-            print(f"[BookmarkManager] 保存失败: {e}")
+            _log.error("保存失败: %s", e)
+    
+    def _cleanup_legacy_file(self, video_path: str, new_path: Path):
+        """删除旧格式书签文件（仅按 stem 命名，无哈希后缀）"""
+        try:
+            legacy = Path(self._data_dir) / f"{Path(video_path).stem}.json"
+            if legacy.exists() and legacy.resolve() != new_path.resolve():
+                legacy.unlink()
+                _log.info("迁移旧格式书签文件: %s", legacy.name)
+        except Exception as e:
+            _log.debug("清理旧文件失败: %s", e)
     
     def _load_file(self, video_path: str):
         """从文件加载书签"""
@@ -170,7 +201,10 @@ class BookmarkManager:
             
             bookmarks = []
             for b in data.get("bookmarks", []):
-                bookmarks.append(Bookmark(**b))
+                try:
+                    bookmarks.append(self._parse_bookmark(b))
+                except Exception as e:
+                    _log.warning("跳过损坏的书签项: %s", e)
             
             self._bookmarks[video_path] = bookmarks
             
@@ -180,7 +214,7 @@ class BookmarkManager:
                     self._categories.append(cat)
                     
         except Exception as e:
-            print(f"[BookmarkManager] 加载失败: {e}")
+            _log.error("加载失败: %s", e)
     
     def _load_all(self):
         """加载所有书签文件"""
@@ -192,9 +226,14 @@ class BookmarkManager:
                     
                     video_path = data.get("video_path", "")
                     if video_path:
-                        bookmarks = [Bookmark(**b) for b in data.get("bookmarks", [])]
+                        bookmarks = []
+                        for b in data.get("bookmarks", []):
+                            try:
+                                bookmarks.append(self._parse_bookmark(b))
+                            except Exception as e:
+                                _log.warning("跳过 %s 中损坏的书签项: %s", file_path.name, e)
                         self._bookmarks[video_path] = bookmarks
                 except Exception as e:
-                    print(f"[BookmarkManager] 加载文件失败 {file_path}: {e}")
+                    _log.error("加载文件失败 %s: %s", file_path, e)
         except Exception as e:
-            print(f"[BookmarkManager] 加载目录失败: {e}")
+            _log.error("加载目录失败: %s", e)

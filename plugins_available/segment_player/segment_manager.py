@@ -6,7 +6,11 @@ from pathlib import Path
 from typing import Optional
 from dataclasses import asdict
 
+from core.logger import get_logger
+from core.utils import atomic_write_text, safe_path_hash
 from .data_models import VideoSegment, Tag
+
+_log = get_logger("segment")
 
 
 class SegmentManager:
@@ -366,13 +370,18 @@ class SegmentManager:
         return f"{minutes:02d}:{seconds:02d}"
     
     def _get_file_path(self, video_path: str) -> Path:
-        """获取片段文件路径"""
-        # 使用视频文件名作为片段文件名
-        filename = Path(video_path).stem + ".json"
+        """获取片段文件路径
+        
+        使用 stem + 路径哈希作为文件名，避免不同目录下
+        同名视频的片段文件互相覆盖。
+        """
+        stem = Path(video_path).stem
+        h = safe_path_hash(video_path)
+        filename = f"{stem}_{h}.json"
         return Path(self._data_dir) / filename
     
     def _save_file(self, video_path: str):
-        """保存片段到文件"""
+        """保存片段到文件（原子写）"""
         file_path = self._get_file_path(video_path)
         segments = self._segments.get(video_path, [])
         
@@ -383,10 +392,22 @@ class SegmentManager:
         }
         
         try:
-            with open(file_path, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
+            content = json.dumps(data, ensure_ascii=False, indent=2)
+            atomic_write_text(file_path, content)
+            # 迁移：删除可能存在的旧格式（仅 stem 命名）文件
+            self._cleanup_legacy_file(video_path, file_path)
         except Exception as e:
-            print(f"[SegmentManager] 保存失败: {e}")
+            _log.error("保存失败: %s", e)
+    
+    def _cleanup_legacy_file(self, video_path: str, new_path: Path):
+        """删除旧格式片段文件（仅按 stem 命名，无哈希后缀）"""
+        try:
+            legacy = Path(self._data_dir) / f"{Path(video_path).stem}.json"
+            if legacy.exists() and legacy.resolve() != new_path.resolve():
+                legacy.unlink()
+                _log.info("迁移旧格式片段文件: %s", legacy.name)
+        except Exception as e:
+            _log.debug("清理旧文件失败: %s", e)
     
     def _load_file(self, video_path: str):
         """从文件加载片段"""
@@ -401,17 +422,23 @@ class SegmentManager:
             
             segments = []
             for s in data.get("segments", []):
-                segments.append(VideoSegment.from_dict(s))
+                try:
+                    segments.append(VideoSegment.from_dict(s))
+                except Exception as e:
+                    _log.warning("跳过损坏的片段项: %s", e)
             
             self._segments[video_path] = segments
             
             # 加载标签
             for t in data.get("tags", []):
-                tag = Tag.from_dict(t)
-                self._tags[tag.name] = tag
+                try:
+                    tag = Tag.from_dict(t)
+                    self._tags[tag.name] = tag
+                except Exception as e:
+                    _log.warning("跳过损坏的标签项: %s", e)
                     
         except Exception as e:
-            print(f"[SegmentManager] 加载失败: {e}")
+            _log.error("加载失败: %s", e)
     
     def _load_all(self):
         """加载所有片段文件"""
@@ -423,17 +450,25 @@ class SegmentManager:
                     
                     video_path = data.get("video_path", "")
                     if video_path:
-                        segments = [VideoSegment.from_dict(s) for s in data.get("segments", [])]
+                        segments = []
+                        for s in data.get("segments", []):
+                            try:
+                                segments.append(VideoSegment.from_dict(s))
+                            except Exception as e:
+                                _log.warning("跳过 %s 中损坏的片段项: %s", file_path.name, e)
                         self._segments[video_path] = segments
                         
                         # 加载标签
                         for t in data.get("tags", []):
-                            tag = Tag.from_dict(t)
-                            self._tags[tag.name] = tag
+                            try:
+                                tag = Tag.from_dict(t)
+                                self._tags[tag.name] = tag
+                            except Exception as e:
+                                _log.warning("跳过 %s 中损坏的标签项: %s", file_path.name, e)
                 except Exception as e:
-                    print(f"[SegmentManager] 加载文件失败 {file_path}: {e}")
+                    _log.error("加载文件失败 %s: %s", file_path, e)
         except Exception as e:
-            print(f"[SegmentManager] 加载目录失败: {e}")
+            _log.error("加载目录失败: %s", e)
     
     def _save_tags(self):
         """保存标签到所有文件"""

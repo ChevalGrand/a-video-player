@@ -23,7 +23,8 @@ class Plugin(PluginBase):
     def on_load(self, api: PlayerAPI) -> bool:
         self._api = api
         
-        api.add_menu_item("tools", "截图", self._take_screenshot)
+        act = api.add_menu_item("tools", "截图", self._take_screenshot)
+        self.register_action(act)
         
         return True
     

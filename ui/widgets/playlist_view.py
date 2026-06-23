@@ -10,6 +10,57 @@ from PyQt6.QtGui import QAction
 from core.playlist import get_playlist_manager
 
 
+class _DraggableListWidget(QListWidget):
+    """支持内部拖拽排序的 QListWidget
+    
+    原生 InternalMove 模式仅视觉重排，不会通知父组件同步模型。
+    此子类在 dropEvent 中计算 from/to 并发射 rows_moved 信号，
+    由 PlaylistView 同步 PlaylistManager。
+    """
+    
+    rows_moved = pyqtSignal(int, int)  # from_row, to_row
+    
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        self.setDefaultDropAction(Qt.DropAction.MoveAction)
+    
+    def dropEvent(self, event):
+        if event.source() is not self:
+            # 非内部拖放，交由父组件处理（外部文件拖入）
+            event.ignore()
+            return
+        
+        from_row = self.currentRow()
+        if from_row < 0:
+            event.ignore()
+            return
+        
+        # 计算目标行（基于鼠标位置）
+        drop_row = self.indexAt(event.position().toPoint()).row()
+        if drop_row < 0:
+            drop_row = self.count() - 1
+        
+        # 不允许拖到自己
+        if from_row == drop_row:
+            event.ignore()
+            return
+        
+        # 让 Qt 完成视觉移动
+        super().dropEvent(event)
+        
+        # 计算移动后的实际新行：
+        # Qt InternalMove 把 from 行移到 drop_row 之前。
+        # 若 from < drop_row，因 from 已被移除，实际新行 = drop_row - 1
+        # 若 from > drop_row，实际新行 = drop_row
+        new_row = drop_row - 1 if from_row < drop_row else drop_row
+        
+        # 同步模型（PlaylistModel.move 的 to 语义为 pop from 后 insert to，
+        # 即 to 是目标位置；此处 new_row 即为目标位置，与 model 一致）
+        self.rows_moved.emit(from_row, new_row)
+
+
 class PlaylistView(QWidget):
     """播放列表视图"""
     
@@ -81,8 +132,8 @@ class PlaylistView(QWidget):
         btn_layout.addWidget(self._btn_move_down)
         layout.addLayout(btn_layout)
         
-        # 播放列表
-        self._list_widget = QListWidget()
+        # 播放列表（使用支持内部拖拽同步的子类）
+        self._list_widget = _DraggableListWidget(self)
         self._list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self._list_widget.setAlternatingRowColors(True)
         self._list_widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -102,30 +153,31 @@ class PlaylistView(QWidget):
         self._btn_move_up.clicked.connect(self._on_move_up)
         self._btn_move_down.clicked.connect(self._on_move_down)
         self._list_widget.itemDoubleClicked.connect(self._on_item_double_clicked)
+        # 内部拖拽同步模型
+        self._list_widget.rows_moved.connect(self._on_rows_moved)
     
     def _setup_drag_drop(self):
-        """设置拖放"""
-        self._list_widget.setAcceptDrops(True)
-        self._list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
+        """设置外部文件拖入支持（父 widget 接收外部拖放）"""
         self.setAcceptDrops(True)
     
+    def _on_rows_moved(self, from_row: int, to_row: int):
+        """内部拖拽排序后同步模型"""
+        self._playlist_manager.move(from_row, to_row)
+        self.refresh()
+        # 恢复选中行到新位置
+        if 0 <= to_row < self._list_widget.count():
+            self._list_widget.setCurrentRow(to_row)
+    
     def dragEnterEvent(self, event):
-        """拖入事件"""
-        if event.mimeData().hasUrls():
+        """拖入事件（仅接受外部文件拖入）"""
+        if event.mimeData().hasUrls() and event.source() is not self._list_widget:
             event.acceptProposedAction()
     
     def dropEvent(self, event):
-        """放下事件"""
-        # 内部拖放（调整顺序）
-        if event.source() == self._list_widget:
-            from_row = self._list_widget.currentRow()
-            drop_row = self._list_widget.indexAt(event.position().toPoint()).row()
-            if drop_row < 0:
-                drop_row = self._list_widget.count() - 1
-            super().dropEvent(event)
-            # 同步 PlaylistModel
-            if from_row >= 0 and from_row != drop_row:
-                self._playlist_manager.move(from_row, drop_row)
+        """放下事件（仅处理外部文件拖入）"""
+        if event.source() is self._list_widget:
+            # 内部拖放由 _DraggableListWidget 处理
+            event.ignore()
             return
         
         # 外部文件拖入

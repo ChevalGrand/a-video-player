@@ -106,21 +106,45 @@ class BookmarkDialog(QDialog):
         layout.addLayout(close_layout)
     
     def _load_bookmarks(self, category: str = None):
-        """加载书签列表"""
+        """加载书签列表
+        
+        UserRole 存储书签身份元组 (position_ms, created_at)，
+        用于在全量列表中唯一定位书签，避免分类过滤后
+        下标错位导致删错书签。
+        """
         self._bookmark_list.clear()
         
         bookmarks = self._bookmark_manager.get_bookmarks(self._file_path, category)
         
-        for i, bookmark in enumerate(bookmarks):
+        for bookmark in bookmarks:
             time_str = self._format_time(bookmark.position_ms)
             name = bookmark.name or time_str
             category = bookmark.category
             
             item_text = f"[{category}] {name} - {time_str}"
             item = QListWidgetItem(item_text)
-            item.setData(Qt.ItemDataRole.UserRole, i)
+            # 身份元组：position_ms + created_at 组合保证唯一
+            item.setData(Qt.ItemDataRole.UserRole, (bookmark.position_ms, bookmark.created_at))
             
             self._bookmark_list.addItem(item)
+    
+    def _find_full_index(self, identity) -> int:
+        """根据身份元组在全量书签列表中查找索引
+        
+        Args:
+            identity: (position_ms, created_at) 元组
+            
+        Returns:
+            全量列表中的索引，未找到返回 -1
+        """
+        if identity is None:
+            return -1
+        target_pos, target_created = identity
+        bookmarks = self._bookmark_manager.get_bookmarks(self._file_path)
+        for i, b in enumerate(bookmarks):
+            if b.position_ms == target_pos and b.created_at == target_created:
+                return i
+        return -1
     
     def _on_filter_changed(self, text: str):
         """分类过滤变化"""
@@ -141,8 +165,6 @@ class BookmarkDialog(QDialog):
         
         self._name_input.clear()
         self._load_bookmarks()
-        
-        print(f"[Bookmark] 添加书签: {bookmark.name} @ {bookmark.position_ms}ms")
     
     def _on_goto(self):
         """跳转到选中的书签"""
@@ -150,12 +172,12 @@ class BookmarkDialog(QDialog):
         if current_item is None:
             return
         
-        index = current_item.data(Qt.ItemDataRole.UserRole)
-        bookmarks = self._bookmark_manager.get_bookmarks(self._file_path)
+        identity = current_item.data(Qt.ItemDataRole.UserRole)
+        index = self._find_full_index(identity)
         
-        if 0 <= index < len(bookmarks):
-            bookmark = bookmarks[index]
-            self.bookmark_selected.emit(bookmark.position_ms)
+        if index >= 0:
+            bookmarks = self._bookmark_manager.get_bookmarks(self._file_path)
+            self.bookmark_selected.emit(bookmarks[index].position_ms)
     
     def _on_delete(self):
         """删除选中的书签"""
@@ -163,7 +185,12 @@ class BookmarkDialog(QDialog):
         if current_item is None:
             return
         
-        index = current_item.data(Qt.ItemDataRole.UserRole)
+        identity = current_item.data(Qt.ItemDataRole.UserRole)
+        index = self._find_full_index(identity)
+        
+        if index < 0:
+            QMessageBox.warning(self, "错误", "未找到该书签，可能已被修改。")
+            return
         
         reply = QMessageBox.question(
             self,
@@ -179,9 +206,9 @@ class BookmarkDialog(QDialog):
     
     def _on_item_double_clicked(self, item: QListWidgetItem):
         """双击书签"""
-        index = item.data(Qt.ItemDataRole.UserRole)
-        bookmarks = self._bookmark_manager.get_bookmarks(self._file_path)
+        identity = item.data(Qt.ItemDataRole.UserRole)
+        index = self._find_full_index(identity)
         
-        if 0 <= index < len(bookmarks):
-            bookmark = bookmarks[index]
-            self.bookmark_selected.emit(bookmark.position_ms)
+        if index >= 0:
+            bookmarks = self._bookmark_manager.get_bookmarks(self._file_path)
+            self.bookmark_selected.emit(bookmarks[index].position_ms)

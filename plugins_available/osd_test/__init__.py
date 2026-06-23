@@ -1,10 +1,12 @@
 """OSD 样式测试插件 - 测试 ASS OSD 的各种样式"""
 
-import time
+import logging
 from PyQt6.QtCore import QTimer
 
 from plugins.plugin_base import PluginBase, PluginInfo
 from plugins.plugin_api import PlayerAPI
+
+_log = logging.getLogger("plugin.osd_test")
 
 
 class Plugin(PluginBase):
@@ -22,27 +24,25 @@ class Plugin(PluginBase):
     def on_load(self, api: PlayerAPI) -> bool:
         """插件加载时调用"""
         self._api = api
-        self._enabled = True
         self._overlay_ids = []
         
         # 添加菜单项
-        api.add_menu_item("tools", "OSD 样式测试", self._run_tests)
+        act = api.add_menu_item("tools", "OSD 样式测试", self._run_tests)
+        self.register_action(act)
         
-        print("[OSDTest] 插件已加载")
+        _log.info("plugin loaded")
         return True
     
     def on_unload(self):
         """插件卸载时调用"""
-        self._enabled = False
         self._clear_all_osd()
-        print("[OSDTest] 插件已卸载")
     
     def _clear_all_osd(self):
         """清除所有 OSD"""
         for oid in self._overlay_ids:
             try:
                 self._api.remove_ass_osd(oid)
-            except:
+            except Exception:
                 pass
         self._overlay_ids = []
     
@@ -63,7 +63,7 @@ class Plugin(PluginBase):
         """运行所有测试"""
         self._clear_all_osd()
         
-        print("[OSDTest] 开始测试...")
+        _log.info("starting tests...")
         
         # 测试 1: 基础样式
         self._test_basic_styles()
@@ -77,11 +77,11 @@ class Plugin(PluginBase):
         # 测试 4: 多行文本
         self._test_multiline()
         
-        print("[OSDTest] 测试完成")
+        _log.info("tests completed")
     
     def _test_basic_styles(self):
         """测试基础样式"""
-        print("[OSDTest] 测试基础样式...")
+        _log.info("testing basic styles...")
         
         # 1.1 字体测试 - Arial
         self._add_osd(
@@ -131,7 +131,7 @@ class Plugin(PluginBase):
     
     def _test_advanced_styles(self):
         """测试高级样式"""
-        print("[OSDTest] 测试高级样式...")
+        _log.info("testing advanced styles...")
         
         # 注意：当前 API 不支持所有 ASS 样式
         # 这里测试基本的颜色和大小
@@ -167,7 +167,7 @@ class Plugin(PluginBase):
     
     def _test_positions(self):
         """测试位置"""
-        print("[OSDTest] 测试位置...")
+        _log.info("testing positions...")
         
         # 3.1 四个角落
         self._add_osd(
@@ -200,7 +200,7 @@ class Plugin(PluginBase):
     
     def _test_multiline(self):
         """测试多行文本"""
-        print("[OSDTest] 测试多行文本...")
+        _log.info("testing multiline...")
         
         # 4.1 多行文本
         self._add_osd(

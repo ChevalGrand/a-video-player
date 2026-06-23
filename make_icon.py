@@ -7,5 +7,5 @@ logo_path = os.path.join(base_dir, 'icon.png')
 ico_path = os.path.join(base_dir, 'resources', 'app.ico')
 
 os.makedirs(os.path.dirname(ico_path), exist_ok=True)
-Image.open(logo_path).save(ico_path, format='ICO', sizes=[(16,16),(32,32),(48,48),(256,256)])
+Image.open(logo_path).save(ico_path, format='ICO', sizes=[(256,256)])
 print(f"Icon saved: {ico_path}")

@@ -15,10 +15,10 @@ seek_step_ms = 5000
 long_seek_step_ms = 30000
 
 [player.last_state]
-volume = 80
+volume = 69
 speed = 1.0
-file_path = "F:/新建文件夹/我睡觉前的精神状态.mp4"
-position = 8550
+file_path = "F:/4K60_S+_011_002_converted.mp4"
+position = 3100
 playlist_path = "F:/Document/python1/video_player_pro/plist1.json"
 
 [player.video_filters]
@@ -29,7 +29,7 @@ hue = 0.0
 
 [playlist]
 auto_play_next = true
-loop_mode = "single"
+loop_mode = "all"
 shuffle = false
 save_history = true
 max_history = 100
@@ -131,11 +131,13 @@ text_color = "#5555ff"
 background_color = "rgba(0, 0, 0, 150)"
 bold = false
 
+[video_shortcuts]
+
 [recent]
 files = [
-    "F:/新建文件夹/我睡觉前的精神状态.mp4",
-    "F:/新建文件夹/202604131050.mp4",
     "F:/4K60_S+_011_002_converted.mp4",
+    "F:/新建文件夹/202604131050.mp4",
+    "F:/新建文件夹/我睡觉前的精神状态.mp4",
 ]
 max_count = 20
 

@@ -234,12 +234,16 @@ class PlayerAPI(ABC):
     # === UI 扩展 ===
     
     @abstractmethod
-    def add_menu_item(self, menu_path: str, text: str, callback: Callable) -> None:
-        """添加菜单项"""
+    def add_menu_item(self, menu_path: str, text: str, callback: Callable) -> object:
+        """添加菜单项
+        
+        Returns:
+            QAction 对象，用于后续 remove_action
+        """
         ...
     
     @abstractmethod
-    def add_checkable_menu_item(self, menu_path: str, text: str, callback: Callable, checked: bool = False) -> None:
+    def add_checkable_menu_item(self, menu_path: str, text: str, callback: Callable, checked: bool = False) -> object:
         """添加可勾选菜单项
         
         Args:
@@ -247,17 +251,33 @@ class PlayerAPI(ABC):
             text: 菜单项文本
             callback: 点击回调，接收 checked: bool 参数
             checked: 初始勾选状态
+            
+        Returns:
+            QAction 对象
         """
         ...
     
     @abstractmethod
-    def add_context_menu_item(self, menu_path: str, text: str, callback: Callable) -> None:
-        """添加右键菜单项"""
+    def add_context_menu_item(self, menu_path: str, text: str, callback: Callable) -> object:
+        """添加右键菜单项
+        
+        Returns:
+            QAction 对象
+        """
         ...
     
     @abstractmethod
-    def add_toolbar_button(self, text: str, icon: str = None, callback: Callable = None) -> None:
-        """添加工具栏按钮"""
+    def add_toolbar_button(self, text: str, icon: str = None, callback: Callable = None) -> object:
+        """添加工具栏按钮
+        
+        Returns:
+            QAction 对象
+        """
+        ...
+    
+    @abstractmethod
+    def remove_action(self, action) -> None:
+        """移除菜单项/工具栏按钮（QAction）"""
         ...
     
     @abstractmethod
@@ -275,8 +295,18 @@ class PlayerAPI(ABC):
         ...
     
     @abstractmethod
+    def remove_shortcut(self, config_name: str) -> None:
+        """移除插件快捷键"""
+        ...
+    
+    @abstractmethod
     def add_settings_page(self, title: str, widget_factory: Callable) -> None:
         """添加设置页面"""
+        ...
+    
+    @abstractmethod
+    def remove_settings_page(self, title: str) -> None:
+        """移除设置页面"""
         ...
     
     @abstractmethod
@@ -420,6 +450,23 @@ class PlayerAPI(ABC):
         Args:
             name: 覆盖层名称（如 "system_time"）
             defaults: 默认配置字典
+        """
+        ...
+    
+    @abstractmethod
+    def unregister_osd_overlay(self, name: str) -> None:
+        """注销 OSD 覆盖层配置"""
+        ...
+    
+    @abstractmethod
+    def load_external_subtitle(self, path: str) -> bool:
+        """加载外部字幕文件
+        
+        Args:
+            path: 字幕文件路径
+            
+        Returns:
+            是否加载成功
         """
         ...
     

@@ -3,6 +3,7 @@
 import importlib.util
 from pathlib import Path
 from typing import Optional
+import logging
 
 try:
     import tomllib
@@ -15,6 +16,8 @@ except ImportError:
 from plugins.plugin_base import PluginBase, PluginInfo
 from plugins.plugin_api import PlayerAPI
 from eventbus import EventBus, Event, EventType
+
+_log = logging.getLogger("plugin")
 
 
 class PluginManager:
@@ -75,13 +78,14 @@ class PluginManager:
                             info = self._load_plugin_info(plugin_toml)
                             discovered.append(info)
                         except Exception as e:
-                            print(f"Failed to load plugin info from {plugin_toml}: {e}")
+                            _log.warning("Failed to load plugin info from %s: %s", plugin_toml, e)
         
         return discovered
     
     def _load_plugin_info(self, toml_path: Path) -> PluginInfo:
         """从 plugin.toml 加载插件信息"""
         if not tomllib:
+            _log.warning("tomllib not available, using minimal plugin info")
             return PluginInfo(name=toml_path.parent.name, version="0.0.1")
             
         with open(toml_path, "rb") as f:
@@ -106,12 +110,12 @@ class PluginManager:
             return True
         
         if not self._api:
-            print("Plugin API not set")
+            _log.warning("Plugin API not set")
             return False
         
         plugin_dir = self._find_plugin_dir(plugin_name)
         if not plugin_dir:
-            print(f"Plugin not found: {plugin_name}")
+            _log.warning("Plugin not found: %s", plugin_name)
             return False
         
         try:
@@ -128,11 +132,12 @@ class PluginManager:
             
             plugin_class = getattr(module, "Plugin", None)
             if not plugin_class or not issubclass(plugin_class, PluginBase):
-                print(f"Invalid plugin: {plugin_name}")
+                _log.warning("Invalid plugin: %s", plugin_name)
                 return False
             
             plugin = plugin_class()
-            if plugin.on_load(self._api):
+            # 使用模板方法 load()，统一管理生命周期
+            if plugin.load(self._api):
                 self._plugins[plugin_name] = plugin
                 self._enabled[plugin_name] = True
                 
@@ -142,25 +147,21 @@ class PluginManager:
                     source="plugin_manager"
                 ))
                 
-                print(f"Plugin loaded: {plugin_name} v{plugin.info.version}")
+                _log.info("Plugin loaded: %s v%s", plugin_name, plugin.info.version)
                 return True
             else:
-                print(f"Plugin load failed: {plugin_name}")
+                _log.warning("Plugin load failed: %s", plugin_name)
                 return False
                 
         except Exception as e:
-            print(f"Error loading plugin {plugin_name}: {e}")
-            import traceback
-            traceback.print_exc()
+            _log.exception("Error loading plugin %s: %s", plugin_name, e)
             return False
     
     def unload_plugin(self, plugin_name: str):
         """卸载指定插件"""
         if plugin_name in self._plugins:
-            try:
-                self._plugins[plugin_name].on_unload()
-            except Exception as e:
-                print(f"Error unloading plugin {plugin_name}: {e}")
+            # 使用模板方法 unload()，统一撤销登记资源
+            self._plugins[plugin_name].unload()
             
             del self._plugins[plugin_name]
             del self._enabled[plugin_name]
@@ -175,18 +176,18 @@ class PluginManager:
         """启用插件"""
         if plugin_name in self._plugins:
             try:
-                self._plugins[plugin_name].on_enable()
+                self._plugins[plugin_name].enable()
             except Exception as e:
-                print(f"Error enabling plugin {plugin_name}: {e}")
+                _log.error("Error enabling plugin %s: %s", plugin_name, e)
             self._enabled[plugin_name] = True
     
     def disable_plugin(self, plugin_name: str):
         """禁用插件"""
         if plugin_name in self._plugins:
             try:
-                self._plugins[plugin_name].on_disable()
+                self._plugins[plugin_name].disable()
             except Exception as e:
-                print(f"Error disabling plugin {plugin_name}: {e}")
+                _log.error("Error disabling plugin %s: %s", plugin_name, e)
             self._enabled[plugin_name] = False
     
     def _find_plugin_dir(self, plugin_name: str) -> Optional[Path]:
@@ -226,3 +227,4 @@ def get_plugin_manager() -> PluginManager:
     if _plugin_manager is None:
         _plugin_manager = PluginManager()
     return _plugin_manager
+

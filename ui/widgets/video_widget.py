@@ -35,6 +35,8 @@ class VideoWidget(QWidget):
         self._overlay.right_clicked.connect(self.right_clicked.emit)
         self._overlay.wheel_scrolled.connect(self.wheel_scrolled.emit)
         self._overlay.left_clicked.connect(self.left_clicked.emit)
+        # 转发双击（overlay 接管 press，必须显式转发双击）
+        self._overlay.double_clicked.connect(self.double_clicked.emit)
     
     def resizeEvent(self, event):
         """窗口大小变化时调整叠加层大小"""

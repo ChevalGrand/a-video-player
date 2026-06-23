@@ -1,6 +1,9 @@
 """视频片段管理插件 - 存储和播放视频的特定片段"""
 
 import os
+import sys
+import logging
+from pathlib import Path
 from PyQt6.QtCore import QTimer, QMetaObject, Qt, Q_ARG
 
 from plugins.plugin_base import PluginBase, PluginInfo
@@ -9,6 +12,14 @@ from eventbus import EventType
 
 from .data_models import VideoSegment
 from .segment_manager import SegmentManager
+
+_log = logging.getLogger("plugin.segment_player")
+
+
+def _get_base_dir() -> Path:
+    if getattr(sys, 'frozen', False):
+        return Path(sys.executable).parent
+    return Path(__file__).resolve().parents[2]
 
 
 class Plugin(PluginBase):
@@ -26,10 +37,9 @@ class Plugin(PluginBase):
     def on_load(self, api: PlayerAPI) -> bool:
         """插件加载时调用"""
         self._api = api
-        self._enabled = True
         
-        # 初始化片段管理器
-        self._segment_manager = SegmentManager("data/segments")
+        # 初始化片段管理器（绝对路径，不依赖 CWD）
+        self._segment_manager = SegmentManager(str(_get_base_dir() / "data" / "segments"))
         
         # 当前播放状态
         self._current_video = None
@@ -56,6 +66,7 @@ class Plugin(PluginBase):
         self._deferred_timer = QTimer()
         self._deferred_timer.setSingleShot(True)
         self._deferred_timer.timeout.connect(self._deferred_start_segment_playback)
+        self.register_timer(self._deferred_timer)
         
         # 注册 OSD 覆盖层
         self._api.register_osd_overlay("segment_player", {
@@ -64,13 +75,19 @@ class Plugin(PluginBase):
             "text_color": "#FFFFFF",
             "bold": False,
         })
+        self.register_overlay("segment_player")
         
         # 订阅事件
         self._api.subscribe(EventType.POSITION_CHANGED, self._on_position_changed)
+        self.register_event(EventType.POSITION_CHANGED, self._on_position_changed)
         self._api.subscribe(EventType.MEDIA_OPENED, self._on_media_opened)
+        self.register_event(EventType.MEDIA_OPENED, self._on_media_opened)
         self._api.subscribe(EventType.MEDIA_ENDED, self._on_media_ended)
+        self.register_event(EventType.MEDIA_ENDED, self._on_media_ended)
         self._api.subscribe(EventType.SEEK, self._on_seek)
+        self.register_event(EventType.SEEK, self._on_seek)
         self._api.subscribe(EventType.CUSTOM, self._on_custom_event)
+        self.register_event(EventType.CUSTOM, self._on_custom_event)
         
         # 检查当前是否已有视频打开
         current_media = self._api.get_current_media()
@@ -78,15 +95,10 @@ class Plugin(PluginBase):
             self._current_video = current_media
             segments = self._segment_manager.get_segments(current_media)
             if segments:
-                print(f"[SegmentPlayer] 加载了 {len(segments)} 个片段")
-                # 如果是仅播放片段模式，使用 QMetaObject.invokeMethod 确保在主线程中执行
+                _log.info("加载了 %d 个片段", len(segments))
+                # 如果是仅播放片段模式，延迟启动
                 if self._segment_only_mode:
-                    QMetaObject.invokeMethod(
-                        self._deferred_timer, 
-                        "start", 
-                        Qt.ConnectionType.QueuedConnection,
-                        Q_ARG(int, 500)
-                    )
+                    self._deferred_timer.start(500)
         
         # 添加菜单项
         self._setup_menus()
@@ -97,32 +109,51 @@ class Plugin(PluginBase):
         # 添加快捷键
         self._setup_shortcuts()
         
-        print("[SegmentPlayer] 插件已加载")
+        _log.info("plugin loaded")
         return True
     
     def on_unload(self):
         """插件卸载时调用"""
-        self._enabled = False
+        # 停止片段播放
+        self._is_playing_segments = False
         
-        # 移除 OSD
+        # 停止延迟定时器
+        if hasattr(self, '_deferred_timer'):
+            self._deferred_timer.stop()
+        
+        # 移除 OSD（动态 id 在此清理）
         if self._overlay_id is not None:
-            self._api.remove_ass_osd(self._overlay_id)
+            try:
+                self._api.remove_ass_osd(self._overlay_id)
+            except Exception:
+                pass
+            self._overlay_id = None
         
-        print("[SegmentPlayer] 插件已卸载")
+        # 关闭管理器对话框（若打开）
+        if hasattr(self, '_manager_dialog') and self._manager_dialog is not None:
+            try:
+                self._manager_dialog.close()
+                self._manager_dialog.deleteLater()
+            except Exception:
+                pass
+            self._manager_dialog = None
+        
+        # 菜单/工具栏/快捷键由基类通过 register_action/register_shortcut 清理
     
     def on_enable(self):
         """插件启用时调用"""
-        self._enabled = True
         self._update_osd()
     
     def on_disable(self):
         """插件禁用时调用"""
-        self._enabled = False
         self._is_playing_segments = False
         
         # 移除 OSD
         if self._overlay_id is not None:
-            self._api.remove_ass_osd(self._overlay_id)
+            try:
+                self._api.remove_ass_osd(self._overlay_id)
+            except Exception:
+                pass
             self._overlay_id = None
     
     # === 菜单和工具栏设置 ===
@@ -130,70 +161,89 @@ class Plugin(PluginBase):
     def _setup_menus(self):
         """设置菜单"""
         # 工具菜单 - 片段管理
-        self._api.add_menu_item("tools/segment", "片段管理器", self._open_manager)
-        self._api.add_menu_item("tools/segment", "播放模式", self._toggle_play_mode)
+        act = self._api.add_menu_item("tools/segment", "片段管理器", self._open_manager)
+        self.register_action(act)
+        act = self._api.add_menu_item("tools/segment", "播放模式", self._toggle_play_mode)
+        self.register_action(act)
         
         # 工具菜单 - 快捷操作
-        self._api.add_menu_item("tools/segment/quick", "跳转到下一个片段", self._jump_to_next)
-        self._api.add_menu_item("tools/segment/quick", "跳转到上一个片段", self._jump_to_previous)
-        self._api.add_menu_item("tools/segment/quick", "停止片段播放", self._stop_segment_playback)
+        act = self._api.add_menu_item("tools/segment/quick", "跳转到下一个片段", self._jump_to_next)
+        self.register_action(act)
+        act = self._api.add_menu_item("tools/segment/quick", "跳转到上一个片段", self._jump_to_previous)
+        self.register_action(act)
+        act = self._api.add_menu_item("tools/segment/quick", "停止片段播放", self._stop_segment_playback)
+        self.register_action(act)
         
         # 播放菜单 - 播放模式选项（两个对立的复选框）
         self._segment_only_action = self._api.add_checkable_menu_item(
             "play", "仅播放片段", self._on_segment_only_mode,
             checked=self._segment_only_mode
         )
+        self.register_action(self._segment_only_action)
         self._full_video_action = self._api.add_checkable_menu_item(
             "play", "播放完整视频", self._on_full_video_mode,
             checked=not self._segment_only_mode
         )
+        self.register_action(self._full_video_action)
         
         # 右键菜单
         self._setup_context_menu()
     
     def _setup_context_menu(self):
         """设置右键菜单"""
-        self._api.add_context_menu_item("片段", "设置为片段起点", self._set_segment_start)
-        self._api.add_context_menu_item("片段", "设置为片段终点", self._set_segment_end)
-        self._api.add_context_menu_item("片段", "添加当前片段（10秒）", self._add_current_segment)
+        act = self._api.add_context_menu_item("片段", "设置为片段起点", self._set_segment_start)
+        self.register_action(act)
+        act = self._api.add_context_menu_item("片段", "设置为片段终点", self._set_segment_end)
+        self.register_action(act)
+        act = self._api.add_context_menu_item("片段", "添加当前片段（10秒）", self._add_current_segment)
+        self.register_action(act)
     
     def _setup_toolbar(self):
         """设置工具栏"""
-        self._api.add_toolbar_button("片段管理", None, self._open_manager)
-        self._api.add_toolbar_button("上一个片段", None, self._jump_to_previous)
-        self._api.add_toolbar_button("下一个片段", None, self._jump_to_next)
+        act = self._api.add_toolbar_button("片段管理", None, self._open_manager)
+        self.register_action(act)
+        act = self._api.add_toolbar_button("上一个片段", None, self._jump_to_previous)
+        self.register_action(act)
+        act = self._api.add_toolbar_button("下一个片段", None, self._jump_to_next)
+        self.register_action(act)
     
     def _setup_shortcuts(self):
         """设置快捷键"""
         # 切换片段播放模式
         self._api.add_shortcut("segment_toggle", "T", "segment_toggle", 
                               self._toggle_segment_mode, "切换片段播放模式")
+        self.register_shortcut("segment_toggle")
         
         # 跳转到下一个片段
         self._api.add_shortcut("segment_next", "]", "segment_next", 
                               self._jump_to_next, "跳转到下一个片段")
+        self.register_shortcut("segment_next")
         
         # 跳转到上一个片段
         self._api.add_shortcut("segment_prev", "[", "segment_prev", 
                               self._jump_to_previous, "跳转到上一个片段")
+        self.register_shortcut("segment_prev")
         
         # 设置为片段起点
         self._api.add_shortcut("segment_start", "Shift+[", "segment_start", 
                               self._set_segment_start, "设置为片段起点")
+        self.register_shortcut("segment_start")
         
         # 设置为片段终点
         self._api.add_shortcut("segment_end", "Shift+]", "segment_end", 
                               self._set_segment_end, "设置为片段终点")
+        self.register_shortcut("segment_end")
         
         # 打开管理器
         self._api.add_shortcut("segment_manager", "Ctrl+Shift+M", "segment_manager", 
                               self._open_manager, "打开片段管理器")
+        self.register_shortcut("segment_manager")
     
     # === 事件处理 ===
     
     def _on_position_changed(self, event):
         """监听播放位置变化"""
-        if not self._enabled or not self._current_video:
+        if not self._current_video:
             return
         
         position_ms = event.data.get("position", 0)
@@ -444,19 +494,28 @@ class Plugin(PluginBase):
         self._api.show_osd(f"播放模式: {mode_name}", duration=2000)
     
     def _on_segment_only_mode(self, checked: bool):
-        """仅播放片段模式"""
+        """仅播放片段模式
+        
+        两个复选项互斥：取消勾选当前项时回勾自己（不允许两者都不选），
+        勾选时显式更新另一项状态（blockSignals 防止 triggered 反弹）。
+        """
         if not checked:
-            # 如果取消勾选，自动勾选另一个选项
-            self._full_video_action.setChecked(True)
+            # 不允许取消勾选当前项，回勾自己
+            self._segment_only_action.blockSignals(True)
+            self._segment_only_action.setChecked(True)
+            self._segment_only_action.blockSignals(False)
             return
         
         self._segment_only_mode = True
-        self._full_video_action.setChecked(False)  # 取消另一个选项
+        # 取消另一项（blockSignals 避免 triggered 反弹）
+        self._full_video_action.blockSignals(True)
+        self._full_video_action.setChecked(False)
+        self._full_video_action.blockSignals(False)
         
-        # 保存配置
-        self._api.save_plugin_config("segment_player", {
-            "segment_only_mode": True
-        })
+        # 保存配置（读-改-写，避免覆盖其他键）
+        cfg = self._api.get_plugin_config("segment_player")
+        cfg["segment_only_mode"] = True
+        self._api.save_plugin_config("segment_player", cfg)
         
         self._api.show_osd("模式: 仅播放片段", duration=2000)
         
@@ -471,17 +530,22 @@ class Plugin(PluginBase):
     def _on_full_video_mode(self, checked: bool):
         """播放完整视频模式"""
         if not checked:
-            # 如果取消勾选，自动勾选另一个选项
-            self._segment_only_action.setChecked(True)
+            # 不允许取消勾选当前项，回勾自己
+            self._full_video_action.blockSignals(True)
+            self._full_video_action.setChecked(True)
+            self._full_video_action.blockSignals(False)
             return
         
         self._segment_only_mode = False
-        self._segment_only_action.setChecked(False)  # 取消另一个选项
+        # 取消另一项
+        self._segment_only_action.blockSignals(True)
+        self._segment_only_action.setChecked(False)
+        self._segment_only_action.blockSignals(False)
         
-        # 保存配置
-        self._api.save_plugin_config("segment_player", {
-            "segment_only_mode": False
-        })
+        # 保存配置（读-改-写）
+        cfg = self._api.get_plugin_config("segment_player")
+        cfg["segment_only_mode"] = False
+        self._api.save_plugin_config("segment_player", cfg)
         
         self._api.show_osd("模式: 播放完整视频", duration=2000)
         

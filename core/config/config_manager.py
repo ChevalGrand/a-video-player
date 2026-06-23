@@ -1,11 +1,14 @@
 ﻿"""配置管理器"""
 
 import os
+import io
+import shutil
 from pathlib import Path
 from typing import Any, Callable
 from copy import deepcopy
 
 from core.logger import get_logger
+from core.utils import atomic_write_bytes
 
 _log = get_logger("config")
 
@@ -60,17 +63,28 @@ class ConfigManager:
                 self._data = self._deep_merge(self._data, user_config)
             except Exception as e:
                 _log.error("Config load error: %s", e)
+                # 备份损坏的配置文件，避免下次 save 用 DEFAULTS 覆盖原始数据
+                self._backup_corrupted_config()
+    
+    def _backup_corrupted_config(self):
+        """备份损坏的配置文件"""
+        try:
+            bak = self._config_path.with_suffix(self._config_path.suffix + ".bak")
+            shutil.copy2(self._config_path, bak)
+            _log.warning("损坏的配置已备份为: %s", bak.name)
+        except Exception as e:
+            _log.error("备份损坏配置失败: %s", e)
     
     def save(self):
-        """保存配置文件"""
+        """保存配置文件（原子写）"""
         if not tomli_w:
             _log.warning("tomli_w not available, cannot save config")
             return
             
-        self._config_path.parent.mkdir(parents=True, exist_ok=True)
         try:
-            with open(self._config_path, "wb") as f:
-                tomli_w.dump(self._data, f)
+            buf = io.BytesIO()
+            tomli_w.dump(self._data, buf)
+            atomic_write_bytes(self._config_path, buf.getvalue())
         except Exception as e:
             _log.error("Config save error: %s", e)
     
