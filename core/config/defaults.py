@@ -41,6 +41,9 @@ DEFAULTS = {
         "screenshot": "F12",
         "play_timer_toggle": "Ctrl+Shift+T",
         "play_timer_reset": "Ctrl+Alt+T",
+        "bookmark_list": "Ctrl+K",
+        "bookmark_prev": "Ctrl+[",
+        "bookmark_next": "Ctrl+]",
     },
     "osd": {
         "enabled": True,

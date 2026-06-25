@@ -564,6 +564,9 @@ class SettingsDialog(QDialog):
             "screenshot": "截图",
             "play_timer_toggle": "计时器 暂停/继续",
             "play_timer_reset": "计时器 重置",
+            "bookmark_list": "书签列表",
+            "bookmark_prev": "上一个书签",
+            "bookmark_next": "下一个书签",
         }
         
         # 从主窗口获取插件快捷键

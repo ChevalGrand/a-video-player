@@ -15,10 +15,10 @@ seek_step_ms = 5000
 long_seek_step_ms = 30000
 
 [player.last_state]
-volume = 69
+volume = 80
 speed = 1.0
-file_path = "E:/tmp/凯露HMV.mp4"
-position = 20466
+file_path = "F:/4K60_S+_011_002_converted.mp4"
+position = 3933
 playlist_path = "F:/Document/python1/video_player_pro/plist1.json"
 
 [player.video_filters]
@@ -58,9 +58,9 @@ default_duration = 3000
 
 [osd.style]
 font_family = "Microsoft YaHei"
-font_size = 14
+font_size = 26
 background_color = "rgba(0, 0, 0, 150)"
-text_color = "white"
+text_color = "#000000"
 bold = true
 border_radius = 5
 
@@ -135,8 +135,8 @@ bold = false
 
 [recent]
 files = [
-    "F:/4K60_S+_011_002_converted.mp4",
     "F:/新建文件夹/202604131050.mp4",
+    "F:/4K60_S+_011_002_converted.mp4",
     "F:/新建文件夹/我睡觉前的精神状态.mp4",
 ]
 max_count = 20

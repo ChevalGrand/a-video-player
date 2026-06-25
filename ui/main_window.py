@@ -575,6 +575,7 @@ class MainWindow(QMainWindow):
         play_menu.addAction(bookmark_add_action)
         
         bookmark_list_action = QAction("书签列表(&K)", self)
+        bookmark_list_action.setShortcut("Ctrl+K")
         bookmark_list_action.triggered.connect(self._on_show_bookmarks)
         play_menu.addAction(bookmark_list_action)
         
@@ -773,6 +774,16 @@ class MainWindow(QMainWindow):
         action_screenshot.setShortcut("F12")
         action_screenshot.triggered.connect(self._on_screenshot)
         menu.addAction(action_screenshot)
+        
+        menu.addSeparator()
+        
+        action_add_bookmark = QAction("添加书签", self)
+        action_add_bookmark.triggered.connect(self._on_add_bookmark)
+        menu.addAction(action_add_bookmark)
+        
+        action_bookmark_list = QAction("书签列表", self)
+        action_bookmark_list.triggered.connect(self._on_show_bookmarks)
+        menu.addAction(action_bookmark_list)
         
         # 动态添加插件右键菜单项
         if self._context_menu_items:
@@ -1107,6 +1118,9 @@ class MainWindow(QMainWindow):
         # 直接播放，避开 _play_at_index 的 refresh() 链触发 itemDoubleClicked
         if self._player.open(file_path):
             self._playlist_manager.set_current(index)
+            # 延迟 refresh 到事件循环下一轮，避免在事件栈内 clear 列表
+            # 导致 use-after-free，同时保证播放列表立即更新显示
+            QTimer.singleShot(0, self._playlist_view.refresh)
             self._playlist_view.set_current_index(index)
             self._player.play()
             self._status_label.setText(f"正在播放: {os.path.basename(file_path)}")
@@ -1297,6 +1311,46 @@ class MainWindow(QMainWindow):
         dialog.bookmark_selected.connect(on_bookmark_selected)
         dialog.exec()
         dialog.deleteLater()
+    
+    def _on_bookmark_prev(self):
+        """跳转到上一个书签（按 position 倒序查找）"""
+        current_media = self._plugin_api.get_current_media()
+        if not current_media:
+            self.statusBar().showMessage("请先播放视频", 2000)
+            return
+        bookmarks = self._bookmark_manager.get_bookmarks(current_media)
+        if not bookmarks:
+            self.statusBar().showMessage("当前视频无书签", 2000)
+            return
+        pos = self._player.get_position()
+        # 倒序找第一个 position < pos
+        for b in reversed(bookmarks):
+            if b.position_ms < pos:
+                self._player.seek(b.position_ms)
+                self._player.show_osd(
+                    f"🔖 {b.name} @ {self._format_time(b.position_ms)}", duration=2000)
+                return
+        self.statusBar().showMessage("已是最早的书签", 2000)
+    
+    def _on_bookmark_next(self):
+        """跳转到下一个书签（按 position 正序查找）"""
+        current_media = self._plugin_api.get_current_media()
+        if not current_media:
+            self.statusBar().showMessage("请先播放视频", 2000)
+            return
+        bookmarks = self._bookmark_manager.get_bookmarks(current_media)
+        if not bookmarks:
+            self.statusBar().showMessage("当前视频无书签", 2000)
+            return
+        pos = self._player.get_position()
+        # 正序找第一个 position > pos
+        for b in bookmarks:
+            if b.position_ms > pos:
+                self._player.seek(b.position_ms)
+                self._player.show_osd(
+                    f"🔖 {b.name} @ {self._format_time(b.position_ms)}", duration=2000)
+                return
+        self.statusBar().showMessage("已是最后的书签", 2000)
     
     def _on_next(self):
         """下一个"""
@@ -1613,6 +1667,17 @@ class MainWindow(QMainWindow):
                 data={"action": "play_timer_reset"},
                 source="shortcut"
             ))
+            return
+        
+        # 书签快捷键
+        if self._check_compound_shortcut("bookmark_list", "Ctrl+K", key, modifiers):
+            self._on_show_bookmarks()
+            return
+        if self._check_compound_shortcut("bookmark_prev", "Ctrl+[", key, modifiers):
+            self._on_bookmark_prev()
+            return
+        if self._check_compound_shortcut("bookmark_next", "Ctrl+]", key, modifiers):
+            self._on_bookmark_next()
             return
         
         # 插件快捷键
