@@ -18,10 +18,6 @@ class PluginInfo:
     min_player_version: str = "" # 最低播放器版本
     dependencies: list[str] = field(default_factory=list)
     osd_overlay: dict = field(default_factory=dict)  # OSD 覆盖层默认配置
-    
-    def __post_init__(self):
-        if self.dependencies is None:
-            self.dependencies = []
 
 
 class PluginBase(ABC):

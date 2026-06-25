@@ -24,6 +24,9 @@ class PlaylistModel:
     def __init__(self):
         self._items: list[PlaylistItem] = []
         self._current_index: int = -1
+        # shuffle 队列：Fisher-Yates 洗牌后的播放顺序，保证一轮内不重复
+        self._shuffle_queue: list[int] = []
+        self._shuffle_pos: int = 0
     
     @property
     def items(self) -> list[PlaylistItem]:
@@ -79,6 +82,7 @@ class PlaylistModel:
             elif index == self._current_index:
                 if self._current_index >= len(self._items):
                     self._current_index = len(self._items) - 1
+            self._invalidate_shuffle()
             return True
         return False
     
@@ -86,6 +90,7 @@ class PlaylistModel:
         """清空播放列表"""
         self._items.clear()
         self._current_index = -1
+        self._invalidate_shuffle()
     
     def move(self, from_index: int, to_index: int) -> bool:
         """移动项目位置"""
@@ -104,16 +109,16 @@ class PlaylistModel:
         return False
     
     def get_next_index(self, loop_mode: str = "none", shuffle: bool = False) -> int:
-        """获取下一个播放索引"""
+        """获取下一个播放索引
+        
+        shuffle 模式使用 Fisher-Yates 洗牌队列，保证一轮内每项播放一次
+        再重新洗牌，避免随机.choice 重复播放同一项。
+        """
         if not self._items:
             return -1
         
         if shuffle:
-            import random
-            available = [i for i in range(len(self._items)) if i != self._current_index]
-            if available:
-                return random.choice(available)
-            return self._current_index
+            return self._get_next_shuffle_index()
         
         if loop_mode == "single":
             return self._current_index
@@ -125,6 +130,36 @@ class PlaylistModel:
             return -1
         
         return next_index
+    
+    def _get_next_shuffle_index(self) -> int:
+        """获取 shuffle 模式的下一个索引
+        
+        维护洗牌队列：队列用完（一轮播完）后重新洗牌。
+        排除当前正在播放的项。
+        """
+        import random
+        n = len(self._items)
+        if n <= 1:
+            return self._current_index if n == 1 else -1
+        
+        # 队列为空或已用完，重新洗牌
+        if not self._shuffle_queue or self._shuffle_pos >= len(self._shuffle_queue):
+            self._shuffle_queue = list(range(n))
+            random.shuffle(self._shuffle_queue)
+            self._shuffle_pos = 0
+            # 把当前项移到队尾，避免立即重复
+            if self._current_index in self._shuffle_queue:
+                self._shuffle_queue.remove(self._current_index)
+                self._shuffle_queue.append(self._current_index)
+        
+        idx = self._shuffle_queue[self._shuffle_pos]
+        self._shuffle_pos += 1
+        return idx
+    
+    def _invalidate_shuffle(self):
+        """使 shuffle 队列失效（列表变动时调用）"""
+        self._shuffle_queue = []
+        self._shuffle_pos = 0
     
     def get_previous_index(self, loop_mode: str = "none") -> int:
         """获取上一个播放索引"""

@@ -52,6 +52,7 @@ class BookmarkManager:
         
         # 加载数据
         self._load_all()
+        self._load_categories()
     
     def add_bookmark(self, file_path: str, position_ms: int,
                      name: str = "", category: str = "default") -> Bookmark:
@@ -131,6 +132,32 @@ class BookmarkManager:
         """添加分类"""
         if name not in self._categories:
             self._categories.append(name)
+            self._save_categories()
+    
+    def _save_categories(self):
+        """持久化分类列表到独立文件（避免分散在每个书签文件中不一致）"""
+        try:
+            from core.utils import atomic_write_text
+            import json
+            cat_path = Path(self._data_dir) / "_categories.json"
+            atomic_write_text(cat_path, json.dumps(
+                self._categories, ensure_ascii=False, indent=2))
+        except Exception as e:
+            _log.error("保存分类失败: %s", e)
+    
+    def _load_categories(self):
+        """从独立文件加载分类"""
+        try:
+            import json
+            cat_path = Path(self._data_dir) / "_categories.json"
+            if cat_path.exists():
+                with open(cat_path, 'r', encoding='utf-8') as f:
+                    cats = json.load(f)
+                    for c in cats:
+                        if c not in self._categories:
+                            self._categories.append(c)
+        except Exception as e:
+            _log.debug("加载分类文件失败: %s", e)
     
     def _auto_name(self, position_ms: int) -> str:
         """自动生成书签名称"""
@@ -217,9 +244,11 @@ class BookmarkManager:
             _log.error("加载失败: %s", e)
     
     def _load_all(self):
-        """加载所有书签文件"""
+        """加载所有书签文件（跳过 _ 前缀的内部文件如 _categories.json）"""
         try:
             for file_path in Path(self._data_dir).glob("*.json"):
+                if file_path.name.startswith("_"):
+                    continue
                 try:
                     with open(file_path, 'r', encoding='utf-8') as f:
                         data = json.load(f)

@@ -350,6 +350,27 @@ class Plugin(PluginBase):
                     self._total_duration_ms = data.get("total_duration_ms", 0)
         except Exception as e:
             _log.error("加载历史数据失败: %s", e)
+        # 清理旧会话文件，只保留最近 20 个（D14）
+        self._cleanup_session_files(max_keep=20)
+    
+    def _cleanup_session_files(self, max_keep: int = 20):
+        """清理会话文件，只保留最近 N 个"""
+        try:
+            from pathlib import Path
+            session_files = [
+                p for p in Path(self._data_dir).glob("session_*.json")
+            ]
+            if len(session_files) <= max_keep:
+                return
+            # 按修改时间排序，删除最旧的
+            session_files.sort(key=lambda p: p.stat().st_mtime)
+            for p in session_files[:-max_keep]:
+                try:
+                    p.unlink()
+                except Exception:
+                    pass
+        except Exception as e:
+            _log.debug("清理会话文件失败: %s", e)
     
     def _save_total(self):
         """保存总时长（原子写）"""

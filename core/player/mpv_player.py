@@ -9,28 +9,28 @@ _log = get_logger("player")
 
 # 设置 MPV DLL 路径（必须在 import mpv 之前）
 def _setup_mpv_path():
-    """设置 MPV 可执行文件路径"""
+    """设置 MPV DLL 搜索路径，返回找到的目录或 None
+    
+    搜索顺序：
+    - frozen: exe 同目录 libmpv-2.dll → exe/libs/mpv/
+    - 开发: 项目根/libs/mpv/
+    找到后前置到 PATH（python-mpv 依赖 PATH 找 DLL）。
+    """
+    candidates = []
     if getattr(sys, 'frozen', False):
         base_dir = os.path.dirname(sys.executable)
-        # 打包后：优先检查 exe 同目录
-        if os.path.exists(os.path.join(base_dir, 'libmpv-2.dll')):
-            os.environ['PATH'] = base_dir + os.pathsep + os.environ.get('PATH', '')
-            return base_dir
-        # 回退到 libs/mpv 子目录
-        mpv_path = os.path.join(base_dir, 'libs', 'mpv')
-        if os.path.exists(mpv_path):
-            os.environ['PATH'] = mpv_path + os.pathsep + os.environ.get('PATH', '')
-            return mpv_path
-        return None
+        candidates.append(base_dir)                       # exe 同目录（libmpv-2.dll）
+        candidates.append(os.path.join(base_dir, 'libs', 'mpv'))
     else:
-        base_dir = os.path.dirname(os.path.abspath(__file__))
-        base_dir = os.path.join(base_dir, '..', '..')
+        project_root = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), '..', '..')
+        candidates.append(os.path.join(project_root, 'libs', 'mpv'))
     
-    mpv_path = os.path.join(base_dir, 'libs', 'mpv')
-    if os.path.exists(mpv_path):
-        os.environ['PATH'] = mpv_path + os.pathsep + os.environ.get('PATH', '')
-        _log.debug("MPV path added: %s", mpv_path)
-        return mpv_path
+    for path in candidates:
+        if os.path.exists(path):
+            os.environ['PATH'] = path + os.pathsep + os.environ.get('PATH', '')
+            _log.debug("MPV path added: %s", path)
+            return path
     return None
 
 # 初始化时设置 MPV 路径
@@ -275,12 +275,18 @@ class MPVPlayer(QObject):
             return
         self._apply_state_changed(state)
     
-    def set_hwnd(self, hwnd):
-        """设置视频输出窗口句柄"""
+    def set_hwnd(self, hwnd) -> bool:
+        """设置视频输出窗口句柄
+        
+        Returns:
+            是否设置成功
+        """
         try:
             self._player.wid = hwnd
+            return True
         except Exception as e:
             _log.error("set_hwnd: %s", e)
+            return False
     
     def open(self, file_path: str) -> bool:
         """打开媒体文件"""
@@ -469,11 +475,20 @@ class MPVPlayer(QObject):
         return self._media_info
     
     def capture_frame(self, output_path: str = None) -> bool:
-        """截取当前帧"""
+        """截取当前帧
+        
+        Args:
+            output_path: 输出文件路径；None 时截图到 MPV 默认位置
+            
+        Returns:
+            是否截图成功
+        """
         try:
             if output_path:
                 self._player.screenshot_to_file(output_path, includes='video')
                 return True
+            # 无 output_path 时用 MPV 原生 screenshot 命令（保存到默认位置）
+            self._player.screenshot(includes='video')
             return True
         except Exception as e:
             _log.error("capture_frame: %s", e)
@@ -495,12 +510,29 @@ class MPVPlayer(QObject):
     # === 音轨/字幕 ===
     
     def get_tracks(self) -> list[dict]:
-        """获取所有轨道列表"""
+        """获取所有轨道列表
+        
+        转换为纯 Python dict 列表，避免返回 MPV 内部对象
+        （防止跨线程访问内部状态 + terminate 后对象失效）。
+        """
         try:
             tracks = self._player.track_list
             if tracks is None:
                 return []
-            return list(tracks)
+            # 浅拷贝为 dict 列表，隔离 MPV 内部对象
+            result = []
+            for t in tracks:
+                try:
+                    result.append(dict(t))
+                except Exception:
+                    # fallback：取常见字段
+                    result.append({
+                        'id': t.get('id', 0),
+                        'type': t.get('type', ''),
+                        'lang': t.get('lang', ''),
+                        'title': t.get('title', ''),
+                    })
+            return result
         except Exception as e:
             _log.error("get_tracks: %s", e)
             return []
@@ -533,7 +565,8 @@ class MPVPlayer(QObject):
         """获取字幕可见性"""
         try:
             return bool(self._player.sub_visibility)
-        except:
+        except Exception as e:
+            _log.debug("get_subtitle_visibility: %s", e)
             return True
     
     def set_subtitle_visibility(self, visible: bool):

@@ -721,12 +721,20 @@ class Plugin(PluginBase):
     # === OSD 显示 ===
     
     def _update_osd(self):
-        """更新 OSD 显示"""
+        """更新 OSD 显示（节流：≥250ms 才更新一次，避免高频 POSITION_CHANGED 拖慢性能）"""
         if not self._enabled or not self._show_osd:
             return
         
         if not self._current_video:
             return
+        
+        # 节流：距上次更新不足 250ms 则跳过
+        import time
+        now = time.monotonic()
+        last = getattr(self, '_last_osd_update', 0.0)
+        if now - last < 0.25:
+            return
+        self._last_osd_update = now
         
         # 获取当前片段信息
         segments = self._segment_manager.get_segments(self._current_video)

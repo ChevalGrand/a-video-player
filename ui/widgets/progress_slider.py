@@ -104,3 +104,8 @@ class ProgressSlider(QSlider):
     def update_duration(self, duration_ms: int):
         """更新时长"""
         self.setRange(0, duration_ms)
+    
+    @property
+    def is_dragging(self) -> bool:
+        """是否正在拖动（公共属性，替代外部访问 _is_dragging）"""
+        return self._is_dragging

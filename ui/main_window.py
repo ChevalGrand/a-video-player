@@ -169,7 +169,7 @@ class PlayerAPIImpl(PlayerAPI):
         self._event_bus.unsubscribe(event_type, handler)
     
     def emit_event(self, event_type: EventType, data: dict = None) -> None:
-        self._event_bus.emit(Event(type=event_type, data=data or {}, source="plugin"))
+        self._event_bus.emit(Event(type=event_type, data=data if data is not None else {}, source="plugin"))
     
     def add_menu_item(self, menu_path: str, text: str, callback) -> object:
         return self._window.add_plugin_menu_item(menu_path, text, callback)
@@ -354,7 +354,7 @@ class MainWindow(QMainWindow):
         self._context_menu_items: list[tuple[str, str, Callable]] = []  # (menu_path, text, callback)
         self._plugin_shortcuts: dict[str, tuple[str, str, Callable]] = {}  # config_name -> (action, display_name, callback)
         self._fullscreen_hint = None  # 全屏提示标签
-        self._hide_control_timer = QTimer()  # 隐藏控制栏定时器
+        self._hide_control_timer = QTimer(self)  # 隐藏控制栏定时器
         self._hide_control_timer.setSingleShot(True)
         self._hide_control_timer.timeout.connect(self._hide_fullscreen_controls)
         
@@ -372,7 +372,7 @@ class MainWindow(QMainWindow):
         # 视频快捷键
         self._video_shortcuts: dict[str, str] = self._config.get("video_shortcuts", {})
         # 全屏鼠标检测定时器
-        self._mouse_check_timer = QTimer()
+        self._mouse_check_timer = QTimer(self)
         self._mouse_check_timer.timeout.connect(self._check_mouse_position)
         
         self._init_ui()
@@ -661,12 +661,16 @@ class MainWindow(QMainWindow):
         self._video_widget.wheel_scrolled.connect(self._on_wheel_scrolled)
         self._video_widget.left_clicked.connect(self._on_video_clicked)
         
-        # 事件总线
-        self._event_bus.subscribe(EventType.STATE_CHANGED, self._on_state_changed)
-        self._event_bus.subscribe(EventType.POSITION_CHANGED, self._on_position_changed)
-        self._event_bus.subscribe(EventType.DURATION_CHANGED, self._on_duration_changed)
-        self._event_bus.subscribe(EventType.MEDIA_ENDED, self._on_media_ended)
-        self._event_bus.subscribe(EventType.MEDIA_ERROR, self._on_media_error)
+        # 事件总线（记录 handler 以便 closeEvent 退订）
+        self._event_handlers = [
+            (EventType.STATE_CHANGED, self._on_state_changed),
+            (EventType.POSITION_CHANGED, self._on_position_changed),
+            (EventType.DURATION_CHANGED, self._on_duration_changed),
+            (EventType.MEDIA_ENDED, self._on_media_ended),
+            (EventType.MEDIA_ERROR, self._on_media_error),
+        ]
+        for et, handler in self._event_handlers:
+            self._event_bus.subscribe(et, handler)
     
     def _apply_theme(self):
         """应用主题"""
@@ -918,8 +922,10 @@ class MainWindow(QMainWindow):
         reserved = self._get_all_reserved_shortcuts()
         dlg = VideoShortcutDialog(file_name, reserved, self)
         if dlg.exec() != VideoShortcutDialog.DialogCode.Accepted:
+            dlg.deleteLater()
             return
         shortcut_name = dlg.shortcut_name()
+        dlg.deleteLater()
         old_sc = None
         for sc, p in list(self._video_shortcuts.items()):
             if p == file_path:
@@ -1114,7 +1120,9 @@ class MainWindow(QMainWindow):
             file_path = items[index].file_path
             if self._player.open(file_path):
                 self._playlist_manager.set_current(index)
-                self._playlist_view.refresh()
+                # 延迟 refresh 到事件循环下一轮，避免在 itemDoubleClicked
+                # 事件栈内 clear 列表导致 use-after-free
+                QTimer.singleShot(0, self._playlist_view.refresh)
                 self._playlist_view.set_current_index(index)
                 self._player.play()
                 
@@ -1209,12 +1217,14 @@ class MainWindow(QMainWindow):
         from ui.dialogs import AudioSubtitleDialog
         dialog = AudioSubtitleDialog(self._plugin_api, self)
         dialog.exec()
+        dialog.deleteLater()
     
     def _on_video_filter(self):
         """视频滤镜设置"""
         from ui.dialogs import VideoFilterDialog
         dialog = VideoFilterDialog(self._plugin_api, self)
         dialog.exec()
+        dialog.deleteLater()
         # 保存视频滤镜配置
         self._save_video_filters()
     
@@ -1286,6 +1296,7 @@ class MainWindow(QMainWindow):
         )
         dialog.bookmark_selected.connect(on_bookmark_selected)
         dialog.exec()
+        dialog.deleteLater()
     
     def _on_next(self):
         """下一个"""
@@ -1321,12 +1332,14 @@ class MainWindow(QMainWindow):
         from ui.dialogs import MediaInfoDialog
         dialog = MediaInfoDialog(self._player, self)
         dialog.exec()
+        dialog.deleteLater()
     
     def _on_settings(self):
         """设置"""
         dialog = SettingsDialog(self, plugin_pages=self._plugin_settings_pages)
         dialog.settings_changed.connect(self._on_settings_changed)
         dialog.exec()
+        dialog.deleteLater()
     
     def _on_settings_changed(self):
         """设置变化处理"""
@@ -1345,6 +1358,7 @@ class MainWindow(QMainWindow):
         from ui.dialogs.plugin_manager_dialog import PluginManagerDialog
         dialog = PluginManagerDialog(self)
         dialog.exec()
+        dialog.deleteLater()
     
     def _on_about(self):
         """关于"""
@@ -1783,6 +1797,17 @@ class MainWindow(QMainWindow):
     
     def closeEvent(self, event: QCloseEvent):
         """关闭事件"""
+        # 停止定时器，避免关闭后访问已销毁的子部件
+        self._hide_control_timer.stop()
+        self._mouse_check_timer.stop()
+        
+        # 退订事件总线，避免单例 EventBus 持有已销毁对象的引用
+        for et, handler in getattr(self, '_event_handlers', []):
+            try:
+                self._event_bus.unsubscribe(et, handler)
+            except Exception:
+                pass
+        
         # 保存播放器状态和滤镜配置
         self._save_player_state()
         self._save_video_filters()

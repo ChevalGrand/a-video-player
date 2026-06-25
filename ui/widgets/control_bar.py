@@ -291,7 +291,7 @@ class ControlBar(QWidget):
         """更新播放位置"""
         self._progress.update_position(position_ms)
         # 只在非拖动状态更新时间标签
-        if not self._progress._is_dragging:
+        if not self._progress.is_dragging:
             self._time_current.setText(self._format_time(position_ms))
     
     def update_duration(self, duration_ms: int):

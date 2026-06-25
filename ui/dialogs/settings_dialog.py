@@ -672,6 +672,7 @@ class SettingsDialog(QDialog):
         
         dlg.keyPressEvent = capture_key
         dlg.exec()
+        dlg.deleteLater()
     
     @staticmethod
     def _key_event_to_name(event: QKeyEvent) -> str:

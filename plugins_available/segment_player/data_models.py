@@ -26,8 +26,8 @@ class VideoSegment:
         return max(0, self.end_ms - self.start_ms)
     
     def contains(self, position_ms: int) -> bool:
-        """检查位置是否在片段内"""
-        return self.start_ms <= position_ms <= self.end_ms
+        """检查位置是否在片段内（半开区间 start <= pos < end，避免相邻片段共享端点）"""
+        return self.start_ms <= position_ms < self.end_ms
     
     def to_dict(self) -> dict:
         """转换为字典"""
@@ -46,12 +46,22 @@ class VideoSegment:
         """从字典创建
         
         旧数据无 id 字段时自动生成，保证兼容。
+        对 start/end 做基本校验，负数或 start>end 时归一化。
         """
+        start_ms = int(data.get("start_ms", 0))
+        end_ms = int(data.get("end_ms", 0))
+        # 校验并归一化
+        start_ms = max(0, start_ms)
+        if end_ms < start_ms:
+            end_ms = start_ms
+        tags = data.get("tags", [])
+        if not isinstance(tags, list):
+            tags = []
         return cls(
-            start_ms=data.get("start_ms", 0),
-            end_ms=data.get("end_ms", 0),
+            start_ms=start_ms,
+            end_ms=end_ms,
             name=data.get("name", ""),
-            tags=data.get("tags", []),
+            tags=tags,
             color=data.get("color", "#FFFFFF"),
             created_at=data.get("created_at", ""),
             id=data.get("id") or uuid4().hex,

@@ -43,26 +43,6 @@ class VideoWidget(QWidget):
         super().resizeEvent(event)
         self._overlay.resize(self.size())
     
-    def show_osd(self, text: str,
-                 osd_type: str = "custom",
-                 icon: str = "",
-                 duration: int = None,
-                 x: float = None, y: float = None,
-                 alignment: str = None,
-                 show_progress: bool = None,
-                 progress_value: int = 0,
-                 progress_max: int = 100,
-                 persistent: bool = False) -> str:
-        """显示 OSD 信息"""
-        from ui.widgets.osd_widget import OSDType
-        osd_type_enum = OSDType(osd_type) if osd_type in [t.value for t in OSDType] else OSDType.CUSTOM
-        return self._overlay.show_osd(
-            text=text, osd_type=osd_type_enum, icon=icon,
-            duration=duration, x=x, y=y, alignment=alignment,
-            show_progress=show_progress, progress_value=progress_value,
-            progress_max=progress_max, persistent=persistent
-        )
-    
     def paintEvent(self, event):
         """绘制事件"""
         painter = QPainter(self)

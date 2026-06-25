@@ -85,12 +85,27 @@ class Plugin(PluginBase):
             current_time = time.strftime("%H:%M:%S")
             text = f"🕒 {current_time}"
             
-            # 从配置读取样式（plugin专属 > 全局 osd.style > default）
-            x = self._api.get_osd_overlay_config("system_time", "x", 100)
-            y = self._api.get_osd_overlay_config("system_time", "y", 30)
-            font_size = self._api.get_osd_overlay_config("system_time", "font_size", 18)
-            color = self._api.get_osd_overlay_config("system_time", "text_color", "#FFFFFF")
-            bold = self._api.get_osd_overlay_config("system_time", "bold", True)
+            # 缓存 OSD 配置，避免每秒重读 5 次 config（C3）
+            # 同时检测配置变化，样式改了运行时也能生效（D13）
+            cached = getattr(self, '_cached_osd_cfg', None)
+            cfg = (
+                self._api.get_osd_overlay_config("system_time", "x", 100),
+                self._api.get_osd_overlay_config("system_time", "y", 30),
+                self._api.get_osd_overlay_config("system_time", "font_size", 18),
+                self._api.get_osd_overlay_config("system_time", "text_color", "#FFFFFF"),
+                self._api.get_osd_overlay_config("system_time", "bold", True),
+            )
+            if cached != cfg:
+                # 配置变化，重建 overlay
+                if self._overlay_id is not None:
+                    try:
+                        self._api.remove_ass_osd(self._overlay_id)
+                    except Exception:
+                        pass
+                    self._overlay_id = None
+                self._cached_osd_cfg = cfg
+            
+            x, y, font_size, color, bold = cfg
             
             if self._overlay_id is not None:
                 self._api.update_ass_osd(self._overlay_id, text)

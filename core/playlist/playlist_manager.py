@@ -3,12 +3,15 @@
 import json
 import os
 import threading
+import logging
 from pathlib import Path
 from typing import Optional
 
 from eventbus import EventBus, Event, EventType
 from core.playlist.playlist_model import PlaylistModel, PlaylistItem
 from core.config import get_config
+
+_log = logging.getLogger("vpp.playlist")
 
 
 class PlaylistManager:
@@ -175,7 +178,7 @@ class PlaylistManager:
             
             return True
         except Exception as e:
-            print(f"Failed to load playlist: {e}")
+            _log.error("Failed to load playlist: %s", e)
             return False
     
     def _get_default_path(self) -> str:

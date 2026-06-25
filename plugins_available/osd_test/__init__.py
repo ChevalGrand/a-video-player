@@ -29,6 +29,8 @@ class Plugin(PluginBase):
         # 添加菜单项
         act = api.add_menu_item("tools", "OSD 样式测试", self._run_tests)
         self.register_action(act)
+        act2 = api.add_menu_item("tools", "清除测试 OSD", self._clear_all_osd)
+        self.register_action(act2)
         
         _log.info("plugin loaded")
         return True

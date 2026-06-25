@@ -20,6 +20,7 @@ class PluginManagerDialog(QDialog):
         super().__init__(parent)
         self._pm = get_plugin_manager()
         self._config = get_config()
+        self._cached_discovery = None  # 缓存 discover_plugins 结果
 
         self.setWindowTitle("插件管理")
         self.setMinimumSize(700, 480)
@@ -138,9 +139,11 @@ class PluginManagerDialog(QDialog):
         self._update_buttons()
 
     def _refresh_list(self):
-        """刷新插件列表"""
+        """刷新插件列表（使用缓存，避免每次都扫描磁盘）"""
         self._list_widget.clear()
-        self._plugin_list = self._pm.discover_plugins()
+        if self._cached_discovery is None:
+            self._cached_discovery = self._pm.discover_plugins()
+        self._plugin_list = self._cached_discovery
         loaded = self._pm.get_loaded_plugins()
 
         for info in self._plugin_list:
@@ -220,6 +223,8 @@ class PluginManagerDialog(QDialog):
         self._btn_reload.setEnabled(is_loaded)
 
     def _on_refresh(self):
+        """重新扫描（清除缓存后刷新）"""
+        self._cached_discovery = None
         self._refresh_list()
 
     def _on_enable_all(self):

@@ -46,7 +46,7 @@ class SegmentDialog(QDialog):
         # 起点
         start_layout = QHBoxLayout()
         self._start_time = QTimeEdit()
-        self._start_time.setDisplayFormat("HH:mm:ss")
+        self._start_time.setDisplayFormat("HH:mm:ss.zzz")
         self._start_time.setTime(QTime(0, 0, 0))
         start_layout.addWidget(self._start_time)
         
@@ -60,7 +60,7 @@ class SegmentDialog(QDialog):
         # 终点
         end_layout = QHBoxLayout()
         self._end_time = QTimeEdit()
-        self._end_time.setDisplayFormat("HH:mm:ss")
+        self._end_time.setDisplayFormat("HH:mm:ss.zzz")
         self._end_time.setTime(QTime(0, 0, 10))
         end_layout.addWidget(self._end_time)
         
@@ -195,15 +195,16 @@ class SegmentDialog(QDialog):
     
     def _time_to_ms(self, time: QTime) -> int:
         """将 QTime 转换为毫秒"""
-        return time.hour() * 3600000 + time.minute() * 60000 + time.second() * 1000
+        return time.hour() * 3600000 + time.minute() * 60000 + time.second() * 1000 + time.msec()
     
     def _ms_to_time(self, ms: int) -> QTime:
         """将毫秒转换为 QTime"""
+        msec = ms % 1000
         seconds = ms // 1000
         hours = seconds // 3600
         minutes = (seconds % 3600) // 60
         seconds = seconds % 60
-        return QTime(hours, minutes, seconds)
+        return QTime(hours, minutes, seconds, msec)
     
     def _load_segments(self):
         """加载片段列表"""
@@ -507,7 +508,7 @@ class SegmentEditDialog(QDialog):
         # 起点
         start_layout = QHBoxLayout()
         self._start_time = QTimeEdit()
-        self._start_time.setDisplayFormat("HH:mm:ss")
+        self._start_time.setDisplayFormat("HH:mm:ss.zzz")
         self._start_time.setTime(self._ms_to_time(self._segment.start_ms))
         start_layout.addWidget(self._start_time)
         form_layout.addRow("起点:", start_layout)
@@ -515,7 +516,7 @@ class SegmentEditDialog(QDialog):
         # 终点
         end_layout = QHBoxLayout()
         self._end_time = QTimeEdit()
-        self._end_time.setDisplayFormat("HH:mm:ss")
+        self._end_time.setDisplayFormat("HH:mm:ss.zzz")
         self._end_time.setTime(self._ms_to_time(self._segment.end_ms))
         end_layout.addWidget(self._end_time)
         form_layout.addRow("终点:", end_layout)
@@ -543,15 +544,16 @@ class SegmentEditDialog(QDialog):
     
     def _time_to_ms(self, time: QTime) -> int:
         """将 QTime 转换为毫秒"""
-        return time.hour() * 3600000 + time.minute() * 60000 + time.second() * 1000
+        return time.hour() * 3600000 + time.minute() * 60000 + time.second() * 1000 + time.msec()
     
     def _ms_to_time(self, ms: int) -> QTime:
         """将毫秒转换为 QTime"""
+        msec = ms % 1000
         seconds = ms // 1000
         hours = seconds // 3600
         minutes = (seconds % 3600) // 60
         seconds = seconds % 60
-        return QTime(hours, minutes, seconds)
+        return QTime(hours, minutes, seconds, msec)
     
     def get_data(self) -> dict:
         """获取编辑后的数据"""
