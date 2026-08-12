@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
     QMenuBar, QMenu, QStatusBar, QLabel, QMessageBox, QFileDialog,
     QToolBar, QApplication
 )
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import Qt, QTimer, QEvent, QPoint
 from PyQt6.QtGui import QAction, QKeyEvent, QCloseEvent, QCursor, QIcon
 
 from eventbus import EventBus, Event, EventType
@@ -420,6 +420,8 @@ class MainWindow(QMainWindow):
         
         self._video_widget = VideoWidget()
         self._control_bar = ControlBar()
+        self._left_widget = left_widget
+        self._left_layout = left_layout
         
         left_layout.addWidget(self._video_widget, stretch=1)
         left_layout.addWidget(self._control_bar)
@@ -441,7 +443,26 @@ class MainWindow(QMainWindow):
         
         # 创建全屏提示标签（初始隐藏）
         self._create_fullscreen_hint()
-        
+
+        # 全屏控制栏悬浮覆盖层（半透明顶层置顶窗口，叠加于视频/mpv 之上）
+        self._fs_overlay = QWidget(self, (
+            Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
+            | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus
+        ))
+        self._fs_overlay.setObjectName("fsControlsOverlay")
+        self._fs_overlay.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._fs_overlay.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self._fs_overlay.setStyleSheet(
+            "QWidget#fsControlsOverlay { background-color: rgba(20, 20, 20, 150);"
+            " border-top: 1px solid rgba(255, 255, 255, 40); }"
+        )
+        self._fs_overlay_layout = QVBoxLayout(self._fs_overlay)
+        self._fs_overlay_layout.setContentsMargins(0, 0, 0, 0)
+        self._fs_overlay_layout.setSpacing(0)
+        self._fs_overlay.hide()
+        # 视频尺寸变化时跟随定位（覆盖层非布局管理）
+        self._video_widget.installEventFilter(self)
+
         # 加载最近打开文件列表
         self._load_recent_files()
         
@@ -1510,9 +1531,10 @@ class MainWindow(QMainWindow):
         # 隐藏 UI 元素
         self.menuBar().hide()
         self._toolbar.hide()
-        self._control_bar.hide()
         self._playlist_view.hide()
         self.statusBar().hide()
+        # 控制栏移入悬浮覆盖层，不占布局
+        self._move_control_to_overlay()
         
         # 进入全屏
         self.showFullScreen()
@@ -1541,9 +1563,9 @@ class MainWindow(QMainWindow):
         self.showNormal()
         self.menuBar().show()
         self._toolbar.show()
-        self._control_bar.show()
         self._playlist_view.show()
         self.statusBar().show()
+        self._restore_control_from_overlay()
         
         # 隐藏提示
         if self._fullscreen_hint:
@@ -1555,6 +1577,36 @@ class MainWindow(QMainWindow):
         ))
         self._video_widget.setFocus()
     
+    def _move_control_to_overlay(self):
+        """把控制栏移入全屏悬浮覆盖层（不占布局，视频不压缩）"""
+        self._left_layout.removeWidget(self._control_bar)
+        # 清空覆盖层布局，避免重复添加
+        while self._fs_overlay_layout.count():
+            item = self._fs_overlay_layout.takeAt(0)
+        self._fs_overlay_layout.addStretch(1)
+        self._fs_overlay_layout.addWidget(self._control_bar)
+        self._control_bar.set_fullscreen_overlay(True)
+        self._position_fullscreen_overlay()
+        self._fs_overlay.raise_()
+    
+    def _restore_control_from_overlay(self):
+        """把控制栏移回原布局并恢复主题样式"""
+        self._fs_overlay_layout.removeWidget(self._control_bar)
+        self._control_bar.setParent(self._left_widget)
+        self._control_bar.set_fullscreen_overlay(False)
+        self._left_layout.addWidget(self._control_bar)
+        self._fs_overlay.hide()
+        self._control_bar.show()
+    
+    def _position_fullscreen_overlay(self):
+        """将全屏覆盖层定位到视频底部（全局坐标，跟随视频位置/尺寸）"""
+        bar_h = max(90, self._control_bar.sizeHint().height())
+        p = self._video_widget.mapToGlobal(QPoint(0, self._video_widget.height()))
+        self._fs_overlay.setGeometry(
+            p.x(), p.y() - bar_h,
+            self._video_widget.width(), bar_h
+        )
+    
     def _show_fullscreen_hint(self):
         """显示全屏提示"""
         if self._fullscreen_hint:
@@ -1563,21 +1615,24 @@ class MainWindow(QMainWindow):
             y = self.height() - 100
             self._fullscreen_hint.move(x, y)
             self._fullscreen_hint.show()
+            self._fullscreen_hint.raise_()  # 置于控制栏覆盖层之上
             
             # 3秒后自动隐藏
             QTimer.singleShot(3000, self._fullscreen_hint.hide)
     
     def _show_fullscreen_controls(self):
-        """显示全屏控制栏"""
+        """显示全屏控制栏（悬浮覆盖层）"""
         if not self._is_fullscreen:
             return
         
-        self._control_bar.show()
+        self._position_fullscreen_overlay()
+        self._fs_overlay.show()
+        self._fs_overlay.raise_()
     
     def _hide_fullscreen_controls(self):
         """隐藏全屏控制栏"""
         if self._is_fullscreen:
-            self._control_bar.hide()
+            self._fs_overlay.hide()
     
     def _check_mouse_position(self):
         """检测鼠标位置（全屏模式下）"""
@@ -1591,13 +1646,20 @@ class MainWindow(QMainWindow):
         # 检测鼠标是否在窗口底部
         if local_pos.y() > self.height() - 100:
             # 鼠标在底部，显示控制栏并停止隐藏定时器
-            if not self._control_bar.isVisible():
-                self._control_bar.show()
+            if not self._fs_overlay.isVisible():
+                self._show_fullscreen_controls()
             self._hide_control_timer.stop()
         else:
             # 鼠标离开底部，启动隐藏定时器
-            if self._control_bar.isVisible() and not self._hide_control_timer.isActive():
+            if self._fs_overlay.isVisible() and not self._hide_control_timer.isActive():
                 self._hide_control_timer.start(1000)
+    
+    def eventFilter(self, watched, event):
+        """视频尺寸变化时跟随定位全屏覆盖层"""
+        if (watched is self._video_widget and event.type() == QEvent.Type.Resize
+                and self._is_fullscreen and self._fs_overlay.isVisible()):
+            self._position_fullscreen_overlay()
+        return super().eventFilter(watched, event)
     
     def _toggle_playlist(self):
         """切换播放列表显示"""

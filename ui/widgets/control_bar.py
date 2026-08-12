@@ -25,6 +25,37 @@ class ControlBar(QWidget):
     fullscreen_clicked = pyqtSignal()
     loop_changed = pyqtSignal(str)       # "none" / "single" / "all"
     shuffle_toggled = pyqtSignal(bool)
+
+    # 全屏悬浮层样式：半透明背景/按钮/滑块，视频透出
+    _FULLSCREEN_STYLE = """
+    ControlBar { background: transparent; }
+    QPushButton, QToolButton {
+        background-color: rgba(50, 50, 50, 170);
+        border: 1px solid rgba(255, 255, 255, 45);
+        border-radius: 4px;
+        color: #ffffff;
+    }
+    QPushButton:hover, QToolButton:hover { background-color: rgba(0, 120, 212, 210); }
+    QPushButton:pressed, QToolButton:pressed { background-color: rgba(0, 120, 212, 235); }
+    QLabel { background: transparent; color: #ffffff; }
+    QSlider::groove:horizontal {
+        border: none; height: 4px;
+        background: rgba(255, 255, 255, 70); border-radius: 2px;
+    }
+    QSlider::sub-page:horizontal {
+        background: rgba(0, 120, 212, 225); border-radius: 2px;
+    }
+    QSlider::handle:horizontal {
+        background: #ffffff; width: 14px; height: 14px;
+        margin: -5px 0; border-radius: 7px;
+    }
+    QMenu {
+        background-color: rgba(30, 30, 30, 235);
+        border: 1px solid rgba(255, 255, 255, 40);
+        color: #ffffff;
+    }
+    QMenu::item:selected { background-color: rgba(0, 120, 212, 220); }
+    """
     
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -263,6 +294,10 @@ class ControlBar(QWidget):
             self._btn_shuffle.setStyleSheet("QPushButton { background-color: #0078d4; }")
         else:
             self._btn_shuffle.setStyleSheet("")
+
+    def set_fullscreen_overlay(self, enabled: bool):
+        """切换全屏悬浮层样式（True 应用半透明，False 恢复主题）"""
+        self.setStyleSheet(self._FULLSCREEN_STYLE if enabled else "")
     
     def _on_volume_changed(self, value: int):
         """音量变化（滑块拖动）"""
