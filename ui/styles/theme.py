@@ -75,7 +75,7 @@ QListWidget {
 }
 
 QListWidget::item {
-    padding: 8px;
+    padding: 6px 8px;
     border-radius: 4px;
 }
 
@@ -329,7 +329,7 @@ QListWidget {
 }
 
 QListWidget::item {
-    padding: 8px;
+    padding: 6px 8px;
     border-radius: 4px;
 }
 

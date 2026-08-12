@@ -1091,9 +1091,18 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("最近文件列表已清除", 3000)
     
     def _on_files_dropped(self, files: list[str]):
-        """文件拖放"""
-        self._playlist_manager.add_multiple(files)
-        self._playlist_view.refresh()
+        """文件拖放（按绝对路径去重）"""
+        existing = {os.path.normcase(p) for p in self._playlist_manager.get_playlist()}
+        seen = set()
+        new_files = []
+        for p in files:
+            key = os.path.normcase(p)
+            if key not in existing and key not in seen:
+                seen.add(key)
+                new_files.append(p)
+        if new_files:
+            self._playlist_manager.add_multiple(new_files)
+            self._playlist_view.refresh()
     
     def _open_and_play(self, file_path: str):
         """打开并播放文件"""
@@ -1121,7 +1130,6 @@ class MainWindow(QMainWindow):
             # 延迟 refresh 到事件循环下一轮，避免在事件栈内 clear 列表
             # 导致 use-after-free，同时保证播放列表立即更新显示
             QTimer.singleShot(0, self._playlist_view.refresh)
-            self._playlist_view.set_current_index(index)
             self._player.play()
             self._status_label.setText(f"正在播放: {os.path.basename(file_path)}")
             self.setWindowTitle(f"Video Player Pro - {os.path.basename(file_path)}")
@@ -1137,7 +1145,6 @@ class MainWindow(QMainWindow):
                 # 延迟 refresh 到事件循环下一轮，避免在 itemDoubleClicked
                 # 事件栈内 clear 列表导致 use-after-free
                 QTimer.singleShot(0, self._playlist_view.refresh)
-                self._playlist_view.set_current_index(index)
                 self._player.play()
                 
                 self._status_label.setText(f"正在播放: {os.path.basename(file_path)}")
@@ -1602,6 +1609,8 @@ class MainWindow(QMainWindow):
         """媒体播放结束"""
         if self._config.get("playlist.auto_play_next", True):
             self._on_next()
+            # 自动切到下一集后滚动到当前播放行（不影响用户对列表的选中）
+            self._playlist_view.scroll_to_current()
     
     def _on_media_error(self, event: Event):
         """媒体错误"""

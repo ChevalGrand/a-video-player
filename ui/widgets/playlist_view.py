@@ -1,80 +1,260 @@
 """播放列表视图"""
 
+import os
+
+from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QRect
+from PyQt6.QtGui import QAction, QColor, QPen, QPalette
 from PyQt6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
-    QPushButton, QLabel, QFileDialog, QAbstractItemView, QMenu
+    QApplication, QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
+    QPushButton, QLabel, QFileDialog, QAbstractItemView, QMenu,
+    QStyledItemDelegate, QStyle, QStyleOptionViewItem,
 )
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QAction
 
 from core.playlist import get_playlist_manager
 
+# 自定义数据角色：当前播放行标记
+_CURRENT_ROLE = Qt.ItemDataRole.UserRole + 1
+_ACCENT_HEX = "#00e5ff"
+
+
+class _PlaylistItemDelegate(QStyledItemDelegate):
+    """播放列表行自绘：拖拽手柄 + 序号 + 标题 + 当前播放高亮条"""
+
+    _MUTED = QColor(150, 150, 150)
+    _CURRENT_BG = QColor(0, 229, 255, 26)
+
+    def sizeHint(self, option, index):
+        size = super().sizeHint(option, index)
+        size.setHeight(max(size.height(), 32))
+        return size
+
+    def paint(self, painter, option, index):
+        # 先绘制基础背景（选中 / 悬停 / 交替行）
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ""
+        widget = option.widget or self.parent()
+        if widget is not None:
+            widget.style().drawControl(
+                QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget
+            )
+
+        rect = option.rect
+        is_current = index.data(_CURRENT_ROLE) is True
+
+        # 当前播放行：左侧高亮条 + 淡青色背景
+        if is_current:
+            painter.fillRect(
+                QRect(rect.left(), rect.top(), 4, rect.height()), QColor(_ACCENT_HEX)
+            )
+            if not (opt.state & QStyle.StateFlag.State_Selected):
+                painter.fillRect(rect, self._CURRENT_BG)
+
+        # 拖拽手柄
+        painter.setPen(QPen(self._MUTED))
+        painter.drawText(
+            QRect(rect.left() + 6, rect.top(), 20, rect.height()),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignHCenter,
+            "⠿",
+        )
+
+        # 序号
+        painter.drawText(
+            QRect(rect.left() + 28, rect.top(), 30, rect.height()),
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            str(index.row() + 1),
+        )
+
+        # 标题（当前行青色加粗，长标题省略号）
+        title_rect = QRect(rect.left() + 58, rect.top(), max(rect.width() - 60, 0), rect.height())
+        text = index.data(Qt.ItemDataRole.DisplayRole) or ""
+        if is_current:
+            painter.setPen(QPen(QColor(_ACCENT_HEX)))
+            font = opt.font
+            font.setBold(True)
+            painter.setFont(font)
+        else:
+            painter.setPen(QPen(opt.palette.color(QPalette.ColorRole.Text)))
+            painter.setFont(opt.font)
+        elided = painter.fontMetrics().elidedText(
+            text, Qt.TextElideMode.ElideRight, title_rect.width()
+        )
+        painter.drawText(
+            title_rect,
+            Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+            elided,
+        )
+
 
 class _DraggableListWidget(QListWidget):
-    """支持内部拖拽排序的 QListWidget
-    
-    原生 InternalMove 模式仅视觉重排，不会通知父组件同步模型。
-    此子类在 dropEvent 中计算 from/to 并发射 rows_moved 信号，
-    由 PlaylistView 同步 PlaylistManager。
+    """播放列表条目控件——实时滑动重排拖拽
+
+    完全弃用 Qt 的 DnD（NoDragDrop），改为鼠标事件驱动：
+    拖拽时被拖行在列表内实时滑动到目标缝隙，其余行随之错开，
+    所见即所得，落点即最终位置，松开立即生效（Esc/移出列表取消）。
+    拖拽期间仅做视图视觉重排，模型在 rows_moved 信号后由 PlaylistView 同步。
     """
-    
+
     rows_moved = pyqtSignal(int, int)  # from_row, to_row
-    
+
+    _EDGE_PX = 24                      # 边缘自动滚动触发距离
+
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setAcceptDrops(True)
-        self.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
-        self.setDefaultDropAction(Qt.DropAction.MoveAction)
-    
-    def dropEvent(self, event):
-        if event.source() is not self:
-            # 非内部拖放，交由父组件处理（外部文件拖入）
-            event.ignore()
+        self.setDragEnabled(False)
+        self.setDragDropMode(QAbstractItemView.DragDropMode.NoDragDrop)
+        self.setAcceptDrops(False)     # 外部文件拖入由外层 PlaylistView 处理
+
+        self._press_row = -1
+        self._press_pos = QPoint()
+        self._drag_active = False
+        self._drag_from_row = -1
+        self._drag_cur_row = -1
+        self._grab_keyboard = False
+
+    # ---------- 鼠标拖拽 ----------
+
+    def mousePressEvent(self, event):
+        self._press_pos = event.position().toPoint()
+        self._press_row = self.indexAt(self._press_pos).row()
+        self._drag_active = False
+        super().mousePressEvent(event)  # 保留单击选中
+
+    def mouseMoveEvent(self, event):
+        pos = event.position().toPoint()
+        if (event.buttons() & Qt.MouseButton.LeftButton) and self._press_row >= 0:
+            if not self._drag_active:
+                if (pos - self._press_pos).manhattanLength() >= QApplication.startDragDistance():
+                    self._begin_drag()
+                else:
+                    super().mouseMoveEvent(event)
+                    return
+            self._update_drag(pos)
             return
-        
-        from_row = self.currentRow()
-        if from_row < 0:
-            event.ignore()
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if not self._drag_active:
+            super().mouseReleaseEvent(event)  # 单击选中 / 双击播放
             return
-        
-        # 计算目标行（基于鼠标位置）
-        drop_row = self.indexAt(event.position().toPoint()).row()
-        if drop_row < 0:
-            drop_row = self.count() - 1
-        
-        # 不允许拖到自己
-        if from_row == drop_row:
-            event.ignore()
+        self._end_drag(event.position().toPoint())
+        # 拖拽结束后不再调用 super，避免释放位置改动当前选中
+
+    def keyPressEvent(self, event):
+        if self._drag_active and event.key() == Qt.Key.Key_Escape:
+            self._cancel_drag()
             return
-        
-        # 让 Qt 完成视觉移动
-        super().dropEvent(event)
-        
-        # 计算移动后的实际新行：
-        # Qt InternalMove 把 from 行移到 drop_row 之前。
-        # 若 from < drop_row，因 from 已被移除，实际新行 = drop_row - 1
-        # 若 from > drop_row，实际新行 = drop_row
-        new_row = drop_row - 1 if from_row < drop_row else drop_row
-        
-        # 同步模型（PlaylistModel.move 的 to 语义为 pop from 后 insert to，
-        # 即 to 是目标位置；此处 new_row 即为目标位置，与 model 一致）
-        self.rows_moved.emit(from_row, new_row)
+        super().keyPressEvent(event)
+
+    # ---------- 拖拽状态机 ----------
+
+    def _begin_drag(self):
+        if self.count() <= 1:
+            self._press_row = -1
+            return
+        self._drag_active = True
+        self._drag_from_row = self._press_row
+        self._drag_cur_row = self._press_row
+        self.setCursor(Qt.CursorShape.ClosedHandCursor)
+        self._grab_keyboard = True
+        self.grabKeyboard()
+        self._keep_selection(self.item(self._drag_cur_row))
+        self.viewport().update()
+
+    def _update_drag(self, pos):
+        self._auto_scroll(pos)
+        new_pos = self._final_row(self._gap_for(pos), self._drag_cur_row)
+        if new_pos >= 0 and new_pos != self._drag_cur_row:
+            item = self.takeItem(self._drag_cur_row)
+            self.insertItem(new_pos, item)
+            self._drag_cur_row = new_pos
+            self._keep_selection(item)
+            self.viewport().update()
+
+    def _end_drag(self, pos):
+        moved = self._drag_cur_row != self._drag_from_row
+        inside = self.viewport().rect().contains(pos)
+        if moved and inside:
+            self._finish_drag()
+            self.rows_moved.emit(self._drag_from_row, self._drag_cur_row)
+        else:
+            self._cancel_drag()
+
+    def _cancel_drag(self):
+        """取消拖拽：把视图还原到拖拽前顺序（模型未动）"""
+        if self._drag_cur_row != self._drag_from_row:
+            item = self.takeItem(self._drag_cur_row)
+            self.insertItem(self._drag_from_row, item)
+            self._drag_cur_row = self._drag_from_row
+        self._finish_drag()
+        if 0 <= self._drag_from_row < self.count():
+            self._keep_selection(self.item(self._drag_from_row))
+
+    def _finish_drag(self):
+        self._drag_active = False
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        if self._grab_keyboard:
+            self.releaseKeyboard()
+            self._grab_keyboard = False
+        self.viewport().update()
+
+    def _keep_selection(self, item):
+        """保持当前选中为被拖条目（setCurrentItem 不会触发滚动）"""
+        if item is not None:
+            self.setCurrentItem(item)
+
+    # ---------- 数学模型 ----------
+
+    def _gap_for(self, pos) -> int:
+        """返回光标所在插入缝隙（0..n）：0=首行前，n=末行后（追加）"""
+        n = self.count()
+        if n <= 0:
+            return -1
+        if pos.y() <= 0:
+            return 0
+        target = self.indexAt(pos)
+        if not target.isValid():
+            return n
+        row = target.row()
+        rect = self.visualRect(target)
+        if pos.y() < rect.top() + rect.height() / 2:
+            return row
+        return row + 1
+
+    def _final_row(self, gap: int, from_row: int) -> int:
+        """缝隙位置转被拖条目应处行号"""
+        n = self.count()
+        if gap < 0 or n <= 0:
+            return -1
+        to = gap - 1 if from_row < gap else gap
+        return max(0, min(n - 1, to))
+
+    # ---------- 边缘自动滚动 ----------
+
+    def _auto_scroll(self, pos):
+        bar = self.verticalScrollBar()
+        h = self.viewport().height()
+        step = max(1, bar.pageStep() // 8)
+        if pos.y() < self._EDGE_PX:
+            bar.setValue(bar.value() - step)
+        elif pos.y() > h - self._EDGE_PX:
+            bar.setValue(bar.value() + step)
 
 
 class PlaylistView(QWidget):
     """播放列表视图"""
-    
+
     item_selected = pyqtSignal(int)  # 索引
     files_dropped = pyqtSignal(list)  # 文件路径列表
     set_video_shortcut_requested = pyqtSignal(int, str)  # 行索引, 文件路径
     clear_video_shortcut_requested = pyqtSignal(str)  # 文件路径
-    
+
     SUPPORTED_EXTENSIONS = {
         ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm",
         ".m4v", ".ts", ".mts", ".m2ts", ".vob", ".ogv", ".3gp",
         ".mp3", ".wav", ".flac", ".aac", ".ogg", ".wma", ".m4a",
     }
-    
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self._playlist_manager = get_playlist_manager()
@@ -82,48 +262,48 @@ class PlaylistView(QWidget):
         self._setup_ui()
         self._connect_signals()
         self._setup_drag_drop()
-    
+
     def _setup_ui(self):
         """初始化界面"""
         self.setMinimumWidth(250)
-        
+
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(4)
-        
+
         # 标题
         title_layout = QHBoxLayout()
         title_label = QLabel("播放列表")
         title_label.setStyleSheet("font-weight: bold; font-size: 14px;")
         title_layout.addWidget(title_label)
-        
+
         self._count_label = QLabel("0 项")
         self._count_label.setStyleSheet("color: #888888;")
         title_layout.addWidget(self._count_label)
         title_layout.addStretch()
         layout.addLayout(title_layout)
-        
+
         # 按钮栏
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(4)
-        
+
         self._btn_add = QPushButton("添加")
         self._btn_add.setFixedHeight(28)
-        
+
         self._btn_remove = QPushButton("移除")
         self._btn_remove.setFixedHeight(28)
-        
+
         self._btn_clear = QPushButton("清空")
         self._btn_clear.setFixedHeight(28)
-        
+
         self._btn_move_up = QPushButton("↑")
         self._btn_move_up.setFixedSize(28, 28)
         self._btn_move_up.setToolTip("上移")
-        
+
         self._btn_move_down = QPushButton("↓")
         self._btn_move_down.setFixedSize(28, 28)
         self._btn_move_down.setToolTip("下移")
-        
+
         btn_layout.addWidget(self._btn_add)
         btn_layout.addWidget(self._btn_remove)
         btn_layout.addWidget(self._btn_clear)
@@ -131,9 +311,10 @@ class PlaylistView(QWidget):
         btn_layout.addWidget(self._btn_move_up)
         btn_layout.addWidget(self._btn_move_down)
         layout.addLayout(btn_layout)
-        
-        # 播放列表（使用支持内部拖拽同步的子类）
+
+        # 播放列表（支持实时滑动重排拖拽的子类 + 自绘行）
         self._list_widget = _DraggableListWidget(self)
+        self._list_widget.setItemDelegate(_PlaylistItemDelegate(self._list_widget))
         self._list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self._list_widget.setAlternatingRowColors(True)
         self._list_widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -144,7 +325,9 @@ class PlaylistView(QWidget):
         for w in (self._btn_add, self._btn_remove, self._btn_clear,
                   self._btn_move_up, self._btn_move_down, self._list_widget):
             w.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    
+
+        self._update_action_states()
+
     def _connect_signals(self):
         """连接信号"""
         self._btn_add.clicked.connect(self._on_add_clicked)
@@ -153,33 +336,48 @@ class PlaylistView(QWidget):
         self._btn_move_up.clicked.connect(self._on_move_up)
         self._btn_move_down.clicked.connect(self._on_move_down)
         self._list_widget.itemDoubleClicked.connect(self._on_item_double_clicked)
+        self._list_widget.itemSelectionChanged.connect(self._update_action_states)
+        self._list_widget.currentRowChanged.connect(self._update_action_states)
         # 内部拖拽同步模型
         self._list_widget.rows_moved.connect(self._on_rows_moved)
-    
+
     def _setup_drag_drop(self):
         """设置外部文件拖入支持（父 widget 接收外部拖放）"""
         self.setAcceptDrops(True)
-    
+
+    def _move_item(self, from_row: int, to_row: int) -> bool:
+        """就地移动列表项并同步模型（用于 ↑/↓ 按钮，保留选中与滚动条位置）"""
+        if from_row < 0 or to_row < 0 or from_row == to_row:
+            return False
+        if not self._playlist_manager.move(from_row, to_row):
+            return False
+        item = self._list_widget.takeItem(from_row)
+        self._list_widget.insertItem(to_row, item)
+        self._list_widget.setCurrentRow(to_row)
+        self._list_widget.viewport().update()
+        self._update_action_states()
+        return True
+
     def _on_rows_moved(self, from_row: int, to_row: int):
-        """内部拖拽排序后同步模型"""
-        self._playlist_manager.move(from_row, to_row)
-        self.refresh()
-        # 恢复选中行到新位置
-        if 0 <= to_row < self._list_widget.count():
-            self._list_widget.setCurrentRow(to_row)
-    
+        """内部拖拽排序后同步模型（视图在拖拽期间已实时重排，无需再改视图）"""
+        if not self._playlist_manager.move(from_row, to_row):
+            return
+        self._list_widget.setCurrentRow(to_row)
+        self._list_widget.viewport().update()
+        self._update_action_states()
+
     def dragEnterEvent(self, event):
         """拖入事件（仅接受外部文件拖入）"""
         if event.mimeData().hasUrls() and event.source() is not self._list_widget:
             event.acceptProposedAction()
-    
+
     def dropEvent(self, event):
         """放下事件（仅处理外部文件拖入）"""
         if event.source() is self._list_widget:
             # 内部拖放由 _DraggableListWidget 处理
             event.ignore()
             return
-        
+
         # 外部文件拖入
         files = []
         for url in event.mimeData().urls():
@@ -188,13 +386,12 @@ class PlaylistView(QWidget):
                 files.append(path)
         if files:
             self.files_dropped.emit(files)
-    
+
     def _is_supported(self, file_path: str) -> bool:
         """检查文件是否支持"""
-        import os
         ext = os.path.splitext(file_path)[1].lower()
         return ext in self.SUPPORTED_EXTENSIONS
-    
+
     def _on_add_clicked(self):
         """添加按钮点击"""
         files, _ = QFileDialog.getOpenFileNames(
@@ -205,40 +402,61 @@ class PlaylistView(QWidget):
         )
         if files:
             self.files_dropped.emit(files)
-    
+
     def _on_remove_clicked(self):
         """移除按钮点击"""
-        current_row = self._list_widget.currentRow()
-        if current_row >= 0:
-            self._playlist_manager.remove(current_row)
+        row = self._list_widget.currentRow()
+        if row >= 0:
+            self._playlist_manager.remove(row)
             self.refresh()
-    
+            n = self._list_widget.count()
+            if n > 0:
+                self._list_widget.setCurrentRow(min(row, n - 1))
+
     def _on_clear_clicked(self):
         """清空按钮点击"""
         self._playlist_manager.clear()
         self.refresh()
-    
+
+    def _target_move_row(self) -> int:
+        """箭头操作目标行：优先用户选中行，其次当前播放行"""
+        row = self._list_widget.currentRow()
+        if row < 0:
+            row = self._playlist_manager.current_index
+        return row
+
     def _on_move_up(self):
         """上移按钮"""
-        row = self._list_widget.currentRow()
+        row = self._target_move_row()
         if row > 0:
-            self._playlist_manager.move(row, row - 1)
-            self.refresh()
-            self._list_widget.setCurrentRow(row - 1)
-    
+            self._move_item(row, row - 1)
+
     def _on_move_down(self):
         """下移按钮"""
-        row = self._list_widget.currentRow()
+        row = self._target_move_row()
         if row >= 0 and row < self._list_widget.count() - 1:
-            self._playlist_manager.move(row, row + 1)
-            self.refresh()
-            self._list_widget.setCurrentRow(row + 1)
-    
+            self._move_item(row, row + 1)
+
+    def _update_action_states(self):
+        """根据选中/播放状态更新按钮可用性，避免静默无效操作"""
+        n = self._list_widget.count()
+        row = self._list_widget.currentRow()
+        target = row if row >= 0 else self._playlist_manager.current_index
+
+        self._btn_remove.setEnabled(row >= 0)
+        self._btn_clear.setEnabled(n > 0)
+        if target >= 0:
+            self._btn_move_up.setEnabled(target > 0)
+            self._btn_move_down.setEnabled(target < n - 1)
+        else:
+            self._btn_move_up.setEnabled(False)
+            self._btn_move_down.setEnabled(False)
+
     def _on_item_double_clicked(self, item: QListWidgetItem):
         """项目双击"""
         row = self._list_widget.row(item)
         self.item_selected.emit(row)
-    
+
     def set_video_shortcuts_map(self, shortcuts_map: dict):
         self._video_shortcuts_map = shortcuts_map
 
@@ -280,15 +498,26 @@ class PlaylistView(QWidget):
         menu.exec(self._list_widget.mapToGlobal(pos))
 
     def refresh(self):
+        """从模型重建整个列表（保留选中与滚动位置）"""
+        scroll = self._list_widget.verticalScrollBar().value()
+        current_row = self._list_widget.currentRow()
         self._list_widget.clear()
         items = self._playlist_manager.get_items()
         for item in items:
             list_item = QListWidgetItem(item.title)
-            if item.is_current:
-                list_item.setForeground(Qt.GlobalColor.cyan)
+            list_item.setData(_CURRENT_ROLE, item.is_current)
             self._list_widget.addItem(list_item)
         self._count_label.setText(f"{len(items)} 项")
-    
-    def set_current_index(self, index: int):
-        """设置当前选中项"""
-        self._list_widget.setCurrentRow(index)
+        if 0 <= current_row < self._list_widget.count():
+            self._list_widget.setCurrentRow(current_row)
+        self._list_widget.verticalScrollBar().setValue(scroll)
+        self._update_action_states()
+
+    def scroll_to_current(self):
+        """将当前播放行滚动到可见区域（不改变用户选中）"""
+        idx = self._playlist_manager.current_index
+        if 0 <= idx < self._list_widget.count():
+            self._list_widget.scrollToItem(
+                self._list_widget.item(idx),
+                QAbstractItemView.ScrollHint.PositionAtCenter,
+            )
