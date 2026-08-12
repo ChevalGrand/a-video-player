@@ -169,12 +169,13 @@ class PlaylistManager:
 
     @staticmethod
     def _serialize_item(item) -> dict:
-        """条目序列化为 dict（含内嵌书签）"""
+        """条目序列化为 dict（含内嵌书签与快捷键）"""
         return {
             "path": item.file_path,
             "title": item.title,
             "duration": item.duration,
             "bookmarks": item.bookmarks,
+            "shortcut": item.shortcut,
         }
 
     @staticmethod
@@ -189,6 +190,7 @@ class PlaylistManager:
             title=raw.get("title", ""),
             duration=raw.get("duration", 0),
             bookmarks=raw.get("bookmarks", []) or [],
+            shortcut=raw.get("shortcut", "") or "",
         )
 
     @staticmethod

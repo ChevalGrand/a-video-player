@@ -947,6 +947,8 @@ class MainWindow(QMainWindow):
         self._video_shortcuts[shortcut_name] = file_path
         self._config.set("video_shortcuts", self._video_shortcuts)
         self._config.save()
+        # 同步内嵌到播放列表条目
+        self._write_embedded_shortcut(file_path, shortcut_name)
         self._sync_video_shortcuts_to_playlist()
 
     def _on_clear_video_shortcut(self, file_path: str):
@@ -959,6 +961,63 @@ class MainWindow(QMainWindow):
             del self._video_shortcuts[to_remove]
             self._config.set("video_shortcuts", self._video_shortcuts)
             self._config.save()
+        # 同步清除内嵌
+        self._write_embedded_shortcut(file_path, "")
+        self._sync_video_shortcuts_to_playlist()
+
+    def _write_embedded_shortcut(self, file_path: str, shortcut: str):
+        """把视频快捷键写入播放列表条目内嵌并保存（条目不存在或未变化则跳过）"""
+        item = self._playlist_manager.find_item(file_path)
+        if item is None or item.shortcut == shortcut:
+            return
+        item.shortcut = shortcut
+        try:
+            self._playlist_manager.save()
+        except Exception:
+            pass
+
+    def _sync_shortcuts_from_playlist(self):
+        """加载播放列表后双向同步视频快捷键（内嵌 <-> config 全局）
+
+        - embedded -> config：config 丢失（如版本更新重置）后从列表恢复；
+        - config -> embedded：让列表文件自包含，可整体迁移。
+        冲突时 config 现有值优先（保留 config，清除条目内嵌）。
+        """
+        items = self._playlist_manager.get_items()
+        config_changed = False
+        playlist_changed = False
+
+        # embedded -> config
+        for item in items:
+            if not item.shortcut:
+                continue
+            existing = self._video_shortcuts.get(item.shortcut)
+            if existing is None:
+                self._video_shortcuts[item.shortcut] = item.file_path
+                config_changed = True
+            elif os.path.normcase(existing) != os.path.normcase(item.file_path):
+                # key 已指向其它视频：config 优先，释放条目内嵌
+                item.shortcut = ""
+                playlist_changed = True
+
+        # config -> embedded
+        for item in items:
+            if item.shortcut:
+                continue
+            for sc, p in self._video_shortcuts.items():
+                if os.path.normcase(p) == os.path.normcase(item.file_path):
+                    item.shortcut = sc
+                    playlist_changed = True
+                    break
+
+        if config_changed:
+            self._config.set("video_shortcuts", self._video_shortcuts)
+            self._config.save()
+        if playlist_changed:
+            try:
+                self._playlist_manager.save()
+            except Exception:
+                pass
         self._sync_video_shortcuts_to_playlist()
 
     def _get_all_reserved_shortcuts(self) -> set[str]:
@@ -1030,6 +1089,7 @@ class MainWindow(QMainWindow):
         if file:
             if self._playlist_manager.load(file):
                 self._current_playlist_path = file
+                self._sync_shortcuts_from_playlist()
                 self._playlist_view.refresh()
                 self.statusBar().showMessage(f"播放列表已加载: {file}", 3000)
             else:
@@ -1829,6 +1889,7 @@ class MainWindow(QMainWindow):
         if self._restore_playlist_path and os.path.exists(self._restore_playlist_path):
             self._playlist_manager.load(self._restore_playlist_path)
             self._current_playlist_path = self._restore_playlist_path
+            self._sync_shortcuts_from_playlist()
             self._playlist_view.refresh()
             # 在播放列表中定位到保存的文件
             index = self._playlist_manager.find_by_path(self._restore_file)

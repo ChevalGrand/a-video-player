@@ -19,6 +19,8 @@ class PlaylistItem:
     is_current: bool = False
     # 内嵌书签（Bookmark.asdict 形式），随播放列表文件持久化
     bookmarks: list[dict] = field(default_factory=list)
+    # 内嵌视频快捷键（如 "F1"），随播放列表文件持久化
+    shortcut: str = ""
     
     def __post_init__(self):
         if not self.title:
