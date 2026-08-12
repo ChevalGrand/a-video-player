@@ -35,6 +35,7 @@ class PlaylistManager:
         self._event_bus = EventBus()
         self._model = PlaylistModel()
         self._config = get_config()
+        self._current_path: Optional[str] = None  # 最近一次 load/save 的列表路径
     
     @property
     def model(self) -> PlaylistModel:
@@ -138,44 +139,108 @@ class PlaylistManager:
     def find_by_path(self, file_path: str) -> int:
         """根据文件路径查找索引"""
         return self._model.find_by_path(file_path)
+
+    def find_item(self, file_path: str) -> Optional[PlaylistItem]:
+        """根据文件路径查找条目（含内嵌书签），未找到返回 None"""
+        index = self._model.find_by_path(file_path)
+        if 0 <= index < self._model.length:
+            return self._model.items[index]
+        return None
     
     def save(self, file_path: str = None):
-        """保存播放列表到文件"""
+        """保存播放列表到文件
+
+        v2 格式：items 为对象数组，每条目内嵌书签（随列表文件迁移）。
+        旧格式（items 为字符串数组）仍可被 load 读取。
+        """
         if file_path is None:
-            file_path = self._get_default_path()
-        
+            file_path = self._current_path or self._get_default_path()
+
+        self._current_path = file_path
         data = {
-            "items": self._model.to_list(),
-            "current_index": self._model.current_index
+            "version": 2,
+            "current_index": self._model.current_index,
+            "items": [self._serialize_item(item) for item in self._model.items],
         }
-        
+
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         with open(file_path, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-    
+
+    @staticmethod
+    def _serialize_item(item) -> dict:
+        """条目序列化为 dict（含内嵌书签）"""
+        return {
+            "path": item.file_path,
+            "title": item.title,
+            "duration": item.duration,
+            "bookmarks": item.bookmarks,
+        }
+
+    @staticmethod
+    def _deserialize_item(raw):
+        """从 dict 或旧格式字符串构造条目"""
+        from core.playlist.playlist_model import PlaylistItem
+        if isinstance(raw, str):
+            return PlaylistItem(file_path=raw)
+        path = raw.get("path") or raw.get("file_path") or ""
+        return PlaylistItem(
+            file_path=path,
+            title=raw.get("title", ""),
+            duration=raw.get("duration", 0),
+            bookmarks=raw.get("bookmarks", []) or [],
+        )
+
+    @staticmethod
+    def _is_item_entry(raw) -> bool:
+        """判断是否为合法的条目项（过滤空路径）"""
+        if isinstance(raw, str):
+            return bool(raw.strip())
+        if isinstance(raw, dict):
+            return bool(raw.get("path") or raw.get("file_path"))
+        return False
+
     def load(self, file_path: str = None) -> bool:
-        """从文件加载播放列表"""
+        """从文件加载播放列表（兼容 v1 字符串数组与 v2 对象数组）
+
+        加载后把全局兜底书签合并进对应条目内嵌，使列表文件自包含。
+        """
         if file_path is None:
             file_path = self._get_default_path()
-        
+
         if not os.path.exists(file_path):
             return False
-        
+
+        self._current_path = file_path
+
         try:
             with open(file_path, 'r', encoding='utf-8') as f:
                 data = json.load(f)
-            
-            self._model.from_list(data.get("items", []))
+
+            self._model.clear()
+            for raw in data.get("items", []):
+                if self._is_item_entry(raw):
+                    self._model.add_item(self._deserialize_item(raw))
+
             current_index = data.get("current_index", -1)
             if 0 <= current_index < self._model.length:
                 self._model.current_index = current_index
-            
+
+            # 迁移全局兜底书签到内嵌（延迟导入避免循环依赖）
+            try:
+                from core.bookmark_manager import get_bookmark_manager
+                migrated = get_bookmark_manager().on_playlist_loaded(self._model.items)
+                if migrated:
+                    self.save(file_path)
+            except Exception as e:
+                _log.warning("同步全局书签到播放列表失败: %s", e)
+
             self._event_bus.emit(Event(
                 type=EventType.PLAYLIST_CHANGED,
                 data={"action": "load"},
                 source="playlist_manager"
             ))
-            
+
             return True
         except Exception as e:
             _log.error("Failed to load playlist: %s", e)

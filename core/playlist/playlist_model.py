@@ -1,7 +1,13 @@
 """播放列表数据模型"""
 
+import os
 from dataclasses import dataclass, field
 from typing import Optional
+
+
+def normalize_path(path: str) -> str:
+    """归一化路径（大小写/分隔符不敏感），用于路径匹配"""
+    return os.path.normcase(os.path.normpath(path))
 
 
 @dataclass
@@ -11,6 +17,8 @@ class PlaylistItem:
     title: str = ""
     duration: int = 0  # 毫秒
     is_current: bool = False
+    # 内嵌书签（Bookmark.asdict 形式），随播放列表文件持久化
+    bookmarks: list[dict] = field(default_factory=list)
     
     def __post_init__(self):
         if not self.title:
@@ -63,6 +71,11 @@ class PlaylistModel:
     def add(self, file_path: str) -> int:
         """添加项目，返回新项目的索引"""
         item = PlaylistItem(file_path=file_path)
+        self._items.append(item)
+        return len(self._items) - 1
+
+    def add_item(self, item: PlaylistItem) -> int:
+        """添加已构造的条目（保留其字段与内嵌书签），返回索引"""
         self._items.append(item)
         return len(self._items) - 1
     
@@ -175,9 +188,10 @@ class PlaylistModel:
         return prev_index
     
     def find_by_path(self, file_path: str) -> int:
-        """根据文件路径查找索引"""
+        """根据文件路径查找索引（大小写/分隔符不敏感）"""
+        norm = normalize_path(file_path)
         for i, item in enumerate(self._items):
-            if item.file_path == file_path:
+            if normalize_path(item.file_path) == norm:
                 return i
         return -1
     

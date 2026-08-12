@@ -15,7 +15,7 @@ from core.player import MPVPlayer, PlaybackState
 from core.player.mpv_osd_renderer import MPVOSDRenderer
 from core.config import get_config
 from core.playlist import get_playlist_manager
-from core.bookmark_manager import BookmarkManager
+from core.bookmark_manager import get_bookmark_manager
 from plugins import PluginManager, PlayerAPI
 
 from ui.widgets.video_widget import VideoWidget
@@ -339,7 +339,7 @@ class MainWindow(QMainWindow):
         self._config = get_config()
         self._player = MPVPlayer()
         self._playlist_manager = get_playlist_manager()
-        self._bookmark_manager = BookmarkManager()
+        self._bookmark_manager = get_bookmark_manager()
         
         # 初始化 ASS OSD 渲染器
         font_family = self._config.get("osd.style.font_family", "Microsoft YaHei")
