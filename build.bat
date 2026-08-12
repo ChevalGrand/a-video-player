@@ -3,7 +3,7 @@ REM Video Player Pro - Nuitka Build Script
 REM Run: pip install nuitka  (first time only)
 setlocal
 
-REM 运行时数据备份目录（位于项目根，避开 rmdir dist 的删除范围）
+REM Runtime data backup dir (project root, survives rmdir dist)
 set "DATA_BACKUP=build_data_backup"
 
 echo [1/7] Backing up runtime data...
