@@ -214,49 +214,45 @@ class PlaylistModel:
     def move_to_group(self, index: int, group_name: str) -> bool:
         """把条目设置/移动到指定组
 
-        位置语义（尽量不打乱列表相对顺序）：
-        - 初次设置组（原不属于任何组）：只标记组名，不移动位置；
-        - 已在组内，再次设置组（含组间移动）：若与目标组成员相邻
-          （前一条目或后一条目属于目标组），仅更新组名不移动；
-          不相邻时才物理移动到目标组末尾（组不存在则移到列表末尾）；
-        - 目标组除自己外没有其他成员时不移动；
-        - group_name 为空表示仅移出原组（条目留在原地）。
+        位置语义：
+        - group_name 为空：仅移出原组，条目留在原地；
+        - 目标组除自己外没有其他成员（新建组/独苗组）：只标记组名，
+          不移动位置；
+        - 与目标组相邻（前一条目或后一条目属于目标组）：仅更新组名，
+          不移动；
+        - 其余情况（与目标组不相邻）：物理移动到目标组末尾。
         """
         if not (0 <= index < len(self._items)):
             return False
 
         item = self._items[index]
-        first_time = not item.group
-        was_same = item.group == group_name
         item.group = group_name
 
         if not group_name:
             return True
 
         n = len(self._items)
-        prev_in = index > 0 and self._items[index - 1].group == group_name
-        next_in = index < n - 1 and self._items[index + 1].group == group_name
-
-        # 初次设置组 / 已与目标组相邻 / 组内只有自己：不移动
-        if first_time or prev_in or next_in:
-            return True
+        # 目标组其他成员（不含被设置条目自身）
         others = [i for i, it in enumerate(self._items)
                   if i != index and it.group == group_name]
-        if was_same and not others:
+
+        # 新建组/独苗组：不改变位置
+        if not others:
             return True
 
-        # 不相邻的组间/组内调整：物理移动到目标组末尾
-        if others:
-            last = others[-1]
-            # move() 先 pop(from) 再 insert(to)，insert(pos) 插在原 pos 元素之前；
-            # 目标是插到原 last 之后：
-            #   from < last：pop 后 last 前移一位，插在 last 位置即其后
-            #   from > last：last 位置不变，插在 last+1 即其后
-            to_index = last if index < last else last + 1
-        else:
-            # 组不存在或只剩自己：移到列表末尾
-            to_index = n - 1
+        # 与目标组相邻：不移动
+        prev_in = index > 0 and self._items[index - 1].group == group_name
+        next_in = index < n - 1 and self._items[index + 1].group == group_name
+        if prev_in or next_in:
+            return True
 
+        # 不相邻：物理移动到目标组末尾
+        last = others[-1]
+        # move() 先 pop(from) 再 insert(to)，insert(pos) 插在原 pos 元素之前；
+        # 目标是插到原 last 之后：
+        #   from < last：pop 后 last 前移一位，插在 last 位置即其后
+        #   from > last：last 位置不变，插在 last+1 即其后
+        to_index = last if index < last else last + 1
         if to_index != index:
             self.move(index, to_index)
         return True
