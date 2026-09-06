@@ -150,6 +150,32 @@ class PlaylistManager:
     def get_group_names(self) -> list[str]:
         """获取所有非空组名（按首次出现顺序）"""
         return self._model.get_group_names()
+
+    def get_group_colors(self) -> dict[str, str]:
+        """获取组自定义颜色映射（组名 -> "#rrggbb"）"""
+        return self._model.group_colors
+
+    def set_group_color(self, group_name: str, color_hex: str | None):
+        """设置/清除组自定义颜色并保存"""
+        self._model.set_group_color(group_name, color_hex)
+        self._event_bus.emit(Event(
+            type=EventType.PLAYLIST_CHANGED,
+            data={"action": "set_group_color", "group": group_name},
+            source="playlist_manager"
+        ))
+        self.save()
+
+    def dissolve_group(self, group_name: str) -> int:
+        """解散组（成员全部移出并清除自定义颜色），返回移出的成员数"""
+        count = self._model.dissolve_group(group_name)
+        self._event_bus.emit(Event(
+            type=EventType.PLAYLIST_CHANGED,
+            data={"action": "dissolve_group", "group": group_name,
+                  "count": count},
+            source="playlist_manager"
+        ))
+        self.save()
+        return count
     
     def get_playlist(self) -> list[str]:
         """获取播放列表（文件路径列表）"""
@@ -184,6 +210,7 @@ class PlaylistManager:
             "version": 2,
             "current_index": self._model.current_index,
             "items": [self._serialize_item(item) for item in self._model.items],
+            "group_colors": dict(self._model._group_colors),
         }
 
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
@@ -256,6 +283,13 @@ class PlaylistManager:
             current_index = data.get("current_index", -1)
             if 0 <= current_index < self._model.length:
                 self._model.current_index = current_index
+
+            # 组自定义颜色（容错：非法值丢弃）
+            colors = data.get("group_colors", {}) or {}
+            self._model._group_colors = {
+                str(k): str(v) for k, v in colors.items()
+                if isinstance(v, str) and v.startswith("#")
+            }
 
             # 迁移全局兜底书签到内嵌（延迟导入避免循环依赖）
             try:

@@ -604,19 +604,25 @@ class PlaylistView(QWidget):
         scroll = self._list_widget.verticalScrollBar().value()
         current_row = self._list_widget.currentRow()
         keyword = self._search_box.text().strip().lower()
+        custom_colors = self._playlist_manager.get_group_colors()
         self._list_widget.clear()
         items = self._playlist_manager.get_items()
         for item in items:
             list_item = QListWidgetItem(item.title)
             list_item.setData(_CURRENT_ROLE, item.is_current)
             if item.group:
-                # 按组首次出现顺序分配色板颜色，保证各组区分明显
-                if item.group not in self._group_colors:
-                    self._group_colors[item.group] = QColor(
-                        _GROUP_PALETTE[
-                            len(self._group_colors) % len(_GROUP_PALETTE)]
-                    )
-                list_item.setData(_GROUP_ROLE, self._group_colors[item.group])
+                # 颜色优先级：组管理器自定义色 > 按首次出现顺序的默认色板
+                override = custom_colors.get(item.group)
+                if override:
+                    color = QColor(override)
+                else:
+                    if item.group not in self._group_colors:
+                        self._group_colors[item.group] = QColor(
+                            _GROUP_PALETTE[
+                                len(self._group_colors) % len(_GROUP_PALETTE)]
+                        )
+                    color = self._group_colors[item.group]
+                list_item.setData(_GROUP_ROLE, color)
                 list_item.setToolTip(f"组: {item.group}")
             if keyword and keyword not in item.title.lower():
                 list_item.setHidden(True)

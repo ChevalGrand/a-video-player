@@ -626,6 +626,13 @@ class MainWindow(QMainWindow):
         audio_delay_down_action = QAction("音频延迟 -0.5s", self)
         audio_delay_down_action.triggered.connect(lambda: self._on_audio_delay(-500))
         play_menu.addAction(audio_delay_down_action)
+
+        play_menu.addSeparator()
+
+        # 组管理器
+        group_manager_action = QAction("组管理器(&G)", self)
+        group_manager_action.triggered.connect(self._on_group_manager)
+        play_menu.addAction(group_manager_action)
         
         play_menu.addSeparator()
         
@@ -1424,6 +1431,15 @@ class MainWindow(QMainWindow):
         dialog = AudioSubtitleDialog(self._plugin_api, self)
         dialog.exec()
         dialog.deleteLater()
+
+    def _on_group_manager(self):
+        """组管理器"""
+        from ui.dialogs.group_manager_dialog import GroupManagerDialog
+        dialog = GroupManagerDialog(self)
+        dialog.exec()
+        dialog.deleteLater()
+        # 组颜色/成员可能在管理器中被调整，刷新列表视图
+        self._playlist_view.refresh()
     
     def _on_video_filter(self):
         """视频滤镜设置"""

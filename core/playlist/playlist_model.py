@@ -42,6 +42,8 @@ class PlaylistModel:
         # shuffle 队列：Fisher-Yates 洗牌后的播放顺序，保证一轮内不重复
         self._shuffle_queue: list[int] = []
         self._shuffle_pos: int = 0
+        # 组自定义颜色（组名 -> "#rrggbb"），None/缺省用默认色板
+        self._group_colors: dict[str, str] = {}
     
     @property
     def items(self) -> list[PlaylistItem]:
@@ -175,12 +177,39 @@ class PlaylistModel:
         return members[(pos + 1) % len(members)]
 
     def get_group_names(self) -> list[str]:
-        """获取所有非空组名（按首次出现顺序去重）"""
+        """获取所有非空组名（按首次出现顺序去重，含无成员但有自定义色的组）"""
         names: list[str] = []
         for it in self._items:
             if it.group and it.group not in names:
                 names.append(it.group)
+        for name in self._group_colors:
+            if name not in names:
+                names.append(name)
         return names
+
+    # === 组颜色 ===
+
+    @property
+    def group_colors(self) -> dict[str, str]:
+        """组自定义颜色（只读拷贝，组名 -> "#rrggbb"）"""
+        return dict(self._group_colors)
+
+    def set_group_color(self, group_name: str, color_hex: str | None):
+        """设置/清除组自定义颜色（color_hex=None 表示恢复默认色板）"""
+        if color_hex:
+            self._group_colors[group_name] = color_hex
+        else:
+            self._group_colors.pop(group_name, None)
+
+    def dissolve_group(self, group_name: str) -> int:
+        """解散组：所有成员移出组并清除自定义颜色，返回移出的成员数"""
+        count = 0
+        for it in self._items:
+            if it.group == group_name:
+                it.group = ""
+                count += 1
+        self._group_colors.pop(group_name, None)
+        return count
 
     def move_to_group(self, index: int, group_name: str) -> bool:
         """把条目加入指定组（组间移动）
