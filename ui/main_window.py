@@ -2205,6 +2205,14 @@ class MainWindow(QMainWindow):
         # 保存播放器状态和滤镜配置
         self._save_player_state()
         self._save_video_filters()
+
+        # 保存播放列表（分组等操作可能未即时保存，退出时统一落盘）
+        try:
+            if self._playlist_manager.length > 0 or self._current_playlist_path:
+                self._playlist_manager.save(self._current_playlist_path)
+        except Exception as e:
+            from core.logger import get_logger
+            get_logger("main_window").error("保存播放列表失败: %s", e)
         
         # 先卸载插件
         self._plugin_manager.unload_all()

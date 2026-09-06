@@ -134,8 +134,13 @@ class PlaylistManager:
 
     # === 分组 ===
 
+    def _group_op_autosave(self) -> bool:
+        """分组类操作是否立即保存播放列表（可配置，默认关闭，
+        关闭时依赖手动 Ctrl+S 或退出程序时统一保存）"""
+        return bool(self._config.get("playlist.group_autosave", False))
+
     def move_to_group(self, index: int, group_name: str) -> bool:
-        """把条目加入指定组（组间移动，物理移动到目标组末尾）"""
+        """把条目设置/移动到指定组（位置语义见模型 move_to_group）"""
         result = self._model.move_to_group(index, group_name)
         if result:
             self._event_bus.emit(Event(
@@ -144,7 +149,8 @@ class PlaylistManager:
                       "group": group_name},
                 source="playlist_manager"
             ))
-            self.save()
+            if self._group_op_autosave():
+                self.save()
         return result
 
     def get_group_names(self) -> list[str]:
@@ -156,17 +162,19 @@ class PlaylistManager:
         return self._model.group_colors
 
     def set_group_color(self, group_name: str, color_hex: str | None):
-        """设置/清除组自定义颜色并保存"""
+        """设置/清除组自定义颜色（是否立即保存跟随 group_autosave 配置）"""
         self._model.set_group_color(group_name, color_hex)
         self._event_bus.emit(Event(
             type=EventType.PLAYLIST_CHANGED,
             data={"action": "set_group_color", "group": group_name},
             source="playlist_manager"
         ))
-        self.save()
+        if self._group_op_autosave():
+            self.save()
 
     def dissolve_group(self, group_name: str) -> int:
-        """解散组（成员全部移出并清除自定义颜色），返回移出的成员数"""
+        """解散组（成员全部移出并清除自定义颜色），返回移出的成员数
+        （是否立即保存跟随 group_autosave 配置）"""
         count = self._model.dissolve_group(group_name)
         self._event_bus.emit(Event(
             type=EventType.PLAYLIST_CHANGED,
@@ -174,7 +182,8 @@ class PlaylistManager:
                   "count": count},
             source="playlist_manager"
         ))
-        self.save()
+        if self._group_op_autosave():
+            self.save()
         return count
     
     def get_playlist(self) -> list[str]:

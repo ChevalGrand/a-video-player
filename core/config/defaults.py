@@ -19,10 +19,11 @@ DEFAULTS = {
     },
     "playlist": {
         "auto_play_next": True,
-        "loop_mode": "none",  # none, single, all, random
+        "loop_mode": "none",  # none, single, all, group, random
         "shuffle": False,
         "save_history": True,
         "max_history": 100,
+        "group_autosave": False,  # 分组/组颜色操作是否立即保存播放列表（关闭时退出程序或手动保存时落盘）
     },
     "shortcuts": {
         "play_pause": "Space",

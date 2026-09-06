@@ -120,6 +120,12 @@ class SettingsDialog(QDialog):
         
         self._check_shuffle = QCheckBox("随机播放")
         playlist_layout.addRow(self._check_shuffle)
+
+        self._check_group_autosave = QCheckBox("分组操作自动保存播放列表")
+        self._check_group_autosave.setToolTip(
+            "开启后添加进组/组间移动/组颜色等操作立即写入列表文件；\n"
+            "关闭（默认）则退出程序或手动保存（Ctrl+S）时统一落盘")
+        playlist_layout.addRow(self._check_group_autosave)
         
         self._spin_max_recent = QSpinBox()
         self._spin_max_recent.setRange(5, 100)
@@ -459,6 +465,8 @@ class SettingsDialog(QDialog):
         loop_map = {"none": 0, "single": 1, "all": 2, "group": 3}
         self._combo_loop_mode.setCurrentIndex(loop_map.get(loop_mode, 0))
         self._check_shuffle.setChecked(self._config.get("playlist.shuffle", False))
+        self._check_group_autosave.setChecked(
+            self._config.get("playlist.group_autosave", False))
         
         self._spin_max_recent.setValue(self._config.get("recent.max_count", 20))
         
@@ -754,6 +762,8 @@ class SettingsDialog(QDialog):
         loop_map = {0: "none", 1: "single", 2: "all", 3: "group"}
         self._config.set("playlist.loop_mode", loop_map.get(self._combo_loop_mode.currentIndex(), "none"))
         self._config.set("playlist.shuffle", self._check_shuffle.isChecked())
+        self._config.set("playlist.group_autosave",
+                         self._check_group_autosave.isChecked())
         self._config.set("recent.max_count", self._spin_max_recent.value())
         
         # 播放器设置
@@ -813,6 +823,7 @@ class SettingsDialog(QDialog):
         self._check_auto_play_next.setChecked(True)
         self._combo_loop_mode.setCurrentIndex(0)
         self._check_shuffle.setChecked(False)
+        self._check_group_autosave.setChecked(False)
         self._spin_max_recent.setValue(20)
 
         # 播放器
