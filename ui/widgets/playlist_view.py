@@ -61,24 +61,33 @@ class _PlaylistItemDelegate(QStyledItemDelegate):
         rect = option.rect
         is_current = index.data(_CURRENT_ROLE) is True
         gcolor = index.data(_GROUP_ROLE)  # QColor 或 None
-
-        # 组视觉：组色淡染背景 + 右缘组色边框条（同组同色，异组区分）
-        if isinstance(gcolor, QColor):
-            if not (opt.state & QStyle.StateFlag.State_Selected):
-                tint = QColor(gcolor)
-                tint.setAlpha(45 if not is_current else 20)
-                painter.fillRect(rect, tint)
-            painter.fillRect(
-                QRect(rect.right() - 4, rect.top(), 4, rect.height()), gcolor
-            )
+        is_selected = bool(opt.state & QStyle.StateFlag.State_Selected)
 
         # 当前播放行：左侧高亮条 + 淡青色背景
         if is_current:
             painter.fillRect(
                 QRect(rect.left(), rect.top(), 4, rect.height()), QColor(_ACCENT_HEX)
             )
-            if not (opt.state & QStyle.StateFlag.State_Selected):
+            if not is_selected:
                 painter.fillRect(rect, self._CURRENT_BG)
+
+        # 组视觉（最后绘制，避免被选中高亮/当前播放底色遮盖）：
+        # 全状态保留组色淡染——选中行用组色调和高亮色，选中后仍能看出组别；
+        # 右缘组色边框条压在最上层，任何状态下都清晰可见
+        if isinstance(gcolor, QColor):
+            if is_selected:
+                tint = QColor(gcolor)
+                tint.setAlpha(60)
+            elif is_current:
+                tint = QColor(gcolor)
+                tint.setAlpha(25)
+            else:
+                tint = QColor(gcolor)
+                tint.setAlpha(45)
+            painter.fillRect(rect, tint)
+            painter.fillRect(
+                QRect(rect.right() - 4, rect.top(), 4, rect.height()), gcolor
+            )
 
         # 拖拽手柄
         painter.setPen(QPen(self._MUTED))
