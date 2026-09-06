@@ -1,6 +1,7 @@
 ﻿"""MPV 播放器封装"""
 
 import os
+import re
 import sys
 
 from core.logger import get_logger
@@ -41,6 +42,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from eventbus import EventBus, Event, EventType
 from core.player.playback_state import PlaybackState, MediaInfo
+from core.config import get_config
 
 
 class MPVPlayer(QObject):
@@ -77,6 +79,7 @@ class MPVPlayer(QObject):
         self._state = PlaybackState.IDLE
         self._media_info = MediaInfo()
         self._volume = 80
+        self._muted = False
         self._speed = 1.0
         self._duration = 0
         self._position = 0
@@ -106,10 +109,20 @@ class MPVPlayer(QObject):
     def _init_mpv(self):
         """初始化 MPV 实例"""
         try:
+            config = get_config()
+            # 视频输出：auto 映射为 mpv 默认 gpu 输出
+            vo = str(config.get("player.video_output", "auto")).lower()
+            if vo in ("", "auto"):
+                vo = "gpu"
+            # 音频输出：auto 使用多驱动自动尝试链
+            ao = str(config.get("player.audio_output", "auto")).lower()
+            if ao in ("", "auto"):
+                ao = "wasapi,winmm,null"  # 多驱动自动尝试
+            hwdec = "auto" if config.get("player.hardware_acceleration", True) else "no"
             self._player = mpv.MPV(
-                hwdec='auto',
-                vo='gpu',
-                ao='wasapi,winmm,null',  # 多驱动自动尝试
+                hwdec=hwdec,
+                vo=vo,
+                ao=ao,
                 input_default_bindings=False,
                 input_vo_keyboard=False,
                 osd_level=1,
@@ -126,7 +139,7 @@ class MPVPlayer(QObject):
                 log_handler=self._mpv_log,
                 loglevel='error'
             )
-            _log.info("MPV initialized, audio drivers: wasapi,winmm,null")
+            _log.info("MPV initialized, hwdec=%s, vo=%s, ao=%s", hwdec, vo, ao)
             self._register_events()
         except Exception as e:
             raise Exception(f"Failed to initialize MPV: {e}")
@@ -309,9 +322,10 @@ class MPVPlayer(QObject):
             ))
             return True
         except Exception as e:
-            # 忽略音频相关错误
+            # 忽略音频相关错误（用词边界匹配，避免把路径含 "ao" 的文件误判）
             error_msg = str(e).lower()
-            if 'audio' in error_msg or 'ao' in error_msg or 'wasapi' in error_msg:
+            if (re.search(r'\bao\b', error_msg) or 'audio' in error_msg
+                    or 'wasapi' in error_msg):
                 _log.warning("Audio error (ignored): %s", e)
                 # 仍然返回 True，视频可以播放
                 self._content_loaded = True
@@ -439,6 +453,18 @@ class MPVPlayer(QObject):
     def get_volume(self) -> int:
         """获取当前音量"""
         return self._volume
+
+    def set_muted(self, muted: bool):
+        """设置静音（使用 mpv mute 属性，不改变音量值）"""
+        self._muted = bool(muted)
+        try:
+            self._player.mute = self._muted
+        except Exception as e:
+            _log.error("set_muted: %s", e)
+
+    def is_muted(self) -> bool:
+        """获取静音状态"""
+        return self._muted
     
     def set_speed(self, speed: float):
         """设置播放速度"""

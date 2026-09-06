@@ -14,6 +14,7 @@ class ProgressSlider(QSlider):
         super().__init__(Qt.Orientation.Horizontal, parent)
         self._is_dragging = False
         self._last_preview_value = 0
+        self._last_seeked_value = None  # 最近一次已触发 seek 的值，避免重复 seek
         self.setRange(0, 0)
         
         # 节流定时器
@@ -55,19 +56,19 @@ class ProgressSlider(QSlider):
         return value
     
     def mousePressEvent(self, event):
-        """鼠标点击事件"""
+        """鼠标点击事件：立即 seek 一次，并进入拖动状态"""
         if event.button() == Qt.MouseButton.LeftButton:
             value = self._value_from_position(int(event.position().x()))
             self.setValue(value)
             self._is_dragging = True
-            # 点击时立即 seek
+            self._last_seeked_value = value
             self.seek_requested.emit(value)
             event.accept()
         else:
             super().mousePressEvent(event)
-    
+
     def mouseMoveEvent(self, event):
-        """鼠标移动事件（拖动）"""
+        """鼠标移动事件（拖动）：只更新位置与预览，不触发 seek"""
         if self._is_dragging:
             value = self._value_from_position(int(event.position().x()))
             self.setValue(value)
@@ -78,14 +79,15 @@ class ProgressSlider(QSlider):
             event.accept()
         else:
             super().mouseMoveEvent(event)
-    
+
     def mouseReleaseEvent(self, event):
-        """鼠标释放事件"""
+        """鼠标释放事件：位置与已 seek 位置不同时补一次 seek"""
         if event.button() == Qt.MouseButton.LeftButton and self._is_dragging:
             self._is_dragging = False
             self._preview_timer.stop()
-            # 释放时发送 seek
-            self.seek_requested.emit(self.value())
+            if self.value() != self._last_seeked_value:
+                self._last_seeked_value = self.value()
+                self.seek_requested.emit(self.value())
             event.accept()
         else:
             super().mouseReleaseEvent(event)

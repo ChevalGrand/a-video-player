@@ -349,7 +349,6 @@ class MainWindow(QMainWindow):
         self._plugin_manager = PluginManager(self._plugin_api)
         
         self._is_fullscreen = False
-        self._last_keyboard_volume = 80  # 键盘静音 toggle 的恢复音量
         self._plugin_menu_items: dict[str, QMenu] = {}
         self._context_menu_items: list[tuple[str, str, Callable]] = []  # (menu_path, text, callback)
         self._plugin_shortcuts: dict[str, tuple[str, str, Callable]] = {}  # config_name -> (action, display_name, callback)
@@ -384,6 +383,8 @@ class MainWindow(QMainWindow):
         
         # 恢复控制栏 UI 状态
         self._control_bar.update_speed(self._player.get_speed())
+        self._control_bar.set_volume(self._player.get_volume())
+        self._control_bar.set_muted_state(self._player.is_muted())
         loop_mode = self._config.get("playlist.loop_mode", "none")
         shuffle = self._config.get("playlist.shuffle", False)
         self._control_bar.update_loop(loop_mode)
@@ -669,6 +670,7 @@ class MainWindow(QMainWindow):
         self._control_bar.fullscreen_clicked.connect(self._toggle_fullscreen)
         self._control_bar.loop_changed.connect(self._on_loop_changed)
         self._control_bar.shuffle_toggled.connect(self._on_shuffle_toggled)
+        self._control_bar.mute_toggled.connect(self._toggle_mute)
         
         # 播放列表
         self._playlist_view.item_selected.connect(self._play_at_index)
@@ -756,9 +758,10 @@ class MainWindow(QMainWindow):
         """加载播放器状态配置（不触发播放，仅保存到恢复变量）"""
         volume = self._config.get("player.last_state.volume", 80)
         speed = self._config.get("player.last_state.speed", 1.0)
-        
+
         self._player.set_volume(volume)
         self._player.set_speed(speed)
+        self._player.set_muted(bool(self._config.get("player.last_state.muted", False)))
         
         # 保存恢复信息，延迟到 showEvent 后执行
         if self._config.get("general.restore_position", True):
@@ -770,6 +773,7 @@ class MainWindow(QMainWindow):
         """保存播放器状态"""
         self._config.set("player.last_state.volume", self._player.get_volume())
         self._config.set("player.last_state.speed", self._player.get_speed())
+        self._config.set("player.last_state.muted", self._player.is_muted())
         
         # 记住播放位置
         if self._config.get("general.restore_position", True):
@@ -812,7 +816,10 @@ class MainWindow(QMainWindow):
             
             # 按 menu_path 分组
             grouped_items: dict[str, list[tuple[str, Callable]]] = {}
-            for menu_path, text, callback in self._context_menu_items:
+            for entry in self._context_menu_items:
+                if entry is None:
+                    continue  # 已被插件卸载移除的条目
+                menu_path, text, callback = entry
                 if menu_path not in grouped_items:
                     grouped_items[menu_path] = []
                 grouped_items[menu_path].append((text, callback))
@@ -1083,9 +1090,12 @@ class MainWindow(QMainWindow):
             "媒体文件 (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.webm *.m4v *.ts *.mp3 *.wav *.flac *.aac *.ogg);;所有文件 (*)"
         )
         if files:
-            self._on_files_dropped(files)
-            if files:
-                self._play_at_index(0)
+            new_files = self._on_files_dropped(files)
+            # 播放本次新添加的第一个文件（找不到时退回当前项）
+            if new_files:
+                index = self._playlist_manager.find_by_path(new_files[0])
+                if index >= 0:
+                    self._play_at_index(index)
     
     def _on_save_playlist(self):
         """保存播放列表"""
@@ -1171,8 +1181,8 @@ class MainWindow(QMainWindow):
         self._load_recent_files()
         self.statusBar().showMessage("最近文件列表已清除", 3000)
     
-    def _on_files_dropped(self, files: list[str]):
-        """文件拖放（按绝对路径去重）"""
+    def _on_files_dropped(self, files: list[str]) -> list[str]:
+        """文件拖放（按绝对路径去重），返回本次实际新增的文件路径列表"""
         existing = {os.path.normcase(p) for p in self._playlist_manager.get_playlist()}
         seen = set()
         new_files = []
@@ -1184,6 +1194,7 @@ class MainWindow(QMainWindow):
         if new_files:
             self._playlist_manager.add_multiple(new_files)
             self._playlist_view.refresh()
+        return new_files
     
     def _open_and_play(self, file_path: str):
         """打开并播放文件"""
@@ -1199,6 +1210,9 @@ class MainWindow(QMainWindow):
 
         # 添加到最近打开列表
         self._add_to_recent(file_path)
+
+        # 切换前保存当前播放状态，避免异常退出丢失位置
+        self._save_player_state()
 
         # 确保文件在播放列表中
         index = self._playlist_manager.find_by_path(file_path)
@@ -1220,6 +1234,8 @@ class MainWindow(QMainWindow):
         """播放指定索引的媒体"""
         items = self._playlist_manager.get_items()
         if 0 <= index < len(items):
+            # 切换前保存当前播放状态，避免异常退出丢失位置
+            self._save_player_state()
             file_path = items[index].file_path
             if self._player.open(file_path):
                 self._playlist_manager.set_current(index)
@@ -1269,9 +1285,26 @@ class MainWindow(QMainWindow):
     def _on_volume_changed(self, volume: int):
         """音量变化"""
         self._player.set_volume(volume)
-        
+
         # 显示音量 OSD
         self._show_volume_osd(volume)
+
+    def _toggle_mute(self):
+        """静音切换（控制栏按钮与键盘 M 共用，使用 mpv mute，不改变音量值）"""
+        muted = not self._player.is_muted()
+        self._player.set_muted(muted)
+        self._control_bar.set_muted_state(muted)
+        if muted:
+            self._player.show_osd("🔇 静音", duration=1500)
+        else:
+            self._show_volume_osd(self._player.get_volume())
+
+    def _show_seek_osd(self, offset_ms: int):
+        """显示快进/快退 OSD"""
+        sign = "+" if offset_ms >= 0 else "-"
+        seconds = abs(offset_ms) // 1000
+        icon = "⏩" if offset_ms >= 0 else "⏪"
+        self._player.show_osd(f"{icon} {sign}{seconds}s", duration=1000)
     
     def _on_speed_changed(self, speed: float):
         """速度变化"""
@@ -1455,13 +1488,14 @@ class MainWindow(QMainWindow):
     def _on_screenshot(self):
         """截图"""
         save_dir = self._config.get("plugins.config.screenshot.save_directory", "./screenshots")
+        fmt = self._config.get("plugins.config.screenshot.format", "png").lstrip(".")
         os.makedirs(save_dir, exist_ok=True)
-        
+
         from datetime import datetime
         item = self._playlist_manager.current_item
         title = os.path.splitext(os.path.basename(item.file_path))[0] if item else "unknown"
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = f"{title}_{timestamp}.png"
+        filename = f"{title}_{timestamp}.{fmt}"
         filepath = os.path.join(save_dir, filename)
         
         if self._player.capture_frame(filepath):
@@ -1488,11 +1522,10 @@ class MainWindow(QMainWindow):
         self._apply_theme()
         theme = self._config.get("general.theme", "dark")
         QTimer.singleShot(200, lambda: self._set_dark_titlebar(int(self.winId()), theme == "dark"))
-        
-        # 更新播放器设置
-        volume = self._config.get("player.default_volume", 80)
-        self._player.set_volume(volume)
-        
+
+        # 注意：default_volume 仅作为启动音量，不在此处应用，
+        # 避免打开设置点确定后把当前音量重置为默认值
+
         self.statusBar().showMessage("设置已更新", 3000)
     
     def _on_plugin_manager(self):
@@ -1763,8 +1796,8 @@ class MainWindow(QMainWindow):
             return
         
         seek_step = self._config.get("player.seek_step_ms", 5000)
+        long_seek_step = self._config.get("player.long_seek_step_ms", 30000)
         volume_step = self._config.get("player.volume_step", 5)
-        ctrl = bool(modifiers & Qt.KeyboardModifier.ControlModifier)
 
         # 从 config 读取快捷键绑定，fallback 到硬编码默认值
         def get_key(config_name, default):
@@ -1810,6 +1843,16 @@ class MainWindow(QMainWindow):
         if self._check_compound_shortcut("bookmark_next", "Ctrl+]", key, modifiers):
             self._on_bookmark_next()
             return
+
+        # 长快进/快退（可自定义，默认 Ctrl+Right / Ctrl+Left，步长 long_seek_step_ms）
+        if self._check_compound_shortcut("long_seek_forward", "Ctrl+Right", key, modifiers):
+            self._player.seek_relative(long_seek_step)
+            self._show_seek_osd(long_seek_step)
+            return
+        if self._check_compound_shortcut("long_seek_backward", "Ctrl+Left", key, modifiers):
+            self._player.seek_relative(-long_seek_step)
+            self._show_seek_osd(-long_seek_step)
+            return
         
         # 插件快捷键
         for config_name, (action, display_name, callback) in self._plugin_shortcuts.items():
@@ -1834,15 +1877,11 @@ class MainWindow(QMainWindow):
         if key == key_play_pause:
             self._on_play_pause()
         elif key == key_seek_forward:
-            if ctrl:
-                self._player.seek_relative(seek_step * 3)
-            else:
-                self._player.seek_relative(seek_step)
+            self._player.seek_relative(seek_step)
+            self._show_seek_osd(seek_step)
         elif key == key_seek_backward:
-            if ctrl:
-                self._player.seek_relative(-seek_step * 3)
-            else:
-                self._player.seek_relative(-seek_step)
+            self._player.seek_relative(-seek_step)
+            self._show_seek_osd(-seek_step)
         elif key == key_volume_up:
             volume = max(0, min(100, self._player.get_volume() + volume_step))
             self._player.set_volume(volume)
@@ -1854,18 +1893,7 @@ class MainWindow(QMainWindow):
             self._show_volume_osd(volume)
             self._control_bar.set_volume(volume)
         elif key == key_mute:
-            # toggle 语义：当前 >0 则存 _last_keyboard_volume 后静音，否则恢复
-            current = self._player.get_volume()
-            if current > 0:
-                self._last_keyboard_volume = current
-                self._player.set_volume(0)
-                self._show_volume_osd(0)
-                self._control_bar.set_volume(0)
-            else:
-                restore = getattr(self, '_last_keyboard_volume', 80) or 80
-                self._player.set_volume(restore)
-                self._show_volume_osd(restore)
-                self._control_bar.set_volume(restore)
+            self._toggle_mute()
         elif key == key_fullscreen:
             self._toggle_fullscreen()
         elif key == key_escape:

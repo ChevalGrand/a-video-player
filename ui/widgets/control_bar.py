@@ -19,6 +19,7 @@ class ControlBar(QWidget):
     stop_clicked = pyqtSignal()
     seek_requested = pyqtSignal(int)
     volume_changed = pyqtSignal(int)
+    mute_toggled = pyqtSignal()          # 静音切换请求（状态由 player mute 驱动）
     speed_changed = pyqtSignal(float)
     next_clicked = pyqtSignal()
     previous_clicked = pyqtSignal()
@@ -226,22 +227,8 @@ class ControlBar(QWidget):
             self.play_clicked.emit()
     
     def _on_mute_clicked(self):
-        """静音按钮点击 - toggle 语义
-        
-        以当前音量判断状态：volume==0 视为静音，恢复 _last_volume；
-        否则记录 _last_volume 并 emit 0。状态由 player volume 驱动，
-        不再自己管 _is_muted。
-        """
-        current = self._volume_slider.value()
-        if current > 0:
-            # 当前非静音 → 静音
-            self._last_volume = current
-            self._btn_mute.setText("🔇")
-            self.volume_changed.emit(0)
-        else:
-            # 当前静音 → 恢复
-            self._btn_mute.setText("🔊")
-            self.volume_changed.emit(self._last_volume if self._last_volume > 0 else 80)
+        """静音按钮点击 - 发出切换请求，状态由 player mute 统一驱动"""
+        self.mute_toggled.emit()
     
     def _on_speed_selected(self, speed: float):
         """速度菜单项选择"""
@@ -302,17 +289,16 @@ class ControlBar(QWidget):
     def _on_volume_changed(self, value: int):
         """音量变化（滑块拖动）"""
         self._volume_label.setText(f"{value}%")
-        # 同步静音按钮图标（状态由 volume 驱动）
-        self._btn_mute.setText("🔇" if value == 0 else "🔊")
+        # 同步静音按钮图标（静音态优先）
+        self._btn_mute.setText("🔇" if (self._is_muted or value == 0) else "🔊")
         if value > 0:
             self._last_volume = value
         self.volume_changed.emit(value)
     
     def _on_position_preview(self, position_ms: int):
-        """位置预览（拖动进度条时）"""
+        """位置预览（拖动进度条时）：只更新时间显示，拖动中不触发 seek，
+        释放时由 ProgressSlider 统一发出 seek，避免拖动过程反复跳转"""
         self._time_current.setText(self._format_time(position_ms))
-        # 发出 seek 请求，实现画面预览
-        self.seek_requested.emit(position_ms)
     
     def update_state(self, state: PlaybackState):
         """更新播放状态"""
@@ -334,17 +320,21 @@ class ControlBar(QWidget):
         self._progress.update_duration(duration_ms)
         self._time_total.setText(self._format_time(duration_ms))
 
+    def set_muted_state(self, muted: bool):
+        """外部设置静音状态（只更新图标，不改音量滑块）"""
+        self._is_muted = bool(muted)
+        self._btn_mute.setText("🔇" if self._is_muted else "🔊")
+
     def set_volume(self, value: int):
         """外部设置音量显示（不触发信号循环）
-        
+
         统一入口：同步滑块、标签、静音按钮图标。
-        状态由 player volume 单一驱动。
         """
         self._volume_slider.blockSignals(True)
         self._volume_slider.setValue(value)
         self._volume_slider.blockSignals(False)
         self._volume_label.setText(f"{value}%")
-        self._btn_mute.setText("🔇" if value == 0 else "🔊")
+        self._btn_mute.setText("🔇" if (self._is_muted or value == 0) else "🔊")
         if value > 0:
             self._last_volume = value
     

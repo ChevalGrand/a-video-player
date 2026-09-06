@@ -175,10 +175,12 @@ class SettingsDialog(QDialog):
         video_layout = QFormLayout(video_group)
         
         self._check_hw_accel = QCheckBox("启用硬件加速")
+        self._check_hw_accel.setToolTip("更改后需重启应用生效")
         video_layout.addRow(self._check_hw_accel)
-        
+
         self._combo_video_output = QComboBox()
         self._combo_video_output.addItems(["自动", "OpenGL", "Direct3D", "Direct3D11"])
+        self._combo_video_output.setToolTip("更改后需重启应用生效")
         video_layout.addRow("视频输出:", self._combo_video_output)
         
         layout.addWidget(video_group)
@@ -785,15 +787,35 @@ class SettingsDialog(QDialog):
         self.accept()
     
     def _on_reset(self):
-        """恢复默认设置"""
+        """恢复默认设置（只重置界面控件，点"确定/应用"后才写入配置，
+        避免点取消后默认值仍意外落盘）"""
         reply = QMessageBox.question(
             self,
             "恢复默认设置",
-            "确定要恢复所有默认设置吗？",
+            "确定要将界面上的设置恢复为默认值吗？\n（需点击\"确定\"或\"应用\"后才会生效）",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No
         )
-        
-        if reply == QMessageBox.StandardButton.Yes:
-            self._config.reset()
-            self._load_settings()
+
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+
+        # 常规
+        self._combo_theme.setCurrentIndex(0)
+        self._check_start_fullscreen.setChecked(False)
+        self._check_restore_position.setChecked(True)
+        self._check_auto_play_next.setChecked(True)
+        self._combo_loop_mode.setCurrentIndex(0)
+        self._check_shuffle.setChecked(False)
+        self._spin_max_recent.setValue(20)
+
+        # 播放器
+        self._spin_default_volume.setValue(80)
+        self._spin_volume_step.setValue(5)
+        self._spin_seek_step.setValue(5000)
+        self._spin_long_seek_step.setValue(30000)
+        self._check_hw_accel.setChecked(True)
+        self._combo_video_output.setCurrentIndex(0)
+
+        # 快捷键
+        self._on_reset_shortcuts()
