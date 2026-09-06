@@ -246,7 +246,8 @@ class GroupManagerDialog(QDialog):
         v = _VL(sel)
         v.addWidget(_QL(f"选择要加入组“{name}”的视频（可多选）:"))
         lw = _QLW()
-        lw.setSelectionMode(QAbstractItemView.SelectionMode.MultiSelection)
+        # ExtendedSelection：Ctrl 加选、Shift 连续选择、Ctrl+A 全选
+        lw.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         for i, it in ungrouped:
             lw.addItem(it.title)
             lw.item(lw.count() - 1).setData(Qt.ItemDataRole.UserRole, i)
