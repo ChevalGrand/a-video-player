@@ -176,6 +176,8 @@ class PlaylistManager:
             "duration": item.duration,
             "bookmarks": item.bookmarks,
             "shortcut": item.shortcut,
+            "audio_track": item.audio_track,
+            "subtitle_track": item.subtitle_track,
         }
 
     @staticmethod
@@ -191,6 +193,8 @@ class PlaylistManager:
             duration=raw.get("duration", 0),
             bookmarks=raw.get("bookmarks", []) or [],
             shortcut=raw.get("shortcut", "") or "",
+            audio_track=int(raw.get("audio_track", 0) or 0),
+            subtitle_track=int(raw.get("subtitle_track", 0) or 0),
         )
 
     @staticmethod

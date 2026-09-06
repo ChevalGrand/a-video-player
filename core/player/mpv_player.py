@@ -576,16 +576,82 @@ class MPVPlayer(QObject):
     def set_audio_track(self, track_id: int):
         """设置音频轨道"""
         try:
-            self._player.audio_id = track_id
+            self._player.aid = int(track_id)
         except Exception as e:
             _log.error("set_audio_track: %s", e)
-    
-    def set_subtitle_track(self, track_id: int):
-        """设置字幕轨道"""
+
+    def get_audio_track(self) -> int:
+        """获取当前音频轨道 id（无则返回 0）"""
         try:
-            self._player.sub_id = track_id
+            return int(self._player.aid or 0)
+        except Exception:
+            return 0
+
+    def set_subtitle_track(self, track_id: int):
+        """设置字幕轨道；track_id < 0 表示关闭字幕"""
+        try:
+            if track_id < 0:
+                self._player.sid = 'no'
+                self._player.sub_visibility = 'no'
+            else:
+                self._player.sid = int(track_id)
+                self._player.sub_visibility = 'yes'
         except Exception as e:
             _log.error("set_subtitle_track: %s", e)
+
+    def get_subtitle_track(self) -> int:
+        """获取当前字幕轨道 id（关闭或无则返回 -1/0）"""
+        try:
+            sid = self._player.sid
+            return int(sid) if sid else -1
+        except Exception:
+            return -1
+
+    # === 字幕/音频延迟 ===
+
+    def set_sub_delay(self, delay_ms: int):
+        """设置字幕延迟（毫秒，正值字幕延后显示）"""
+        try:
+            self._player.sub_delay = delay_ms / 1000.0
+        except Exception as e:
+            _log.error("set_sub_delay: %s", e)
+
+    def get_sub_delay(self) -> int:
+        """获取字幕延迟（毫秒）"""
+        try:
+            return int(round(float(self._player.sub_delay or 0) * 1000))
+        except Exception:
+            return 0
+
+    def set_audio_delay(self, delay_ms: int):
+        """设置音频延迟（毫秒，正值音频延后）"""
+        try:
+            self._player.audio_delay = delay_ms / 1000.0
+        except Exception as e:
+            _log.error("set_audio_delay: %s", e)
+
+    def get_audio_delay(self) -> int:
+        """获取音频延迟（毫秒）"""
+        try:
+            return int(round(float(self._player.audio_delay or 0) * 1000))
+        except Exception:
+            return 0
+
+    # === 逐帧 ===
+
+    def frame_step(self):
+        """前进一帧（自动暂停）"""
+        try:
+            self._player.command('frame-step')
+        except Exception as e:
+            _log.error("frame_step: %s", e)
+
+    def frame_back_step(self):
+        """后退一帧（自动暂停）"""
+        try:
+            self._player.command('frame-back-step')
+        except Exception as e:
+            _log.error("frame_back_step: %s", e)
     
     def get_subtitle_visibility(self) -> bool:
         """获取字幕可见性"""

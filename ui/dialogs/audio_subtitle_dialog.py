@@ -53,8 +53,8 @@ class AudioSubtitleDialog(QDialog):
         # 轨道信息
         info_group = QGroupBox("轨道信息")
         info_layout = QVBoxLayout(info_group)
-        
-        self._info_label = QLabel("选择轨道查看详细信息")
+
+        self._info_label = QLabel("选择轨道查看详细信息\n轨道选择会按文件记忆，下次播放自动恢复")
         self._info_label.setWordWrap(True)
         info_layout.addWidget(self._info_label)
         
@@ -120,19 +120,20 @@ class AudioSubtitleDialog(QDialog):
     
     def _on_subtitle_changed(self, index: int):
         """字幕轨道变化
-        
-        "无字幕"项 data=-1：关闭字幕可见性；
+
+        "无字幕"项 data=-1：通过 set_subtitle_track(-1) 关闭字幕（并记忆该偏好）；
         其他项：设置字幕轨道并确保可见。
+        轨道选择会按文件记忆，下次播放同一文件自动恢复。
         """
         if index < 0:
             return
         track_id = self._subtitle_combo.currentData()
         if track_id is None:
             return
-        
+
         if track_id < 0:
-            # "无字幕"：关闭字幕可见性
-            self._api.set_subtitle_visibility(False)
+            # "无字幕"：关闭字幕（并记录偏好）
+            self._api.set_subtitle_track(-1)
             self._subtitle_visible.blockSignals(True)
             self._subtitle_visible.setChecked(False)
             self._subtitle_visible.blockSignals(False)
@@ -143,7 +144,7 @@ class AudioSubtitleDialog(QDialog):
             self._subtitle_visible.blockSignals(True)
             self._subtitle_visible.setChecked(True)
             self._subtitle_visible.blockSignals(False)
-        
+
         self._update_info()
     
     def _on_subtitle_visibility_changed(self, checked: bool):

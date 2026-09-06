@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QRect
 from PyQt6.QtGui import QAction, QColor, QPen, QPalette
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
-    QPushButton, QLabel, QFileDialog, QAbstractItemView, QMenu,
+    QPushButton, QLabel, QFileDialog, QAbstractItemView, QMenu, QLineEdit,
     QStyledItemDelegate, QStyle, QStyleOptionViewItem,
 )
 
@@ -105,12 +105,19 @@ class _DraggableListWidget(QListWidget):
         self.setDragDropMode(QAbstractItemView.DragDropMode.NoDragDrop)
         self.setAcceptDrops(False)     # 外部文件拖入由外层 PlaylistView 处理
 
+        self._drag_enabled = True      # 搜索过滤期间禁用重排，避免行号错位
         self._press_row = -1
         self._press_pos = QPoint()
         self._drag_active = False
         self._drag_from_row = -1
         self._drag_cur_row = -1
         self._grab_keyboard = False
+
+    def set_drag_enabled(self, enabled: bool):
+        """搜索过滤时禁用内部拖拽重排"""
+        self._drag_enabled = bool(enabled)
+        if not enabled and self._drag_active:
+            self._cancel_drag()
 
     # ---------- 鼠标拖拽 ----------
 
@@ -149,7 +156,7 @@ class _DraggableListWidget(QListWidget):
     # ---------- 拖拽状态机 ----------
 
     def _begin_drag(self):
-        if self.count() <= 1:
+        if not self._drag_enabled or self.count() <= 1:
             self._press_row = -1
             return
         self._drag_active = True
@@ -312,6 +319,13 @@ class PlaylistView(QWidget):
         btn_layout.addWidget(self._btn_move_down)
         layout.addLayout(btn_layout)
 
+        # 搜索过滤框
+        self._search_box = QLineEdit()
+        self._search_box.setPlaceholderText("🔍 搜索播放列表…")
+        self._search_box.setClearButtonEnabled(True)
+        self._search_box.setFixedHeight(28)
+        layout.addWidget(self._search_box)
+
         # 播放列表（支持实时滑动重排拖拽的子类 + 自绘行）
         self._list_widget = _DraggableListWidget(self)
         self._list_widget.setItemDelegate(_PlaylistItemDelegate(self._list_widget))
@@ -340,6 +354,18 @@ class PlaylistView(QWidget):
         self._list_widget.currentRowChanged.connect(self._update_action_states)
         # 内部拖拽同步模型
         self._list_widget.rows_moved.connect(self._on_rows_moved)
+        # 搜索过滤
+        self._search_box.textChanged.connect(self._on_filter_changed)
+
+    def _on_filter_changed(self, text: str):
+        """按关键字过滤列表（隐藏不匹配行；过滤期间禁用拖拽重排）"""
+        keyword = text.strip().lower()
+        self._list_widget.set_drag_enabled(not keyword)
+        for row in range(self._list_widget.count()):
+            item = self._list_widget.item(row)
+            match = not keyword or keyword in item.text().lower()
+            item.setHidden(not match)
+        self._update_action_states()
 
     def _setup_drag_drop(self):
         """设置外部文件拖入支持（父 widget 接收外部拖放）"""
@@ -498,16 +524,26 @@ class PlaylistView(QWidget):
         menu.exec(self._list_widget.mapToGlobal(pos))
 
     def refresh(self):
-        """从模型重建整个列表（保留选中与滚动位置）"""
+        """从模型重建整个列表（保留选中与滚动位置，并重新应用搜索过滤）"""
         scroll = self._list_widget.verticalScrollBar().value()
         current_row = self._list_widget.currentRow()
+        keyword = self._search_box.text().strip().lower()
         self._list_widget.clear()
         items = self._playlist_manager.get_items()
         for item in items:
             list_item = QListWidgetItem(item.title)
             list_item.setData(_CURRENT_ROLE, item.is_current)
+            if keyword and keyword not in item.title.lower():
+                list_item.setHidden(True)
             self._list_widget.addItem(list_item)
-        self._count_label.setText(f"{len(items)} 项")
+        visible = sum(
+            1 for row in range(self._list_widget.count())
+            if not self._list_widget.item(row).isHidden()
+        )
+        if keyword:
+            self._count_label.setText(f"{visible}/{len(items)} 项")
+        else:
+            self._count_label.setText(f"{len(items)} 项")
         if 0 <= current_row < self._list_widget.count():
             self._list_widget.setCurrentRow(current_row)
         self._list_widget.verticalScrollBar().setValue(scroll)

@@ -21,6 +21,9 @@ class PlaylistItem:
     bookmarks: list[dict] = field(default_factory=list)
     # 内嵌视频快捷键（如 "F1"），随播放列表文件持久化
     shortcut: str = ""
+    # 按文件记忆的轨道偏好（0 = 未设置/默认；轨道 id 从 1 开始）
+    audio_track: int = 0      # 上次选择的音频轨道 id
+    subtitle_track: int = 0   # 上次选择的字幕轨道 id；-1 = 关闭字幕
     
     def __post_init__(self):
         if not self.title:

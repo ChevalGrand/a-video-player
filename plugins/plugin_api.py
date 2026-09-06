@@ -115,7 +115,17 @@ class PlayerAPI(ABC):
     
     @abstractmethod
     def set_subtitle_track(self, track_id: int) -> None:
-        """设置字幕轨道"""
+        """设置字幕轨道；track_id < 0 表示关闭字幕"""
+        ...
+
+    @abstractmethod
+    def get_audio_track(self) -> int:
+        """获取当前音频轨道 id（无则返回 0）"""
+        ...
+
+    @abstractmethod
+    def get_subtitle_track(self) -> int:
+        """获取当前字幕轨道 id（关闭或无则返回 -1）"""
         ...
     
     @abstractmethod

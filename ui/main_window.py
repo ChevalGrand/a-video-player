@@ -103,9 +103,17 @@ class PlayerAPIImpl(PlayerAPI):
     
     def set_audio_track(self, track_id: int) -> None:
         self._player.set_audio_track(track_id)
-    
+        self._window._remember_track_pref(audio=track_id)
+
     def set_subtitle_track(self, track_id: int) -> None:
         self._player.set_subtitle_track(track_id)
+        self._window._remember_track_pref(subtitle=track_id)
+
+    def get_audio_track(self) -> int:
+        return self._player.get_audio_track()
+
+    def get_subtitle_track(self) -> int:
+        return self._player.get_subtitle_track()
     
     def get_subtitle_visibility(self) -> bool:
         return self._player.get_subtitle_visibility()
@@ -358,6 +366,7 @@ class MainWindow(QMainWindow):
         self._hide_control_timer.timeout.connect(self._hide_fullscreen_controls)
         
         self._pending_seek = None  # 启动时待恢复的播放位置
+        self._track_prefs_pending = False  # 新媒体打开后待恢复轨道偏好
         
         # 播放位置恢复（延迟到窗口显示后执行）
         self._restore_file = None
@@ -587,6 +596,36 @@ class MainWindow(QMainWindow):
         ab_loop_clear_action.setShortcut("Ctrl+Shift+C")
         ab_loop_clear_action.triggered.connect(self._on_clear_ab_loop)
         play_menu.addAction(ab_loop_clear_action)
+
+        play_menu.addSeparator()
+
+        # 逐帧
+        frame_step_action = QAction("逐帧前进(&.)", self)
+        frame_step_action.setToolTip("快捷键默认 E")
+        frame_step_action.triggered.connect(self._on_frame_step)
+        play_menu.addAction(frame_step_action)
+
+        frame_back_step_action = QAction("逐帧后退", self)
+        frame_back_step_action.setToolTip("快捷键默认 R")
+        frame_back_step_action.triggered.connect(self._on_frame_back_step)
+        play_menu.addAction(frame_back_step_action)
+
+        # 字幕/音频延迟
+        sub_delay_up_action = QAction("字幕延迟 +0.5s", self)
+        sub_delay_up_action.triggered.connect(lambda: self._on_sub_delay(500))
+        play_menu.addAction(sub_delay_up_action)
+
+        sub_delay_down_action = QAction("字幕延迟 -0.5s", self)
+        sub_delay_down_action.triggered.connect(lambda: self._on_sub_delay(-500))
+        play_menu.addAction(sub_delay_down_action)
+
+        audio_delay_up_action = QAction("音频延迟 +0.5s", self)
+        audio_delay_up_action.triggered.connect(lambda: self._on_audio_delay(500))
+        play_menu.addAction(audio_delay_up_action)
+
+        audio_delay_down_action = QAction("音频延迟 -0.5s", self)
+        audio_delay_down_action.triggered.connect(lambda: self._on_audio_delay(-500))
+        play_menu.addAction(audio_delay_down_action)
         
         play_menu.addSeparator()
         
@@ -1054,6 +1093,9 @@ class MainWindow(QMainWindow):
                           "long_seek_forward", "long_seek_backward",
                           "volume_up", "volume_down", "mute", "fullscreen",
                           "fullscreen_exit", "next", "previous", "screenshot",
+                          "frame_step", "frame_back_step",
+                          "sub_delay_up", "sub_delay_down",
+                          "audio_delay_up", "audio_delay_down",
                           "play_timer_toggle", "play_timer_reset"):
             val = self._config.get(f"shortcuts.{key_name}", "")
             if val:
@@ -1222,6 +1264,7 @@ class MainWindow(QMainWindow):
         # 直接播放，避开 _play_at_index 的 refresh() 链触发 itemDoubleClicked
         if self._player.open(file_path):
             self._playlist_manager.set_current(index)
+            self._track_prefs_pending = True
             # 延迟 refresh 到事件循环下一轮，避免在事件栈内 clear 列表
             # 导致 use-after-free，同时保证播放列表立即更新显示
             QTimer.singleShot(0, self._playlist_view.refresh)
@@ -1239,6 +1282,7 @@ class MainWindow(QMainWindow):
             file_path = items[index].file_path
             if self._player.open(file_path):
                 self._playlist_manager.set_current(index)
+                self._track_prefs_pending = True
                 # 延迟 refresh 到事件循环下一轮，避免在 itemDoubleClicked
                 # 事件栈内 clear 列表导致 use-after-free
                 QTimer.singleShot(0, self._playlist_view.refresh)
@@ -1379,6 +1423,34 @@ class MainWindow(QMainWindow):
         """清除 AB 循环"""
         self._player.clear_ab_loop()
         self._player.show_osd("🔄 循环已清除", duration=2000)
+
+    def _on_frame_step(self):
+        """逐帧前进"""
+        if self._player.get_duration() <= 0:
+            return
+        self._player.frame_step()
+
+    def _on_frame_back_step(self):
+        """逐帧后退"""
+        if self._player.get_duration() <= 0:
+            return
+        self._player.frame_back_step()
+
+    def _on_sub_delay(self, delta_ms: int):
+        """字幕延迟调整（步进 0.5s），OSD 显示累计延迟"""
+        if self._player.get_duration() <= 0:
+            return
+        delay = max(-60000, min(60000, self._player.get_sub_delay() + delta_ms))
+        self._player.set_sub_delay(delay)
+        self._player.show_osd(f"字幕延迟: {delay / 1000:+.1f}s", duration=1500)
+
+    def _on_audio_delay(self, delta_ms: int):
+        """音频延迟调整（步进 0.5s），OSD 显示累计延迟"""
+        if self._player.get_duration() <= 0:
+            return
+        delay = max(-60000, min(60000, self._player.get_audio_delay() + delta_ms))
+        self._player.set_audio_delay(delay)
+        self._player.show_osd(f"音频延迟: {delay / 1000:+.1f}s", duration=1500)
     
     # === 书签 ===
     
@@ -1754,11 +1826,45 @@ class MainWindow(QMainWindow):
         """时长变化"""
         duration = event.data["duration"]
         self._control_bar.update_duration(duration)
-        
+
         # 启动时恢复上次播放位置
         if self._pending_seek is not None and duration > 0:
             self._player.seek(self._pending_seek)
             self._pending_seek = None
+
+        # 新媒体加载完成后恢复按文件记忆的轨道偏好
+        if self._track_prefs_pending and duration > 0:
+            self._track_prefs_pending = False
+            self._apply_track_prefs()
+
+    def _remember_track_pref(self, audio: int = None, subtitle: int = None):
+        """把轨道选择写入当前播放条目（随播放列表持久化）"""
+        item = self._playlist_manager.current_item
+        if item is None:
+            return
+        changed = False
+        if audio is not None and audio != item.audio_track:
+            item.audio_track = int(audio)
+            changed = True
+        if subtitle is not None and subtitle != item.subtitle_track:
+            item.subtitle_track = int(subtitle)
+            changed = True
+        if changed:
+            try:
+                self._playlist_manager.save()
+            except Exception:
+                pass
+
+    def _apply_track_prefs(self):
+        """新媒体加载后恢复该文件的轨道偏好"""
+        item = self._playlist_manager.current_item
+        if item is None:
+            return
+        if item.audio_track > 0:
+            self._player.set_audio_track(item.audio_track)
+        if item.subtitle_track != 0:
+            # -1 = 上次关闭了字幕；>0 = 上次选择的字幕轨
+            self._player.set_subtitle_track(item.subtitle_track)
     
     def _on_media_ended(self, event: Event):
         """媒体播放结束"""
@@ -1816,6 +1922,8 @@ class MainWindow(QMainWindow):
         key_next = get_key("next", "N")
         key_previous = get_key("previous", "P")
         key_screenshot = get_key("screenshot", "F12")
+        key_frame_step = get_key("frame_step", "E")
+        key_frame_back_step = get_key("frame_back_step", "R")
         
         # Play timer 快捷键（支持组合键 Ctrl+Shift+T）
         if self._check_compound_shortcut("play_timer_toggle", "Ctrl+Shift+T", key, modifiers):
@@ -1852,6 +1960,20 @@ class MainWindow(QMainWindow):
         if self._check_compound_shortcut("long_seek_backward", "Ctrl+Left", key, modifiers):
             self._player.seek_relative(-long_seek_step)
             self._show_seek_osd(-long_seek_step)
+            return
+
+        # 字幕/音频延迟调整（步进 0.5s）
+        if self._check_compound_shortcut("sub_delay_up", "Ctrl+Shift+]", key, modifiers):
+            self._on_sub_delay(500)
+            return
+        if self._check_compound_shortcut("sub_delay_down", "Ctrl+Shift+[", key, modifiers):
+            self._on_sub_delay(-500)
+            return
+        if self._check_compound_shortcut("audio_delay_up", "Ctrl+Alt+]", key, modifiers):
+            self._on_audio_delay(500)
+            return
+        if self._check_compound_shortcut("audio_delay_down", "Ctrl+Alt+[", key, modifiers):
+            self._on_audio_delay(-500)
             return
         
         # 插件快捷键
@@ -1905,6 +2027,10 @@ class MainWindow(QMainWindow):
             self._on_previous()
         elif key == key_screenshot:
             self._on_screenshot()
+        elif key == key_frame_step:
+            self._on_frame_step()
+        elif key == key_frame_back_step:
+            self._on_frame_back_step()
     
     @staticmethod
     def _key_name_to_code(name: str) -> int:
