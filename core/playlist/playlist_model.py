@@ -201,6 +201,31 @@ class PlaylistModel:
         else:
             self._group_colors.pop(group_name, None)
 
+    def rename_group(self, old_name: str, new_name: str) -> bool:
+        """重命名组（成员组名更新，自定义颜色跟随）
+
+        - new_name 已存在时为合并：成员并入目标组，保留目标组颜色；
+        - 正常重命名时旧组的自定义颜色一并迁移到新名；
+        - 组不存在或新名为空/同名时返回 False。
+        """
+        if not old_name or not new_name or old_name == new_name:
+            return False
+        exists = old_name in self.get_group_names()
+        if not exists:
+            return False
+
+        count = 0
+        for it in self._items:
+            if it.group == old_name:
+                it.group = new_name
+                count += 1
+
+        # 颜色跟随：目标组已有颜色则保留（合并场景），否则继承旧组颜色
+        old_color = self._group_colors.pop(old_name, None)
+        if old_color and new_name not in self._group_colors:
+            self._group_colors[new_name] = old_color
+        return True
+
     def dissolve_group(self, group_name: str) -> int:
         """解散组：所有成员移出组并清除自定义颜色，返回移出的成员数"""
         count = 0

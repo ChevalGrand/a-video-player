@@ -172,6 +172,21 @@ class PlaylistManager:
         if self._group_op_autosave():
             self.save()
 
+    def rename_group(self, old_name: str, new_name: str) -> bool:
+        """重命名组（成员与自定义颜色跟随；new_name 已存在则为合并）
+        （是否立即保存跟随 group_autosave 配置）"""
+        result = self._model.rename_group(old_name, new_name)
+        if result:
+            self._event_bus.emit(Event(
+                type=EventType.PLAYLIST_CHANGED,
+                data={"action": "rename_group", "old": old_name,
+                      "new": new_name},
+                source="playlist_manager"
+            ))
+            if self._group_op_autosave():
+                self.save()
+        return result
+
     def dissolve_group(self, group_name: str) -> int:
         """解散组（成员全部移出并清除自定义颜色），返回移出的成员数
         （是否立即保存跟随 group_autosave 配置）"""

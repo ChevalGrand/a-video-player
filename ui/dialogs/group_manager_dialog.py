@@ -49,15 +49,21 @@ class GroupManagerDialog(QDialog):
 
         self._group_list = QListWidget()
         self._group_list.currentRowChanged.connect(self._on_group_selected)
+        self._group_list.itemDoubleClicked.connect(
+            lambda item: self._on_rename_group())
         group_layout.addWidget(self._group_list)
 
         btns = QHBoxLayout()
+        self._btn_rename = QPushButton("✏️ 重命名…")
+        self._btn_rename.setToolTip("双击组名也可重命名；新组名已存在时为合并")
+        self._btn_rename.clicked.connect(self._on_rename_group)
         self._btn_color = QPushButton("🎨 设置颜色…")
         self._btn_color.clicked.connect(self._on_set_color)
         self._btn_reset_color = QPushButton("恢复默认色")
         self._btn_reset_color.clicked.connect(self._on_reset_color)
         self._btn_dissolve = QPushButton("解散组")
         self._btn_dissolve.clicked.connect(self._on_dissolve)
+        btns.addWidget(self._btn_rename)
         btns.addWidget(self._btn_color)
         btns.addWidget(self._btn_reset_color)
         btns.addWidget(self._btn_dissolve)
@@ -190,6 +196,7 @@ class GroupManagerDialog(QDialog):
         self._btn_remove.setEnabled(has_group and len(rows) > 0)
         self._btn_add.setEnabled(has_group)
         has_members = has_group and n > 0
+        self._btn_rename.setEnabled(has_group)
         self._btn_color.setEnabled(has_group)
         self._btn_reset_color.setEnabled(has_group)
         self._btn_dissolve.setEnabled(has_group and has_members)
@@ -278,6 +285,39 @@ class GroupManagerDialog(QDialog):
             parent._play_at_index(idx)
 
     # ---------- 组操作 ----------
+
+    def _on_rename_group(self):
+        """重命名当前组（新组名已存在时为合并，需确认）"""
+        from PyQt6.QtWidgets import QInputDialog
+        name = self.current_group()
+        if not name:
+            return
+        new_name, ok = QInputDialog.getText(
+            self, "重命名组", "新的组名:", text=name)
+        if not ok:
+            return
+        new_name = new_name.strip()
+        if not new_name or new_name == name:
+            return
+
+        if new_name in self._manager.get_group_names():
+            reply = QMessageBox.question(
+                self, "合并组",
+                f"组“{new_name}”已存在。\n"
+                f"确定把“{name}”的成员并入该组吗？",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No)
+            if reply != QMessageBox.StandardButton.Yes:
+                return
+
+        if not self._manager.rename_group(name, new_name):
+            return
+        self._refresh_groups()
+        # 重命名后定位到新组名
+        for row in range(self._group_list.count()):
+            if self._group_list.item(row).data(Qt.ItemDataRole.UserRole) == new_name:
+                self._group_list.setCurrentRow(row)
+                break
 
     def _on_set_color(self):
         """设置当前组自定义颜色"""
