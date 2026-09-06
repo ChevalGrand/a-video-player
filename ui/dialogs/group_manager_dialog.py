@@ -70,9 +70,12 @@ class GroupManagerDialog(QDialog):
         member_layout = QVBoxLayout(member_group)
 
         self._member_list = QListWidget()
+        # ExtendedSelection：Ctrl 单选加选、Shift 范围选、Ctrl+A 全选
         self._member_list.setSelectionMode(
-            QAbstractItemView.SelectionMode.SingleSelection)
+            QAbstractItemView.SelectionMode.ExtendedSelection)
         self._member_list.itemDoubleClicked.connect(self._on_member_play)
+        self._member_list.itemSelectionChanged.connect(
+            self._update_member_actions)
         member_layout.addWidget(self._member_list)
 
         mbtns = QHBoxLayout()
@@ -127,13 +130,13 @@ class GroupManagerDialog(QDialog):
             self._group_list.addItem(item)
             if name == current:
                 self._group_list.setCurrentRow(self._group_list.count() - 1)
-        self._group_list.blockSignals(False)
-
         if self._group_list.currentRow() < 0 and self._group_list.count() > 0:
             self._group_list.setCurrentRow(0)
-        elif self._group_list.count() == 0:
-            self._member_list.clear()
-            self._update_member_actions()
+        self._group_list.blockSignals(False)
+
+        # 重建期间 currentRowChanged 信号被屏蔽，手动刷新成员面板，
+        # 否则移出/移动成员后右侧显示不更新（表现为"操作不生效"）
+        self._on_group_selected(self._group_list.currentRow())
 
     @staticmethod
     def _swatch_icon(hex_color: str) -> QIcon:
@@ -170,14 +173,21 @@ class GroupManagerDialog(QDialog):
             self._member_list.addItem(list_item)
         self._update_member_actions()
 
+    def _selected_rows(self) -> list[int]:
+        """成员列表当前选中的行号（升序）"""
+        return sorted(row.row() for row in self._member_list.selectedIndexes())
+
     def _update_member_actions(self):
         """按选中状态更新按钮可用性"""
-        row = self._member_list.currentRow()
+        rows = self._selected_rows()
         n = self._member_list.count()
         has_group = self.current_group() is not None
-        self._btn_up.setEnabled(has_group and row > 0)
-        self._btn_down.setEnabled(has_group and 0 <= row < n - 1)
-        self._btn_remove.setEnabled(has_group and row >= 0)
+        single = has_group and len(rows) == 1
+        # ↑↓ 调整顺序仅支持单选（多选语义不明确）
+        self._btn_up.setEnabled(single and rows[0] > 0)
+        self._btn_down.setEnabled(single and rows[0] < n - 1)
+        # 移出组支持批量
+        self._btn_remove.setEnabled(has_group and len(rows) > 0)
         self._btn_add.setEnabled(has_group)
         has_members = has_group and n > 0
         self._btn_color.setEnabled(has_group)
@@ -187,14 +197,14 @@ class GroupManagerDialog(QDialog):
     # ---------- 成员操作 ----------
 
     def _on_move_member(self, direction: int):
-        """组内上移/下移成员（物理移动，与相邻组内成员交换位置）"""
+        """组内上移/下移成员（物理移动，与相邻组内成员交换位置，仅单选）"""
         name = self.current_group()
-        row = self._member_list.currentRow()
-        if not name or row < 0:
+        rows = self._selected_rows()
+        if not name or len(rows) != 1:
             return
-        members = self._group_member_indices(name)
-        pos = row  # 成员列表顺序 == 播放顺序
+        pos = rows[0]  # 成员列表顺序 == 播放顺序
         target_pos = pos + direction
+        members = self._group_member_indices(name)
         if not (0 <= target_pos < len(members)):
             return
         cur_idx, neighbor_idx = members[pos], members[target_pos]
@@ -206,13 +216,16 @@ class GroupManagerDialog(QDialog):
         self._member_list.setCurrentRow(target_pos)
 
     def _on_remove_member(self):
-        """移出组（条目保留在播放列表原位置）"""
+        """移出组（支持批量，条目保留在播放列表原位置）"""
         name = self.current_group()
-        row = self._member_list.currentRow()
-        if not name or row < 0:
+        rows = self._selected_rows()
+        if not name or not rows:
             return
-        idx = self._member_list.item(row).data(Qt.ItemDataRole.UserRole)
-        self._manager.move_to_group(idx, "")
+        # 移出组不改变列表顺序，索引始终有效
+        indices = [self._member_list.item(r).data(Qt.ItemDataRole.UserRole)
+                   for r in rows]
+        for idx in indices:
+            self._manager.move_to_group(idx, "")
         self._refresh_groups()
 
     def _on_add_ungrouped(self):
