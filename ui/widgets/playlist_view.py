@@ -18,12 +18,22 @@ _CURRENT_ROLE = Qt.ItemDataRole.UserRole + 1
 _GROUP_ROLE = Qt.ItemDataRole.UserRole + 2
 _ACCENT_HEX = "#00e5ff"
 
-
-def _group_color(group_name: str) -> QColor:
-    """按组名生成稳定区分的组色（同组恒定，异组尽量分散色相）"""
-    import zlib
-    hue = zlib.crc32(group_name.encode("utf-8")) % 360
-    return QColor.fromHsv(hue, 160, 220)
+# 组色板：精选高饱和、彼此区分度高的颜色（刻意避开当前播放高亮的青色系），
+# 按组名散列取色，保证每个组都能分到一条清晰可见的颜色
+_GROUP_PALETTE = [
+    "#e53935",  # 红
+    "#fb8c00",  # 橙
+    "#fdd835",  # 黄
+    "#7cb342",  # 黄绿
+    "#43a047",  # 绿
+    "#00897b",  # 深青绿
+    "#1e88e5",  # 蓝
+    "#3949ab",  # 靛蓝
+    "#8e24aa",  # 紫
+    "#d81b60",  # 玫红
+    "#6d4c41",  # 棕
+    "#f06292",  # 粉
+]
 
 
 class _PlaylistItemDelegate(QStyledItemDelegate):
@@ -50,17 +60,16 @@ class _PlaylistItemDelegate(QStyledItemDelegate):
 
         rect = option.rect
         is_current = index.data(_CURRENT_ROLE) is True
-        group = index.data(_GROUP_ROLE) or ""
+        gcolor = index.data(_GROUP_ROLE)  # QColor 或 None
 
         # 组视觉：组色淡染背景 + 右缘组色边框条（同组同色，异组区分）
-        if group:
-            gcolor = _group_color(group)
-            if not (opt.state & QStyle.StateFlag.State_Selected) and not is_current:
+        if isinstance(gcolor, QColor):
+            if not (opt.state & QStyle.StateFlag.State_Selected):
                 tint = QColor(gcolor)
-                tint.setAlpha(26)
+                tint.setAlpha(45 if not is_current else 20)
                 painter.fillRect(rect, tint)
             painter.fillRect(
-                QRect(rect.right() - 3, rect.top(), 3, rect.height()), gcolor
+                QRect(rect.right() - 4, rect.top(), 4, rect.height()), gcolor
             )
 
         # 当前播放行：左侧高亮条 + 淡青色背景
@@ -288,6 +297,7 @@ class PlaylistView(QWidget):
         super().__init__(parent)
         self._playlist_manager = get_playlist_manager()
         self._video_shortcuts_map: dict[str, str] = {}
+        self._group_colors: dict[str, QColor] = {}  # 组名 -> 组色（按首次出现顺序分配）
         self._setup_ui()
         self._connect_signals()
         self._setup_drag_drop()
@@ -593,7 +603,13 @@ class PlaylistView(QWidget):
             list_item = QListWidgetItem(item.title)
             list_item.setData(_CURRENT_ROLE, item.is_current)
             if item.group:
-                list_item.setData(_GROUP_ROLE, item.group)
+                # 按组首次出现顺序分配色板颜色，保证各组区分明显
+                if item.group not in self._group_colors:
+                    self._group_colors[item.group] = QColor(
+                        _GROUP_PALETTE[
+                            len(self._group_colors) % len(_GROUP_PALETTE)]
+                    )
+                list_item.setData(_GROUP_ROLE, self._group_colors[item.group])
                 list_item.setToolTip(f"组: {item.group}")
             if keyword and keyword not in item.title.lower():
                 list_item.setHidden(True)
