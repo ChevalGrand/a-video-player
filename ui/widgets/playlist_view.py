@@ -40,7 +40,6 @@ class _PlaylistItemDelegate(QStyledItemDelegate):
     """播放列表行自绘：拖拽手柄 + 序号 + 标题 + 当前播放高亮条"""
 
     _MUTED = QColor(150, 150, 150)
-    _CURRENT_BG = QColor(0, 229, 255, 26)
 
     def sizeHint(self, option, index):
         size = super().sizeHint(option, index)
@@ -63,13 +62,12 @@ class _PlaylistItemDelegate(QStyledItemDelegate):
         gcolor = index.data(_GROUP_ROLE)  # QColor 或 None
         is_selected = bool(opt.state & QStyle.StateFlag.State_Selected)
 
-        # 当前播放行：左侧高亮条 + 淡青色背景
+        # 当前播放行：左侧青色竖条 + 标题青色加粗（不加整行底色，
+        # 避免与组色淡染/选中高亮混色冲突）
         if is_current:
             painter.fillRect(
                 QRect(rect.left(), rect.top(), 4, rect.height()), QColor(_ACCENT_HEX)
             )
-            if not is_selected:
-                painter.fillRect(rect, self._CURRENT_BG)
 
         # 组视觉（最后绘制，避免被选中高亮/当前播放底色遮盖）：
         # 全状态保留组色淡染——选中行用组色调和高亮色，选中后仍能看出组别；
