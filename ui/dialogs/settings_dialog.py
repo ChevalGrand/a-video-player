@@ -115,7 +115,7 @@ class SettingsDialog(QDialog):
         playlist_layout.addRow(self._check_auto_play_next)
         
         self._combo_loop_mode = QComboBox()
-        self._combo_loop_mode.addItems(["关闭循环", "单曲循环", "列表循环"])
+        self._combo_loop_mode.addItems(["关闭循环", "单曲循环", "列表循环", "组内循环"])
         playlist_layout.addRow("循环模式:", self._combo_loop_mode)
         
         self._check_shuffle = QCheckBox("随机播放")
@@ -456,7 +456,7 @@ class SettingsDialog(QDialog):
         self._check_auto_play_next.setChecked(self._config.get("playlist.auto_play_next", True))
         
         loop_mode = self._config.get("playlist.loop_mode", "none")
-        loop_map = {"none": 0, "single": 1, "all": 2}
+        loop_map = {"none": 0, "single": 1, "all": 2, "group": 3}
         self._combo_loop_mode.setCurrentIndex(loop_map.get(loop_mode, 0))
         self._check_shuffle.setChecked(self._config.get("playlist.shuffle", False))
         
@@ -751,7 +751,7 @@ class SettingsDialog(QDialog):
         self._config.set("general.start_fullscreen", self._check_start_fullscreen.isChecked())
         self._config.set("general.restore_position", self._check_restore_position.isChecked())
         self._config.set("playlist.auto_play_next", self._check_auto_play_next.isChecked())
-        loop_map = {0: "none", 1: "single", 2: "all"}
+        loop_map = {0: "none", 1: "single", 2: "all", 3: "group"}
         self._config.set("playlist.loop_mode", loop_map.get(self._combo_loop_mode.currentIndex(), "none"))
         self._config.set("playlist.shuffle", self._check_shuffle.isChecked())
         self._config.set("recent.max_count", self._spin_max_recent.value())

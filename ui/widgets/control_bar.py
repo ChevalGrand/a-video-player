@@ -155,7 +155,8 @@ class ControlBar(QWidget):
         self._btn_loop.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self._loop_menu = QMenu(self._btn_loop)
         self._loop_actions = []
-        loop_items = [("none", "关闭循环"), ("single", "单曲循环"), ("all", "列表循环")]
+        loop_items = [("none", "关闭循环"), ("single", "单曲循环"),
+                      ("all", "列表循环"), ("group", "组内循环")]
         for mode, label in loop_items:
             act = QAction(label, self._btn_loop)
             act.setData(mode)
@@ -246,20 +247,22 @@ class ControlBar(QWidget):
     def _on_loop_selected(self, mode: str):
         """循环菜单项选择"""
         self._loop_mode = mode
-        icons = {"none": "➡️", "single": "🔂", "all": "🔄"}
-        tips = {"none": "循环模式: 关闭", "single": "循环模式: 单曲循环", "all": "循环模式: 列表循环"}
+        icons = {"none": "➡️", "single": "🔂", "all": "🔄", "group": "👥"}
+        tips = {"none": "循环模式: 关闭", "single": "循环模式: 单曲循环",
+                "all": "循环模式: 列表循环", "group": "循环模式: 组内循环"}
         self._btn_loop.setText(icons.get(mode, "➡️"))
         self._btn_loop.setToolTip(tips.get(mode, "循环模式: 关闭"))
         for act in self._loop_actions:
             act.setCheckable(True)
             act.setChecked(act.data() == mode)
         self.loop_changed.emit(mode)
-    
+
     def update_loop(self, mode: str):
         """外部更新循环模式"""
         self._loop_mode = mode
-        icons = {"none": "➡️", "single": "🔂", "all": "🔄"}
-        tips = {"none": "循环模式: 关闭", "single": "循环模式: 单曲循环", "all": "循环模式: 列表循环"}
+        icons = {"none": "➡️", "single": "🔂", "all": "🔄", "group": "👥"}
+        tips = {"none": "循环模式: 关闭", "single": "循环模式: 单曲循环",
+                "all": "循环模式: 列表循环", "group": "循环模式: 组内循环"}
         self._btn_loop.setText(icons.get(mode, "➡️"))
         self._btn_loop.setToolTip(tips.get(mode, "循环模式: 关闭"))
         for act in self._loop_actions:

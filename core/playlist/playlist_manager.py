@@ -112,7 +112,11 @@ class PlaylistManager:
         """获取下一个播放索引"""
         loop_mode = self._config.get("playlist.loop_mode", "none")
         shuffle = self._config.get("playlist.shuffle", False)
-        return self._model.get_next_index(loop_mode, shuffle)
+        group_name = ""
+        if loop_mode == "group":
+            current = self._model.current_item
+            group_name = current.group if current else ""
+        return self._model.get_next_index(loop_mode, shuffle, group_name)
     
     def get_previous_index(self) -> int:
         """获取上一个播放索引"""
@@ -127,6 +131,25 @@ class PlaylistManager:
             data={"action": "set_current", "index": index},
             source="playlist_manager"
         ))
+
+    # === 分组 ===
+
+    def move_to_group(self, index: int, group_name: str) -> bool:
+        """把条目加入指定组（组间移动，物理移动到目标组末尾）"""
+        result = self._model.move_to_group(index, group_name)
+        if result:
+            self._event_bus.emit(Event(
+                type=EventType.PLAYLIST_CHANGED,
+                data={"action": "move_to_group", "index": index,
+                      "group": group_name},
+                source="playlist_manager"
+            ))
+            self.save()
+        return result
+
+    def get_group_names(self) -> list[str]:
+        """获取所有非空组名（按首次出现顺序）"""
+        return self._model.get_group_names()
     
     def get_playlist(self) -> list[str]:
         """获取播放列表（文件路径列表）"""
@@ -178,6 +201,7 @@ class PlaylistManager:
             "shortcut": item.shortcut,
             "audio_track": item.audio_track,
             "subtitle_track": item.subtitle_track,
+            "group": item.group,
         }
 
     @staticmethod
@@ -195,6 +219,7 @@ class PlaylistManager:
             shortcut=raw.get("shortcut", "") or "",
             audio_track=int(raw.get("audio_track", 0) or 0),
             subtitle_track=int(raw.get("subtitle_track", 0) or 0),
+            group=raw.get("group", "") or "",
         )
 
     @staticmethod

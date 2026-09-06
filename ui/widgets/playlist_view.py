@@ -14,7 +14,16 @@ from core.playlist import get_playlist_manager
 
 # 自定义数据角色：当前播放行标记
 _CURRENT_ROLE = Qt.ItemDataRole.UserRole + 1
+# 自定义数据角色：组名
+_GROUP_ROLE = Qt.ItemDataRole.UserRole + 2
 _ACCENT_HEX = "#00e5ff"
+
+
+def _group_color(group_name: str) -> QColor:
+    """按组名生成稳定区分的组色（同组恒定，异组尽量分散色相）"""
+    import zlib
+    hue = zlib.crc32(group_name.encode("utf-8")) % 360
+    return QColor.fromHsv(hue, 160, 220)
 
 
 class _PlaylistItemDelegate(QStyledItemDelegate):
@@ -41,6 +50,18 @@ class _PlaylistItemDelegate(QStyledItemDelegate):
 
         rect = option.rect
         is_current = index.data(_CURRENT_ROLE) is True
+        group = index.data(_GROUP_ROLE) or ""
+
+        # 组视觉：组色淡染背景 + 右缘组色边框条（同组同色，异组区分）
+        if group:
+            gcolor = _group_color(group)
+            if not (opt.state & QStyle.StateFlag.State_Selected) and not is_current:
+                tint = QColor(gcolor)
+                tint.setAlpha(26)
+                painter.fillRect(rect, tint)
+            painter.fillRect(
+                QRect(rect.right() - 3, rect.top(), 3, rect.height()), gcolor
+            )
 
         # 当前播放行：左侧高亮条 + 淡青色背景
         if is_current:
@@ -255,6 +276,7 @@ class PlaylistView(QWidget):
     files_dropped = pyqtSignal(list)  # 文件路径列表
     set_video_shortcut_requested = pyqtSignal(int, str)  # 行索引, 文件路径
     clear_video_shortcut_requested = pyqtSignal(str)  # 文件路径
+    group_move_requested = pyqtSignal(int, str)  # 行索引, 目标组名（""=移出组）
 
     SUPPORTED_EXTENSIONS = {
         ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm",
@@ -504,6 +526,30 @@ class PlaylistView(QWidget):
 
         menu = QMenu(self)
 
+        # === 分组操作 ===
+        menu.addSeparator()
+        if playlist_items[row].group:
+            action_group_info = QAction(f"组: {playlist_items[row].group}", self)
+            action_group_info.setEnabled(False)
+            menu.addAction(action_group_info)
+
+            action_move_group = QAction("移动到其他组…", self)
+            action_move_group.triggered.connect(
+                lambda: self._prompt_group_move(row))
+            menu.addAction(action_move_group)
+
+            action_leave_group = QAction("移出组", self)
+            action_leave_group.triggered.connect(
+                lambda: self.group_move_requested.emit(row, ""))
+            menu.addAction(action_leave_group)
+        else:
+            action_add_group = QAction("添加进组…", self)
+            action_add_group.triggered.connect(
+                lambda: self._prompt_group_move(row))
+            menu.addAction(action_add_group)
+
+        # 快捷键操作
+        menu.addSeparator()
         if existing_shortcut:
             action_info = QAction(f"快捷键: {existing_shortcut}", self)
             action_info.setEnabled(False)
@@ -523,6 +569,19 @@ class PlaylistView(QWidget):
 
         menu.exec(self._list_widget.mapToGlobal(pos))
 
+    def _prompt_group_move(self, row: int):
+        """弹窗选择目标组（可选已有组或输入新组名）"""
+        from PyQt6.QtWidgets import QInputDialog
+        names = self._playlist_manager.get_group_names()
+        group, ok = QInputDialog.getItem(
+            self, "添加进组",
+            "选择已有组，或直接输入新组名:",
+            names, 0, True)
+        if ok:
+            group = group.strip()
+            if group:
+                self.group_move_requested.emit(row, group)
+
     def refresh(self):
         """从模型重建整个列表（保留选中与滚动位置，并重新应用搜索过滤）"""
         scroll = self._list_widget.verticalScrollBar().value()
@@ -533,6 +592,9 @@ class PlaylistView(QWidget):
         for item in items:
             list_item = QListWidgetItem(item.title)
             list_item.setData(_CURRENT_ROLE, item.is_current)
+            if item.group:
+                list_item.setData(_GROUP_ROLE, item.group)
+                list_item.setToolTip(f"组: {item.group}")
             if keyword and keyword not in item.title.lower():
                 list_item.setHidden(True)
             self._list_widget.addItem(list_item)

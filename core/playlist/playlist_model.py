@@ -24,6 +24,8 @@ class PlaylistItem:
     # 按文件记忆的轨道偏好（0 = 未设置/默认；轨道 id 从 1 开始）
     audio_track: int = 0      # 上次选择的音频轨道 id
     subtitle_track: int = 0   # 上次选择的字幕轨道 id；-1 = 关闭字幕
+    # 所属组名（"" = 不属于任何组）；成员按组名识别，允许在列表中不连续
+    group: str = ""
     
     def __post_init__(self):
         if not self.title:
@@ -126,28 +128,93 @@ class PlaylistModel:
             return True
         return False
     
-    def get_next_index(self, loop_mode: str = "none", shuffle: bool = False) -> int:
+    def get_next_index(self, loop_mode: str = "none", shuffle: bool = False,
+                       group_name: str = "") -> int:
         """获取下一个播放索引
-        
+
         shuffle 模式使用 Fisher-Yates 洗牌队列，保证一轮内每项播放一次
         再重新洗牌，避免随机.choice 重复播放同一项。
+
+        loop_mode="group" 时在 group_name 指定的组内循环；
+        当前项不属于任何组或组内只有自己时返回 -1。
         """
         if not self._items:
             return -1
-        
+
         if shuffle:
             return self._get_next_shuffle_index()
-        
+
         if loop_mode == "single":
             return self._current_index
-        
+
+        if loop_mode == "group":
+            return self._get_next_in_group(group_name)
+
         next_index = self._current_index + 1
         if next_index >= len(self._items):
             if loop_mode == "all":
                 return 0
             return -1
-        
+
         return next_index
+
+    def _get_next_in_group(self, group_name: str) -> int:
+        """获取组内下一个播放索引（组尾循环回组首）
+
+        成员按组名识别（允许不连续）。无组/组内只有当前项时返回 -1。
+        """
+        if not group_name:
+            return -1
+        members = [i for i, it in enumerate(self._items)
+                   if it.group == group_name]
+        if len(members) <= 1:
+            return -1
+        if self._current_index not in members:
+            return -1
+        pos = members.index(self._current_index)
+        return members[(pos + 1) % len(members)]
+
+    def get_group_names(self) -> list[str]:
+        """获取所有非空组名（按首次出现顺序去重）"""
+        names: list[str] = []
+        for it in self._items:
+            if it.group and it.group not in names:
+                names.append(it.group)
+        return names
+
+    def move_to_group(self, index: int, group_name: str) -> bool:
+        """把条目加入指定组（组间移动）
+
+        - 条目已在某组：组名改为目标组（即从原组移除）；
+        - 物理移动到目标组最后一个成员之后（组不存在则移动到列表末尾）；
+        - group_name 为空表示仅移出原组（条目留在原地）。
+        """
+        if not (0 <= index < len(self._items)):
+            return False
+
+        item = self._items[index]
+        item.group = group_name
+
+        if not group_name:
+            return True
+
+        # 目标组最后一个成员（不含被移动条目自身）
+        members = [i for i, it in enumerate(self._items)
+                   if i != index and it.group == group_name]
+        if members:
+            last = members[-1]
+            # move() 先 pop(from) 再 insert(to)，insert(pos) 插在原 pos 元素之前；
+            # 目标是插到原 last 之后：
+            #   from < last：pop 后 last 前移一位，插在 last 位置即其后
+            #   from > last：last 位置不变，插在 last+1 即其后
+            to_index = last if index < last else last + 1
+        else:
+            # 组不存在或只剩自己：移到列表末尾
+            to_index = len(self._items) - 1
+
+        if to_index != index:
+            self.move(index, to_index)
+        return True
     
     def _get_next_shuffle_index(self) -> int:
         """获取 shuffle 模式的下一个索引

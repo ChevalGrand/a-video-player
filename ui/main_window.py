@@ -716,6 +716,7 @@ class MainWindow(QMainWindow):
         self._playlist_view.files_dropped.connect(self._on_files_dropped)
         self._playlist_view.set_video_shortcut_requested.connect(self._on_set_video_shortcut)
         self._playlist_view.clear_video_shortcut_requested.connect(self._on_clear_video_shortcut)
+        self._playlist_view.group_move_requested.connect(self._on_move_to_group)
         
         # 视频控件
         self._video_widget.double_clicked.connect(self._toggle_fullscreen)
@@ -1139,6 +1140,16 @@ class MainWindow(QMainWindow):
                 if index >= 0:
                     self._play_at_index(index)
     
+    def _on_move_to_group(self, row: int, group_name: str):
+        """把播放列表条目加入/移动到指定组（"" = 移出组）"""
+        if self._playlist_manager.move_to_group(row, group_name):
+            if group_name:
+                self.statusBar().showMessage(f"已加入组: {group_name}", 3000)
+            else:
+                self.statusBar().showMessage("已移出组", 3000)
+            # 行号可能因物理移动而变化，刷新视图
+            self._playlist_view.refresh()
+
     def _on_save_playlist(self):
         """保存播放列表"""
         file, _ = QFileDialog.getSaveFileName(
@@ -1357,9 +1368,25 @@ class MainWindow(QMainWindow):
     
     def _on_loop_changed(self, mode: str):
         """循环模式变化"""
+        tips = {"none": "▶ 关闭循环", "single": "🔂 单曲循环",
+                "all": "🔄 列表循环", "group": "👥 组内循环"}
+
+        if mode == "group":
+            item = self._playlist_manager.current_item
+            if not item or not item.group:
+                # 当前视频不属于任何组：警告并回退，不修改配置
+                self.statusBar().showMessage(
+                    "当前视频不属于任何组，组内循环无效", 4000)
+                self._player.show_osd("⚠ 当前视频不属于任何组", duration=2500)
+                prev_mode = self._config.get("playlist.loop_mode", "none")
+                self._control_bar.update_loop(prev_mode)
+                return
+            self._player.show_osd(
+                f"👥 组内循环: {item.group}", duration=2000)
+
         self._config.set("playlist.loop_mode", mode)
-        tips = {"none": "▶ 关闭循环", "single": "🔂 单曲循环", "all": "🔄 列表循环"}
-        self._player.show_osd(tips.get(mode, ""), duration=2000)
+        if mode != "group":
+            self._player.show_osd(tips.get(mode, ""), duration=2000)
     
     def _on_shuffle_toggled(self, enabled: bool):
         """随机播放切换"""
