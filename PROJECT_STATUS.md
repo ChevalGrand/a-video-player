@@ -142,6 +142,26 @@ python main.py
 | UI 控件文本 emoji 残留 | 4 处 | **0** |
 | 单元测试 | 0 | **37 passed**（`tests/`） |
 
+### Phase 7: 设置页布局修复（阶段 A）✅
+
+设置对话框在 640×520 最小窗下会把表单压成一条线（7 行挤成一行、下拉框文字被裁），
+原因是整页无滚动区、控件也没有高度下限。阶段 A 只改布局，不动任何配置语义。
+
+| 改动 | 说明 |
+|------|------|
+| 滚动容器 | 5 个内置页 + 插件注册页全部经 `_wrap_in_scroll()` 包进 `QScrollArea`（无边框、按需滚动） |
+| 最小高度 | `_apply_control_min_sizes()`：下拉/数值/输入 26px、按钮 28px、表格 200px；表单垂直间距 8px、标签右对齐、字段列拉伸 |
+| OSD 页重排 | 单列；字号/偏移/参考高度带 ` px` 后缀；颜色行 = 色块按钮 + 十六进制色值标签 |
+| 继承置灰 | 「继承全局」统一靠右，勾选即置灰对应控件；未选具体 OSD 时「独立设置」整组禁用（不再隐藏，避免跳版） |
+| 尺寸记忆 | `ui.settings_dialog.size` / `.tab` 记住窗口尺寸与标签页，恢复时按屏幕可用区钳制 |
+| 验收脚本 | `tools/settings_layout_check.py`（offscreen；720×660 与 640×520 双尺寸断言 + 逐页截图） |
+
+| 指标 | 修复前 | 修复后 |
+|------|------|------|
+| 被压扁的输入控件（640×520） | 7 行表单整页塌陷 | **0**（OSD 页 27 个控件全部 ≥ 下限） |
+| OSD 页内容高 / 视口高 | 598 / 446，无滚动条（控件被压） | 598 / 446，**滚动范围 152** |
+| 窗口尺寸可调 | 无滚动区，放大后照样挤压 | 任意尺寸可调，且尺寸被记住 |
+
 ### 内置插件 (6个)
 
 | 插件 | 功能 | OSD |
@@ -211,7 +231,7 @@ video_player_pro/
 │       └── icons.py            # 内联 SVG 图标（主题着色 + LRU 缓存）
 │
 ├── plugins_available/          # 6 个内置插件
-├── tools/                      # 基线与对比工具（ui_baseline / baseline_compare / BASELINE.md）
+├── tools/                      # 基线与布局工具（ui_baseline / baseline_compare / settings_layout_check / BASELINE.md）
 ├── tests/                      # pytest 单测（OSD 几何 / 图标 / UI emoji 闸门）
 ├── libs/mpv/libmpv-2.dll       # MPV 动态库
 ├── resources/app.ico           # 应用图标 (可选)
@@ -243,7 +263,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (18项)
+## 六、已修复问题 (19项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -264,6 +284,7 @@ video_player_pro/
 | 16 | 右下/右上 OSD 被画面边缘裁掉 | 显式 `\an` 对齐 + 锚点钳制在画布内 |
 | 17 | 两个插件 OSD 重叠（纵向偏移失效） | `get_osd_overlay_placement` 自动读 plugin.toml 默认值 + 旧 x/y 兼容折算 |
 | 18 | 控制栏/对话框按钮内嵌 emoji 观感差 | 内联 SVG 图标 + 主题着色（20 个图标，P3/P4） |
+| 19 | 设置页在最小窗下表单被压成一行、下拉框文字被裁 | 各页套 `QScrollArea` + 控件最小高度 + 继承态置灰 + 尺寸记忆（阶段 A） |
 
 ---
 
@@ -275,6 +296,8 @@ video_player_pro/
 | OSD 文案 emoji | 📌 | 按需求**保留**（🔇/⏩/🔄 等由 ASS 字体渲染），跨机字体回退可能不一致 |
 | 多屏混合 DPI | 📌 | 窗口拖到不同 DPI 屏幕时，DPR 仅在设置变更时同步，`screenChanged` 钩子待接 |
 | OSD 锚定基准 | 📌 | 当前贴「视频画布」（含黑边）；若要贴画面本身，需在锚点区域扣除 `ml/mr/mt/mb` |
+| 设置页预览与实时联动 | 📌 | 阶段 B/C 待做：对话框内模拟预览（复用 `osd_geometry`）+ `OSD_STYLE_CHANGED` 事件，当前改完需重开 OSD 才刷新 |
+| 锚点控件形态 | 📌 | 阶段 D 待做：锚点下拉框换 3×3 九宫格按钮 + 文案统一 |
 
 ---
 
@@ -358,5 +381,6 @@ build.bat
 | `README.md` | 用户使用手册 + 安装 + 播放控制 |
 | `PLUGIN_DEV.md` | 插件开发完整指南 + OSD 插件模板 |
 | `tools/BASELINE.md` | UI/OSD 基线手册：采集与对比命令、测量口径、P0–P4 实测数据 |
+| `tools/settings_layout_check.py` | 设置对话框布局验收：双尺寸断言控件不被压扁 + 滚动条生效 + 逐页截图 |
 | `tests/` | pytest 单测（`python -m pytest tests -q` → 37 passed） |
 | `PROJECT_STATUS.md` | 本文档 — 项目状态 + 架构 + 版本历史 |

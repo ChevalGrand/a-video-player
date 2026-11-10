@@ -132,6 +132,12 @@ DEFAULTS = {
         "files": [],
         "max_count": 20,
     },
+    "ui": {
+        "settings_dialog": {
+            "size": [720, 660],  # 上次关闭时的窗口尺寸（宽, 高）
+            "tab": 0,  # 上次停留的标签页索引
+        },
+    },
     "developer": {
         "log_level": "info",
         "log_file": "data/player.log",

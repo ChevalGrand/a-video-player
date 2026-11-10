@@ -102,7 +102,7 @@ P0 基线在 `--mode constant` 下会因跨度 6.4px ≫ 1px 判 FAIL（退出�
 ## 单元测试
 
 ```powershell
-python -m pytest tests -q        # 15 passed，纯几何，不加载 Qt/libmpv
+python -m pytest tests -q        # 37 passed，纯几何/图标，不加载 Qt/libmpv
 ```
 
 `tests/test_osd_geometry.py` 覆盖锚点→`\an`、偏移→`\pos` 钳制、旧坐标折算、
@@ -187,3 +187,30 @@ python tools\baseline_compare.py --old debug\baseline\p3 --new debug\baseline\p4
 
 单测：`python -m pytest tests -q` → **37 passed**（`tests/test_icons.py` 11 条，
 含"UI 控件文本 emoji 必须为 0"与"OSD 文案 emoji 必须保留"两条互斥断言）。
+
+## 阶段 A 实测结果（设置页布局修复）
+
+设置页的挤压问题单独由离屏脚本判定，不依赖 mpv，也不需要真实桌面：
+
+```powershell
+python tools\settings_layout_check.py                 # 720x660 + 640x520 各查一遍
+python tools\settings_layout_check.py --size 640,520  # 只查指定尺寸
+# => PASS（0 个控件被压扁；OSD 页滚动范围 152）
+```
+
+判据：
+
+- 挤压：`QComboBox / QSpinBox / QLineEdit / QPushButton` 高度 ≥ 24px、
+  `QCheckBox` ≥ 18px、`QTableWidget` ≥ 120px（同时不小于各自的 `minimumSizeHint()`）
+- 滚动：内容最小高度超出视口时，垂直滚动条范围必须 > 0
+- 语义：色值标签非空；选「全局默认」时「独立设置」整组禁用；「继承全局」勾选/取消能正确置灰
+- 产物：`debug/baseline/settings/<宽>x<高>/tab<N>_<名称>.png` + `dialog.png`
+
+| 指标（640×520） | 修复前 | 修复后 |
+|---|---|---|
+| 被压扁的输入控件 | 7 行表单整页塌陷 | **0**（OSD 页 27 个控件全部达标） |
+| OSD 页 内容高 / 视口高 / 滚动范围 | 598 / 446 / 0（控件被压） | 598 / 446 / **152** |
+| 其余 4 个标签页 | 内容 < 视口，无滚动条 | 不变（355 / 319 / 252 / 252 高） |
+
+控制栏基线（`--scenes ui`）在阶段 A 无变化：`546x88`、emoji 0、图标 8/8 绘制，
+`baseline_compare --old p4 --new p5 --strict-emoji` → PASS。

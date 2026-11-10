@@ -4,11 +4,11 @@ from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QTabWidget, QWidget,
     QLabel, QComboBox, QCheckBox, QSpinBox, QPushButton,
     QGroupBox, QFormLayout, QTableWidget, QTableWidgetItem,
-    QHeaderView, QMessageBox, QColorDialog
+    QHeaderView, QMessageBox, QColorDialog, QScrollArea, QFrame,
+    QLineEdit, QToolButton, QApplication,
 )
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont, QKeyEvent
-
 from core.config import get_config
 from core.player.osd_geometry import legacy_xy_to_anchor
 from plugins import get_plugin_manager
@@ -32,9 +32,10 @@ class SettingsDialog(QDialog):
                 self._osd_overlays[info.name] = info.osd_overlay
         
         self.setWindowTitle("设置")
-        self.setMinimumSize(600, 500)
+        self.setMinimumSize(640, 520)
         self._init_ui()
         self._load_settings()
+        self._restore_geometry()
     
     def _init_ui(self):
         """初始化界面"""
@@ -42,17 +43,22 @@ class SettingsDialog(QDialog):
         
         # 标签页
         self._tab_widget = QTabWidget()
-        self._tab_widget.addTab(self._create_general_tab(), "常规")
-        self._tab_widget.addTab(self._create_player_tab(), "播放器")
-        self._tab_widget.addTab(self._create_shortcuts_tab(), "快捷键")
-        self._tab_widget.addTab(self._create_plugins_tab(), "插件")
-        self._tab_widget.addTab(self._create_osd_tab(), "OSD")
-        
+        self._tab_widget.addTab(
+            self._wrap_in_scroll(self._create_general_tab(), "general"), "常规")
+        self._tab_widget.addTab(
+            self._wrap_in_scroll(self._create_player_tab(), "player"), "播放器")
+        self._tab_widget.addTab(
+            self._wrap_in_scroll(self._create_shortcuts_tab(), "shortcuts"), "快捷键")
+        self._tab_widget.addTab(
+            self._wrap_in_scroll(self._create_plugins_tab(), "plugins"), "插件")
+        self._tab_widget.addTab(
+            self._wrap_in_scroll(self._create_osd_tab(), "osd"), "OSD")
+
         # 添加插件注册的设置页
         for title, factory in self._plugin_pages.items():
             try:
                 widget = factory()
-                self._tab_widget.addTab(widget, title)
+                self._tab_widget.addTab(self._wrap_in_scroll(widget, title), title)
             except Exception as e:
                 print(f"Failed to create plugin settings page '{title}': {e}")
         
@@ -81,6 +87,81 @@ class SettingsDialog(QDialog):
         
         layout.addLayout(button_layout)
     
+    # ---------- 布局 / 尺寸辅助 ----------
+
+    DEFAULT_SIZE = (720, 660)
+
+    def _wrap_in_scroll(self, content: QWidget, name: str = "") -> QScrollArea:
+        """把标签页内容套进滚动区：窗口变小时出现滚动条，而不是压缩控件"""
+        self._apply_control_min_sizes(content)
+        scroll = QScrollArea()
+        scroll.setObjectName(f"settingsScroll_{name}" if name else "settingsScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setWidget(content)
+        return scroll
+
+    @staticmethod
+    def _apply_control_min_sizes(root: QWidget):
+        """给输入控件设最小高度、统一表单间距，避免被压成一条线"""
+        for widget_type, height in ((QComboBox, 26), (QSpinBox, 26),
+                                    (QLineEdit, 26), (QPushButton, 28),
+                                    (QToolButton, 28)):
+            for widget in root.findChildren(widget_type):
+                widget.setMinimumHeight(height)
+        for table in root.findChildren(QTableWidget):
+            table.setMinimumHeight(200)
+            table.verticalHeader().setDefaultSectionSize(26)
+        for form in root.findChildren(QFormLayout):
+            form.setVerticalSpacing(8)
+            form.setHorizontalSpacing(12)
+            form.setFieldGrowthPolicy(
+                QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+            form.setLabelAlignment(Qt.AlignmentFlag.AlignRight
+                                   | Qt.AlignmentFlag.AlignVCenter)
+
+    @staticmethod
+    def _make_row(widgets, inherit: QCheckBox = None) -> QWidget:
+        """一行控件 + 右对齐的「继承全局」复选框"""
+        row = QWidget()
+        hl = QHBoxLayout(row)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.setSpacing(8)
+        for widget in widgets:
+            hl.addWidget(widget)
+        hl.addStretch()
+        if inherit is not None:
+            hl.addWidget(inherit)
+        return row
+
+    def _restore_geometry(self):
+        """恢复上次的窗口尺寸与标签页"""
+        size = self._config.get("ui.settings_dialog.size")
+        width, height = self.DEFAULT_SIZE
+        if isinstance(size, (list, tuple)) and len(size) == 2:
+            try:
+                width = max(int(size[0]), self.minimumWidth())
+                height = max(int(size[1]), self.minimumHeight())
+            except (TypeError, ValueError):
+                width, height = self.DEFAULT_SIZE
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            available = screen.availableGeometry()
+            width = min(width, max(320, available.width() - 80))
+            height = min(height, max(240, available.height() - 80))
+        self.resize(width, height)
+
+        tab = self._config.get("ui.settings_dialog.tab")
+        if isinstance(tab, int) and 0 <= tab < self._tab_widget.count():
+            self._tab_widget.setCurrentIndex(tab)
+
+    def _save_geometry(self):
+        """记住窗口尺寸与标签页，下次打开还原"""
+        self._config.set("ui.settings_dialog.size", [self.width(), self.height()])
+        self._config.set("ui.settings_dialog.tab", self._tab_widget.currentIndex())
+
     def _create_general_tab(self) -> QWidget:
         """创建常规设置标签页"""
         tab = QWidget()
@@ -273,10 +354,11 @@ class SettingsDialog(QDialog):
         self._load_plugins()  # 刷新概览
     
     def _create_osd_tab(self) -> QWidget:
-        """创建 OSD 设置标签页"""
+        """创建 OSD 设置标签页（单列排版 + 控件最小高度 + 外层可滚动）"""
         tab = QWidget()
         layout = QVBoxLayout(tab)
-        
+        layout.setSpacing(10)
+
         # OSD 选择器
         select_layout = QHBoxLayout()
         select_layout.addWidget(QLabel("选择 OSD:"))
@@ -290,21 +372,23 @@ class SettingsDialog(QDialog):
         select_layout.addWidget(self._combo_osd_select)
         select_layout.addStretch()
         layout.addLayout(select_layout)
-        
-        # 全局样式设置
+
+        # 全局样式（对所有 OSD 生效，单个 OSD 可在下面覆盖）
         self._osd_group = QGroupBox("全局默认")
         form = QFormLayout(self._osd_group)
-        
+
         self._combo_osd_font = QComboBox()
         self._combo_osd_font.setEditable(True)
-        self._combo_osd_font.addItems(["Microsoft YaHei", "SimHei", "Arial", "Segoe UI", "Consolas"])
+        self._combo_osd_font.addItems(["Microsoft YaHei", "SimHei", "Arial",
+                                       "Segoe UI", "Consolas"])
         form.addRow("字体:", self._combo_osd_font)
-        
+
         self._spin_osd_font_size = QSpinBox()
         self._spin_osd_font_size.setRange(6, 200)
+        self._spin_osd_font_size.setSuffix(" px")
         form.addRow("字号:", self._spin_osd_font_size)
 
-        # 字号缩放策略：窗口缩放时字号是否跟着变（P2 新增，可配置）
+        # 字号缩放策略：窗口缩放时字号是否跟着变（可配置）
         self._combo_osd_scale_mode = QComboBox()
         self._combo_osd_scale_mode.addItem("固定像素（推荐）", "fixed")
         self._combo_osd_scale_mode.addItem("随窗口缩放", "window")
@@ -316,38 +400,34 @@ class SettingsDialog(QDialog):
         self._spin_osd_scale_ref = QSpinBox()
         self._spin_osd_scale_ref.setRange(240, 4320)
         self._spin_osd_scale_ref.setSingleStep(120)
+        self._spin_osd_scale_ref.setSuffix(" px")
         self._spin_osd_scale_ref.setToolTip(
             "「随窗口缩放」的参考高度：窗口高度等于该值时，字号就是上面的设定值")
         form.addRow("参考高度:", self._spin_osd_scale_ref)
         self._combo_osd_scale_mode.currentIndexChanged.connect(
             self._on_scale_mode_changed)
-        
-        cl = QHBoxLayout()
-        self._btn_osd_text_color = QPushButton()
-        self._btn_osd_text_color.setFixedSize(30, 24)
-        self._btn_osd_text_color.clicked.connect(lambda: self._pick_color("text"))
-        cl.addWidget(QLabel("文字颜色:"))
-        cl.addWidget(self._btn_osd_text_color); cl.addStretch()
-        form.addRow(cl)
-        
-        bl = QHBoxLayout()
-        self._btn_osd_bg_color = QPushButton()
-        self._btn_osd_bg_color.setFixedSize(30, 24)
-        self._btn_osd_bg_color.clicked.connect(lambda: self._pick_color("bg"))
-        bl.addWidget(QLabel("背景颜色:"))
-        bl.addWidget(self._btn_osd_bg_color); bl.addStretch()
-        form.addRow(bl)
-        
+
+        self._btn_osd_text_color = self._make_color_button("text")
+        self._label_osd_text_color = QLabel()
+        form.addRow("文字颜色:", self._make_row(
+            [self._btn_osd_text_color, self._label_osd_text_color]))
+
+        self._btn_osd_bg_color = self._make_color_button("bg")
+        self._label_osd_bg_color = QLabel()
+        form.addRow("背景颜色:", self._make_row(
+            [self._btn_osd_bg_color, self._label_osd_bg_color]))
+
         self._check_osd_global_bold = QCheckBox("粗体")
-        form.addRow(self._check_osd_global_bold)
-        
+        form.addRow("", self._check_osd_global_bold)
+
         layout.addWidget(self._osd_group)
-        
-        # Overlay 专属独立设置
+
+        # 单个 OSD 的独立设置
         self._overlay_group = QGroupBox("独立设置")
+        self._overlay_group.setToolTip(
+            "只对上面选中的 OSD 生效；勾选「继承全局」表示跟随全局默认")
         oform = QFormLayout(self._overlay_group)
-        
-        al = QHBoxLayout()
+
         self._combo_osd_anchor = QComboBox()
         for label, value in (("左上", "top-left"), ("上中", "top-center"),
                              ("右上", "top-right"), ("左中", "middle-left"),
@@ -356,63 +436,53 @@ class SettingsDialog(QDialog):
                              ("右下", "bottom-right")):
             self._combo_osd_anchor.addItem(label, value)
         self._combo_osd_anchor.setToolTip("OSD 贴在画面的哪个角/边，缩放窗口时保持不变")
-        al.addWidget(QLabel("锚点:"))
-        al.addWidget(self._combo_osd_anchor)
         self._check_osd_inherit_xy = QCheckBox("继承全局")
-        al.addWidget(self._check_osd_inherit_xy)
-        oform.addRow("位置:", al)
+        oform.addRow("锚点:", self._make_row(
+            [self._combo_osd_anchor], self._check_osd_inherit_xy))
 
-        pl = QHBoxLayout()
-        pl.addWidget(QLabel("水平:"))
         self._spin_osd_offset_x = QSpinBox()
         self._spin_osd_offset_x.setRange(0, 2000)
         self._spin_osd_offset_x.setSuffix(" px")
-        pl.addWidget(self._spin_osd_offset_x)
-        pl.addSpacing(12)
-        pl.addWidget(QLabel("垂直:"))
         self._spin_osd_offset_y = QSpinBox()
         self._spin_osd_offset_y.setRange(0, 2000)
         self._spin_osd_offset_y.setSuffix(" px")
-        pl.addWidget(self._spin_osd_offset_y)
-        oform.addRow("偏移:", pl)
-        
-        sl = QHBoxLayout()
+        oform.addRow("偏移:", self._make_row(
+            [QLabel("水平"), self._spin_osd_offset_x,
+             QLabel("垂直"), self._spin_osd_offset_y]))
+
         self._spin_osd_ov_font_size = QSpinBox()
         self._spin_osd_ov_font_size.setRange(6, 200)
-        sl.addWidget(self._spin_osd_ov_font_size)
+        self._spin_osd_ov_font_size.setSuffix(" px")
         self._check_osd_inherit_size = QCheckBox("继承全局")
-        sl.addWidget(self._check_osd_inherit_size)
-        oform.addRow("字号:", sl)
-        
-        ocl = QHBoxLayout()
-        self._btn_osd_ov_color = QPushButton()
-        self._btn_osd_ov_color.setFixedSize(30, 24)
-        self._btn_osd_ov_color.clicked.connect(lambda: self._pick_color("ov_text"))
-        ocl.addWidget(QLabel("文字颜色:"))
-        ocl.addWidget(self._btn_osd_ov_color)
+        oform.addRow("字号:", self._make_row(
+            [self._spin_osd_ov_font_size], self._check_osd_inherit_size))
+
         self._check_osd_inherit_color = QCheckBox("继承全局")
-        ocl.addWidget(self._check_osd_inherit_color)
-        oform.addRow(ocl)
-        
-        obgl = QHBoxLayout()
-        self._btn_osd_ov_bg = QPushButton()
-        self._btn_osd_ov_bg.setFixedSize(30, 24)
-        self._btn_osd_ov_bg.clicked.connect(lambda: self._pick_color("ov_bg"))
-        obgl.addWidget(QLabel("背景颜色:"))
-        obgl.addWidget(self._btn_osd_ov_bg)
+        self._btn_osd_ov_color = self._make_color_button("ov_text")
+        self._label_osd_ov_color = QLabel()
+        oform.addRow("文字颜色:", self._make_row(
+            [self._btn_osd_ov_color, self._label_osd_ov_color],
+            self._check_osd_inherit_color))
+
         self._check_osd_inherit_bg = QCheckBox("继承全局")
-        obgl.addWidget(self._check_osd_inherit_bg)
-        oform.addRow(obgl)
-        
-        bold_l = QHBoxLayout()
+        self._btn_osd_ov_bg = self._make_color_button("ov_bg")
+        self._label_osd_ov_bg = QLabel()
+        oform.addRow("背景颜色:", self._make_row(
+            [self._btn_osd_ov_bg, self._label_osd_ov_bg],
+            self._check_osd_inherit_bg))
+
         self._check_osd_ov_bold = QCheckBox("粗体")
-        bold_l.addWidget(self._check_osd_ov_bold)
         self._check_osd_inherit_bold = QCheckBox("继承全局")
-        bold_l.addWidget(self._check_osd_inherit_bold)
-        oform.addRow(bold_l)
-        
+        oform.addRow("粗体:", self._make_row(
+            [self._check_osd_ov_bold], self._check_osd_inherit_bold))
+
+        for check in (self._check_osd_inherit_xy, self._check_osd_inherit_size,
+                      self._check_osd_inherit_color, self._check_osd_inherit_bg,
+                      self._check_osd_inherit_bold):
+            check.toggled.connect(self._sync_osd_inherit_states)
+
         layout.addWidget(self._overlay_group)
-        
+
         # 重置按钮
         reset_layout = QHBoxLayout()
         reset_layout.addStretch()
@@ -420,7 +490,7 @@ class SettingsDialog(QDialog):
         self._btn_reset_osd.clicked.connect(self._on_reset_osd)
         reset_layout.addWidget(self._btn_reset_osd)
         layout.addLayout(reset_layout)
-        
+
         layout.addStretch()
         return tab
     
@@ -428,15 +498,16 @@ class SettingsDialog(QDialog):
         """OSD 选择变化"""
         name = self._combo_osd_select.currentText()
         is_global = (name == "全局默认")
-        self._overlay_group.setVisible(not is_global)
-        
+
         if is_global:
+            self._update_color_swatches()
+            self._sync_osd_inherit_states()
             return
-        
+
         # 加载 overlay 专属默认值和当前配置
         defaults = self._osd_overlays.get(name, {})
         cfg = f"plugins.config.osd.{name}"
-        
+
         # 位置：新配置用 anchor/offset；旧配置只有 x/y 时折算成锚点 + 偏移
         anchor_val = self._config.get(f"{cfg}.anchor") or defaults.get("anchor")
         off_x = self._config.get(f"{cfg}.offset_x")
@@ -467,30 +538,80 @@ class SettingsDialog(QDialog):
             ov_size = self._config.get(f"{cfg}.font_size")
         self._spin_osd_ov_font_size.setValue(
             int(ov_size) if ov_size is not None else self._spin_osd_font_size.value())
-        ov_color = self._config.get(f"{cfg}.text_color") or "#FFFFFF"
-        self._osd_ov_text_color = ov_color
-        self._btn_osd_ov_color.setStyleSheet(f"background-color: {ov_color}; min-width: 30px;")
-        
-        ov_bg = self._config.get(f"{cfg}.background_color") or "rgba(0, 0, 0, 150)"
-        self._osd_ov_bg_color = ov_bg
-        self._btn_osd_ov_bg.setStyleSheet(f"background-color: {ov_bg}; min-width: 30px;")
-        
+
+        self._osd_ov_text_color = self._config.get(f"{cfg}.text_color") or "#FFFFFF"
+        self._osd_ov_bg_color = (self._config.get(f"{cfg}.background_color")
+                                 or "rgba(0, 0, 0, 150)")
+
         ov_bold = self._config.get(f"{cfg}.bold")
-        self._check_osd_ov_bold.setChecked(ov_bold if ov_bold is not None else self._check_osd_global_bold.isChecked())
-        
+        self._check_osd_ov_bold.setChecked(
+            ov_bold if ov_bold is not None else self._check_osd_global_bold.isChecked())
+
         has_placement = (self._config.get(f"{cfg}.anchor") is not None
                          or self._config.get(f"{cfg}.offset_x") is not None
                          or self._config.get(f"{cfg}.x") is not None)
         has_size = (self._config.get(f"{cfg}.font_size_px") is not None
                     or self._config.get(f"{cfg}.font_size") is not None)
-        has_color = self._config.get(f"{cfg}.text_color") is not None
-        has_bg = self._config.get(f"{cfg}.background_color") is not None
-        has_bold = self._config.get(f"{cfg}.bold") is not None
         self._check_osd_inherit_xy.setChecked(not has_placement)
         self._check_osd_inherit_size.setChecked(not has_size)
-        self._check_osd_inherit_color.setChecked(not has_color)
-        self._check_osd_inherit_bg.setChecked(not has_bg)
-        self._check_osd_inherit_bold.setChecked(not has_bold)
+        self._check_osd_inherit_color.setChecked(
+            self._config.get(f"{cfg}.text_color") is None)
+        self._check_osd_inherit_bg.setChecked(
+            self._config.get(f"{cfg}.background_color") is None)
+        self._check_osd_inherit_bold.setChecked(
+            self._config.get(f"{cfg}.bold") is None)
+
+        self._update_color_swatches()
+        self._sync_osd_inherit_states()
+
+    def _sync_osd_inherit_states(self, *_args):
+        """选「全局默认」时禁用独立设置；勾选「继承全局」时置灰对应控件"""
+        is_global = self._combo_osd_select.currentText() == "全局默认"
+        self._overlay_group.setEnabled(not is_global)
+        for check, widgets in (
+                (self._check_osd_inherit_xy, (self._combo_osd_anchor,
+                                              self._spin_osd_offset_x,
+                                              self._spin_osd_offset_y)),
+                (self._check_osd_inherit_size, (self._spin_osd_ov_font_size,)),
+                (self._check_osd_inherit_color, (self._btn_osd_ov_color,
+                                                 self._label_osd_ov_color)),
+                (self._check_osd_inherit_bg, (self._btn_osd_ov_bg,
+                                              self._label_osd_ov_bg)),
+                (self._check_osd_inherit_bold, (self._check_osd_ov_bold,))):
+            enabled = not check.isChecked()
+            for widget in widgets:
+                widget.setEnabled(enabled)
+
+    # (值属性, 色块按钮, 十六进制色值标签)
+    _COLOR_FIELDS = (
+        ("_osd_text_color", "_btn_osd_text_color", "_label_osd_text_color"),
+        ("_osd_bg_color", "_btn_osd_bg_color", "_label_osd_bg_color"),
+        ("_osd_ov_text_color", "_btn_osd_ov_color", "_label_osd_ov_color"),
+        ("_osd_ov_bg_color", "_btn_osd_ov_bg", "_label_osd_ov_bg"),
+    )
+
+    def _update_color_swatches(self):
+        """刷新色块按钮与十六进制色值标签"""
+        for value_attr, btn_attr, label_attr in self._COLOR_FIELDS:
+            btn = getattr(self, btn_attr, None)
+            label = getattr(self, label_attr, None)
+            if btn is None or label is None:
+                continue
+            value = str(getattr(self, value_attr, "") or "")
+            btn.setStyleSheet(
+                f"QPushButton {{ background-color: {value};"
+                f" border: 1px solid palette(mid); border-radius: 3px; }}")
+            btn.setToolTip(value or "(未设置)")
+            label.setText(value or "—")
+            label.setToolTip(value or "")
+
+    def _make_color_button(self, which: str) -> QPushButton:
+        """颜色色块按钮（点击打开取色器）"""
+        btn = QPushButton()
+        btn.setFixedWidth(36)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.clicked.connect(lambda: self._pick_color(which))
+        return btn
 
     def _on_scale_mode_changed(self, *_args):
         """字号缩放模式变化：只有「随窗口缩放」才需要参考高度"""
@@ -499,18 +620,17 @@ class SettingsDialog(QDialog):
     
     def _pick_color(self, which: str):
         """打开颜色选择器"""
-        attr_map = {"text": ("_osd_text_color", self._btn_osd_text_color),
-                    "bg": ("_osd_bg_color", self._btn_osd_bg_color),
-                    "ov_text": ("_osd_ov_text_color", self._btn_osd_ov_color),
-                    "ov_bg": ("_osd_ov_bg_color", self._btn_osd_ov_bg)}
-        attr_name, btn = attr_map.get(which, (None, None))
-        if not btn:
+        attr_map = {"text": "_osd_text_color",
+                    "bg": "_osd_bg_color",
+                    "ov_text": "_osd_ov_text_color",
+                    "ov_bg": "_osd_ov_bg_color"}
+        attr_name = attr_map.get(which)
+        if not attr_name:
             return
         color = QColorDialog.getColor()
         if color.isValid():
-            hex_color = color.name()
-            setattr(self, attr_name, hex_color)
-            btn.setStyleSheet(f"background-color: {hex_color}; min-width: 30px;")
+            setattr(self, attr_name, color.name())
+            self._update_color_swatches()
     
     def _on_reset_osd(self):
         """重置 OSD 设置为默认值"""
@@ -600,8 +720,7 @@ class SettingsDialog(QDialog):
         self._osd_bg_color = self._config.get("osd.style.background_color", "rgba(0, 0, 0, 150)")
         self._osd_ov_text_color = "#FFFFFF"
         self._osd_ov_bg_color = "rgba(0, 0, 0, 150)"
-        self._btn_osd_text_color.setStyleSheet(f"background-color: {self._osd_text_color}; min-width: 30px;")
-        self._btn_osd_bg_color.setStyleSheet(f"background-color: {self._osd_bg_color}; min-width: 30px;")
+        self._update_color_swatches()
         
         self._check_osd_global_bold.setChecked(self._config.get("osd.style.bold", True))
         
@@ -876,6 +995,8 @@ class SettingsDialog(QDialog):
         
         # OSD 设置（必须在 config.save() 之前）
         self._save_osd_settings()
+        # 记住对话框尺寸与标签页（下次打开还原）
+        self._save_geometry()
         
         # 保存到文件
         self._config.save()
