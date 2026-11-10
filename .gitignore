@@ -55,3 +55,8 @@ data/
 main.build/
 main.dist/
 dist/
+# 基线采集产物（tools/ui_baseline.py 生成）
+debug/baseline/
+
+# 助手工具的工作记录（非项目代码）
+.workbuddy/

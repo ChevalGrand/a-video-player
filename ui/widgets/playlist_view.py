@@ -2,7 +2,7 @@
 
 import os
 
-from PyQt6.QtCore import Qt, pyqtSignal, QPoint, QRect
+from PyQt6.QtCore import QSize, Qt, pyqtSignal, QPoint, QRect
 from PyQt6.QtGui import QAction, QColor, QPen, QPalette
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
@@ -10,7 +10,10 @@ from PyQt6.QtWidgets import (
     QStyledItemDelegate, QStyle, QStyleOptionViewItem,
 )
 
+from core.config import get_config
 from core.playlist import get_playlist_manager
+from ui.styles.icons import make_icon
+from ui.styles.theme import Theme, get_palette
 
 # 自定义数据角色：当前播放行标记
 _CURRENT_ROLE = Qt.ItemDataRole.UserRole + 1
@@ -309,6 +312,22 @@ class PlaylistView(QWidget):
         self._connect_signals()
         self._setup_drag_drop()
 
+    def _apply_button_icons(self, theme: Theme | None = None) -> None:
+        """排序按钮用矢量图标（替代原来的 ↑ / ↓ 文本）"""
+        if theme is None:
+            theme_name = get_config().get("general.theme", "dark")
+            theme = Theme.DARK if theme_name == "dark" else Theme.LIGHT
+        palette = get_palette(theme)
+        dpr = float(self.devicePixelRatioF()) or 1.0
+        for btn, icon_name in ((self._btn_move_up, "arrow_up"),
+                               (self._btn_move_down, "arrow_down")):
+            btn.setIcon(make_icon(icon_name, palette.icon, 14, dpr))
+            btn.setIconSize(QSize(14, 14))
+
+    def apply_theme(self, theme: Theme) -> None:
+        """主题切换时重刷图标配色"""
+        self._apply_button_icons(theme)
+
     def _setup_ui(self):
         """初始化界面"""
         self.setMinimumWidth(250)
@@ -342,13 +361,14 @@ class PlaylistView(QWidget):
         self._btn_clear = QPushButton("清空")
         self._btn_clear.setFixedHeight(28)
 
-        self._btn_move_up = QPushButton("↑")
+        self._btn_move_up = QPushButton()
         self._btn_move_up.setFixedSize(28, 28)
         self._btn_move_up.setToolTip("上移")
 
-        self._btn_move_down = QPushButton("↓")
+        self._btn_move_down = QPushButton()
         self._btn_move_down.setFixedSize(28, 28)
         self._btn_move_down.setToolTip("下移")
+        self._apply_button_icons()
 
         btn_layout.addWidget(self._btn_add)
         btn_layout.addWidget(self._btn_remove)
@@ -360,7 +380,7 @@ class PlaylistView(QWidget):
 
         # 搜索过滤框
         self._search_box = QLineEdit()
-        self._search_box.setPlaceholderText("🔍 搜索播放列表…")
+        self._search_box.setPlaceholderText("搜索播放列表…")
         self._search_box.setClearButtonEnabled(True)
         self._search_box.setFixedHeight(28)
         layout.addWidget(self._search_box)

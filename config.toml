@@ -15,11 +15,12 @@ seek_step_ms = 5000
 long_seek_step_ms = 30000
 
 [player.last_state]
-volume = 80
+volume = 50
 speed = 1.0
-file_path = "F:/4K60_S+_011_002_converted.mp4"
-position = 3933
+file_path = "F:/Document/projects/video_player/tests/assets/clip_480p43.mp4"
+position = 2600
 playlist_path = "F:/Document/python1/video_player_pro/plist1.json"
+muted = false
 
 [player.video_filters]
 brightness = 0.0
@@ -33,6 +34,7 @@ loop_mode = "all"
 shuffle = false
 save_history = true
 max_history = 100
+group_autosave = false
 
 [shortcuts]
 play_pause = "Space"
@@ -49,8 +51,17 @@ fullscreen_exit = "Escape"
 next = "N"
 previous = "P"
 screenshot = "F12"
+frame_step = "E"
+frame_back_step = "R"
+sub_delay_up = "Ctrl+Shift+]"
+sub_delay_down = "Ctrl+Shift+["
+audio_delay_up = "Ctrl+Alt+]"
+audio_delay_down = "Ctrl+Alt+["
 play_timer_toggle = "G"
 play_timer_reset = "Ctrl+Alt+T"
+bookmark_list = "Ctrl+K"
+bookmark_prev = "Ctrl+["
+bookmark_next = "Ctrl+]"
 
 [osd]
 enabled = true
@@ -59,6 +70,8 @@ default_duration = 3000
 [osd.style]
 font_family = "Microsoft YaHei"
 font_size = 26
+font_scale_mode = "fixed"
+font_scale_reference_height = 1080
 background_color = "rgba(0, 0, 0, 150)"
 text_color = "#000000"
 bold = true
@@ -126,7 +139,7 @@ play_timer = true
 system_time = true
 
 [plugins.config.osd.play_timer]
-font_size = 56
+font_size = 28
 text_color = "#5555ff"
 background_color = "rgba(0, 0, 0, 150)"
 bold = false
@@ -135,6 +148,7 @@ bold = false
 
 [recent]
 files = [
+    "F:/Document/projects/video_player/tests/assets/clip_480p43.mp4",
     "F:/新建文件夹/202604131050.mp4",
     "F:/4K60_S+_011_002_converted.mp4",
     "F:/新建文件夹/我睡觉前的精神状态.mp4",

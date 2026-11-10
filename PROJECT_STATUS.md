@@ -101,12 +101,12 @@ python main.py
 | 亮色/暗色主题 | `theme.py` LIGHT_STYLE / DARK_STYLE，标题栏 DWM 跟随 |
 | 倍速下拉菜单 | QToolButton + QMenu (0.25x~4.0x，9档)，替代循环按钮 |
 | 循环模式 | 控制栏按钮 + 下拉菜单 (关闭/单曲/列表) |
-| 随机播放 | 🔀 按钮，激活时蓝色高亮 |
+| 随机播放 | 随机图标按钮，激活时用强调色着色 |
 | Play Timer 手动控制 | 显示即待命，快捷键切换/重置，防抖保护 |
 | 插件管理面板 | `ui/dialogs/plugin_manager_dialog.py` 完整生命周期 |
-| OSD 可视化设置 | 设置→OSD，全局 + 每插件独立，粗体/颜色/位置 |
-| OSD 自注册 | `plugin.toml [osd_overlay]` 声明 → 自动发现 |
-| 播放列表排序 | 拖放重排 + ↑↓ 按钮 + 持久化 |
+| OSD 可视化设置 | 设置→OSD，全局 + 每插件独立；**锚点 + 偏移(px)**、颜色、粗体、**字号缩放策略** |
+| OSD 自注册 | `plugin.toml [osd_overlay]` 声明（anchor / offset_x / offset_y / font_size_px）→ 自动发现 |
+| 播放列表排序 | 拖放重排 + 上移/下移图标按钮 + 持久化 |
 | 位置恢复 | 启动恢复上次文件和播放位置 + 整个播放列表 |
 | 工具栏 | QToolBar + `add_toolbar_button` API |
 | OSD 管理 | `update_osd / hide_osd / clear_osd` 完整实现 |
@@ -120,6 +120,27 @@ python main.py
 | Nuitka 打包 | `build.bat` 一键构建 standalone exe |
 | 图标支持 | `resources/app.ico` 自动嵌入 |
 | 路径适配 | frozen 模式 DLL 路径自动检测 |
+
+### Phase 6: OSD 分辨率无关 + UI 图标化 ✅
+
+针对"OSD 随窗口缩放变形"和"按钮内嵌 emoji 不美观"两个问题，分 P0–P4 五阶段完成，
+每阶段都有可复跑的机器判据（`tools/ui_baseline.py` + `tools/baseline_compare.py`）。
+
+| 阶段 | 内容 | 关键产出 |
+|------|------|----------|
+| P0 | 基线采集工具 | 真实 mpv 截图 + 3 档 DPR × 7 场景，量化"探针文字 CSS 高度跨度" |
+| P1 | OSD 分辨率无关 | ASS 画布改用 `osd-dimensions` 设备像素；位置改「锚点 + 偏移」；视口变化自动重发 |
+| P2 | 字号缩放可配 + 插件迁移 | `osd.style.font_scale_mode`（fixed/window）；插件与设置页迁到锚点语义 |
+| P3 | emoji → 矢量图标 | `ui/styles/icons.py` 内联 SVG（20 个），控制栏/对话框/播放列表统一图标 |
+| P4 | UI emoji 清零 | 状态栏与插件管理器状态符号改图标；OSD 文案 emoji 按需求保留 |
+
+| 验收指标 | 改造前 | 改造后 |
+|------|------|------|
+| OSD 文字 CSS 高度跨度（681×326 → 1920×1080） | 4.0–10.4px（3.25×） | **12.67–13.0px（1.03×）** |
+| 右下角 OSD 被裁 | 21/21 场景 | **0/21** |
+| 控制栏 emoji 按钮 / 图标按钮 | 8 / 0 | **0 / 8** |
+| UI 控件文本 emoji 残留 | 4 处 | **0** |
+| 单元测试 | 0 | **37 passed**（`tests/`） |
 
 ### 内置插件 (6个)
 
@@ -152,6 +173,7 @@ video_player_pro/
 │   ├── player/
 │   │   ├── mpv_player.py       # MPV 封装 (562行)
 │   │   ├── mpv_osd_renderer.py # ASS OSD 渲染器
+│   │   ├── osd_geometry.py     # OSD 几何（锚点/字号换算，纯函数、无 Qt 依赖）
 │   │   └── playback_state.py   # PlaybackState + MediaInfo
 │   ├── playlist/
 │   │   ├── playlist_manager.py # 管理器 (单例)
@@ -185,9 +207,12 @@ video_player_pro/
 │   │   ├── bookmark_dialog.py
 │   │   └── plugin_manager_dialog.py
 │   └── styles/
-│       └── theme.py            # 暗色 + 亮色 QSS
+│       ├── theme.py            # 暗色 + 亮色 QSS + Palette 调色板
+│       └── icons.py            # 内联 SVG 图标（主题着色 + LRU 缓存）
 │
 ├── plugins_available/          # 6 个内置插件
+├── tools/                      # 基线与对比工具（ui_baseline / baseline_compare / BASELINE.md）
+├── tests/                      # pytest 单测（OSD 几何 / 图标 / UI emoji 闸门）
 ├── libs/mpv/libmpv-2.dll       # MPV 动态库
 ├── resources/app.ico           # 应用图标 (可选)
 └── data/                       # 运行时数据
@@ -211,10 +236,14 @@ video_player_pro/
 | 音频容错 | `ao='wasapi,winmm,null'` | 多驱动自动降级 |
 | 打包 | Nuitka standalone | 体积优于 PyInstaller |
 | QTimer 安全 | 初始化后始终运行 | 避免跨线程操作 |
+| OSD 坐标系 | 画布 = mpv `osd-dimensions` 设备像素，位置 = 锚点 + 偏移(CSS px) | 缩放窗口时字号/位置不跑偏，1 ASS 单位 = 1 物理像素 |
+| OSD 字号策略 | `osd.style.font_scale_mode = fixed / window`（+ 参考高度） | 恒定清晰 vs 随窗口放大，交给用户选 |
+| OSD 视口变化 | 轮询 + 80ms 节流重发全部叠加层 | mpv 没有 resize 回调，轮询最稳且开销可忽略 |
+| UI 图标 | 内联 SVG → QIcon（`ui/styles/icons.py`） | 可随主题着色、HiDPI 清晰、零外部资源 |
 
 ---
 
-## 六、已修复问题 (14项)
+## 六、已修复问题 (18项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -231,6 +260,10 @@ video_player_pro/
 | 12 | 虚假 PLAYING + 卡 OPENING | `_content_loaded` 守卫 + 去重 |
 | 13 | 加载播放列表后播放无效 | `_on_play()` 改用 `state` 判断 |
 | 14 | 记住播放位置不生效 + 窗口闪烁 | showEvent 延迟恢复 + playlist 路径 |
+| 15 | OSD 随窗口缩放变形（小窗口字糊、全屏字巨大） | 画布改用 `osd-dimensions` 设备像素，位置改「锚点 + 像素偏移」 |
+| 16 | 右下/右上 OSD 被画面边缘裁掉 | 显式 `\an` 对齐 + 锚点钳制在画布内 |
+| 17 | 两个插件 OSD 重叠（纵向偏移失效） | `get_osd_overlay_placement` 自动读 plugin.toml 默认值 + 旧 x/y 兼容折算 |
+| 18 | 控制栏/对话框按钮内嵌 emoji 观感差 | 内联 SVG 图标 + 主题着色（20 个图标，P3/P4） |
 
 ---
 
@@ -239,6 +272,9 @@ video_player_pro/
 | 问题 | 状态 | 说明 |
 |------|:---:|------|
 | 音频 `AUDCLNT_E_UNSUPPORTED_FORMAT` | ⚠️ | 系统无音频输出时出现，不影响播放 |
+| OSD 文案 emoji | 📌 | 按需求**保留**（🔇/⏩/🔄 等由 ASS 字体渲染），跨机字体回退可能不一致 |
+| 多屏混合 DPI | 📌 | 窗口拖到不同 DPI 屏幕时，DPR 仅在设置变更时同步，`screenChanged` 钩子待接 |
+| OSD 锚定基准 | 📌 | 当前贴「视频画布」（含黑边）；若要贴画面本身，需在锚点区域扣除 `ml/mr/mt/mb` |
 
 ---
 
@@ -291,6 +327,7 @@ build.bat
 | 0.8.2 | 2026-06-03 | 实现"记住上次播放位置"功能 |
 | 0.9.0 | 2026-06-07 | 日志系统 / 快捷键自定义 / 主题切换 / 循环+随机 |
 | 1.0.0 | 2026-06-07 | 倍速菜单 / play_timer / OSD可视化 / 插件面板 / 打包 / 文档 |
+| 1.1.0 | 2026-11-10 | OSD 分辨率无关 + 字号缩放可配；插件/设置页迁到锚点语义；UI emoji → 内联 SVG 图标；新增基线工具与单测 |
 
 ---
 
@@ -310,7 +347,7 @@ build.bat
 | `Ctrl+Shift+T` | 计时器切换 | `shortcuts.play_timer_toggle` |
 | `Ctrl+Alt+T` | 计时器重置 | `shortcuts.play_timer_reset` |
 
-控制栏：`⏮ ← → Stop → ▶/⏸ → ⏭ → 🔄(循环) → 🔀(随机) → 🔊 vol → 1.0x▼(速度) → ⛶`
+控制栏（P3 起全部为矢量图标）：`上一个 → 停止 → 播放/暂停 → 下一个 → 音量(静音/低/高) → 循环(4 档图标) → 随机 → 速度文本 ▼ → 全屏`
 
 ---
 
@@ -320,4 +357,6 @@ build.bat
 |------|------|
 | `README.md` | 用户使用手册 + 安装 + 播放控制 |
 | `PLUGIN_DEV.md` | 插件开发完整指南 + OSD 插件模板 |
+| `tools/BASELINE.md` | UI/OSD 基线手册：采集与对比命令、测量口径、P0–P4 实测数据 |
+| `tests/` | pytest 单测（`python -m pytest tests -q` → 37 passed） |
 | `PROJECT_STATUS.md` | 本文档 — 项目状态 + 架构 + 版本历史 |

@@ -5,12 +5,13 @@ from PyQt6.QtWidgets import (
     QLabel, QPushButton, QGroupBox, QFormLayout, QMessageBox,
     QSplitter, QWidget
 )
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QFont
 
 from plugins import get_plugin_manager
 from plugins.plugin_base import PluginInfo
 from core.config import get_config
+from ui.styles.icons import make_icon
 
 
 class PluginManagerDialog(QDialog):
@@ -38,6 +39,7 @@ class PluginManagerDialog(QDialog):
         left_layout.setContentsMargins(0, 0, 0, 0)
 
         self._list_widget = QListWidget()
+        self._list_widget.setIconSize(QSize(10, 10))
         self._list_widget.currentRowChanged.connect(self._on_selection_changed)
         left_layout.addWidget(self._list_widget)
 
@@ -149,19 +151,24 @@ class PluginManagerDialog(QDialog):
         for info in self._plugin_list:
             is_loaded = info.name in loaded
             is_enabled = self._pm.is_enabled(info.name)
-            if is_loaded and is_enabled:
-                prefix = "● "
-            elif is_loaded and not is_enabled:
-                prefix = "◐ "
-            else:
-                prefix = "○ "
-            item = QListWidgetItem(f"{prefix}{info.name}  v{info.version}")
+            item = QListWidgetItem(f"{info.name}  v{info.version}")
+            item.setIcon(self._status_icon(is_loaded, is_enabled))
             item.setData(Qt.ItemDataRole.UserRole, info)
             self._list_widget.addItem(item)
 
         if self._list_widget.count() > 0:
             self._list_widget.setCurrentRow(0)
 
+    def _status_icon(self, is_loaded: bool, is_enabled: bool):
+        """插件状态圆点：绿色实心=已加载且启用，橙色空心=已加载未启用，灰色空心=未加载"""
+        if is_loaded and is_enabled:
+            name, color = "dot", "#43a047"
+        elif is_loaded:
+            name, color = "dot_hollow", "#fb8c00"
+        else:
+            name, color = "dot_hollow", "#9a9a9a"
+        dpr = float(self.devicePixelRatioF()) or 1.0
+        return make_icon(name, color, 10, dpr)
     def _on_selection_changed(self, row: int):
         """选择变化，更新详情"""
         self._update_buttons()

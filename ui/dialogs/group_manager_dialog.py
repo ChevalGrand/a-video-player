@@ -6,7 +6,7 @@
 
 import os
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QSize, Qt
 from PyQt6.QtGui import QColor, QPixmap, QIcon
 from PyQt6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
@@ -14,7 +14,10 @@ from PyQt6.QtWidgets import (
     QGroupBox,
 )
 
+from core.config import get_config
 from core.playlist import get_playlist_manager
+from ui.styles.icons import make_icon
+from ui.styles.theme import Theme, get_palette
 from ui.widgets.playlist_view import _GROUP_PALETTE
 
 _NO_COLOR = "（默认色板）"
@@ -36,6 +39,17 @@ class GroupManagerDialog(QDialog):
         self._init_ui()
         self._refresh_groups()
 
+    def _apply_button_icons(self) -> None:
+        """按钮用矢量图标，跟随当前主题配色"""
+        theme_name = get_config().get("general.theme", "dark")
+        palette = get_palette(Theme.DARK if theme_name == "dark" else Theme.LIGHT)
+        dpr = float(self.devicePixelRatioF()) or 1.0
+        for btn, icon_name, size in ((self._btn_rename, "edit", 16),
+                                     (self._btn_color, "palette", 16),
+                                     (self._btn_up, "arrow_up", 14),
+                                     (self._btn_down, "arrow_down", 14)):
+            btn.setIcon(make_icon(icon_name, palette.icon, size, dpr))
+            btn.setIconSize(QSize(size, size))
     # ---------- UI 构建 ----------
 
     def _init_ui(self):
@@ -54,11 +68,12 @@ class GroupManagerDialog(QDialog):
         group_layout.addWidget(self._group_list)
 
         btns = QHBoxLayout()
-        self._btn_rename = QPushButton("✏️ 重命名…")
+        self._btn_rename = QPushButton("重命名…")
         self._btn_rename.setToolTip("双击组名也可重命名；新组名已存在时为合并")
         self._btn_rename.clicked.connect(self._on_rename_group)
-        self._btn_color = QPushButton("🎨 设置颜色…")
+        self._btn_color = QPushButton("设置颜色…")
         self._btn_color.clicked.connect(self._on_set_color)
+
         self._btn_reset_color = QPushButton("恢复默认色")
         self._btn_reset_color.clicked.connect(self._on_reset_color)
         self._btn_dissolve = QPushButton("解散组")
@@ -85,11 +100,11 @@ class GroupManagerDialog(QDialog):
         member_layout.addWidget(self._member_list)
 
         mbtns = QHBoxLayout()
-        self._btn_up = QPushButton("↑")
+        self._btn_up = QPushButton()
         self._btn_up.setFixedWidth(36)
         self._btn_up.setToolTip("组内上移")
         self._btn_up.clicked.connect(lambda: self._on_move_member(-1))
-        self._btn_down = QPushButton("↓")
+        self._btn_down = QPushButton()
         self._btn_down.setFixedWidth(36)
         self._btn_down.setToolTip("组内下移")
         self._btn_down.clicked.connect(lambda: self._on_move_member(1))
@@ -116,6 +131,7 @@ class GroupManagerDialog(QDialog):
         layout.addLayout(close_layout)
 
         self._update_member_actions()
+        self._apply_button_icons()
 
     # ---------- 刷新 ----------
 

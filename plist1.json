@@ -1,7 +1,63 @@
 {
+  "version": 2,
+  "current_index": 2,
   "items": [
-    "F:/4K60_S+_011_002_converted.mp4",
-    "F:/新建文件夹/202604131050.mp4"
+    {
+      "path": "F:/4K60_S+_011_002_converted.mp4",
+      "title": "4K60_S+_011_002_converted.mp4",
+      "duration": 0,
+      "bookmarks": [
+        {
+          "position_ms": 3666,
+          "name": "书签 00:03",
+          "category": "default",
+          "created_at": "2026-06-25T20:50:13.865290"
+        },
+        {
+          "position_ms": 31466,
+          "name": "书签 00:31",
+          "category": "default",
+          "created_at": "2026-06-25T20:50:18.958078"
+        },
+        {
+          "position_ms": 98133,
+          "name": "书签 01:38",
+          "category": "default",
+          "created_at": "2026-06-25T20:50:22.601563"
+        }
+      ],
+      "shortcut": "",
+      "audio_track": 0,
+      "subtitle_track": 0,
+      "group": ""
+    },
+    {
+      "path": "F:/新建文件夹/202604131050.mp4",
+      "title": "202604131050.mp4",
+      "duration": 0,
+      "bookmarks": [
+        {
+          "position_ms": 21933,
+          "name": "书签 00:21",
+          "category": "default",
+          "created_at": "2026-06-02T15:40:50.920252"
+        }
+      ],
+      "shortcut": "",
+      "audio_track": 0,
+      "subtitle_track": 0,
+      "group": ""
+    },
+    {
+      "path": "F:/Document/projects/video_player/tests/assets/clip_480p43.mp4",
+      "title": "clip_480p43.mp4",
+      "duration": 0,
+      "bookmarks": [],
+      "shortcut": "",
+      "audio_track": 0,
+      "subtitle_track": 0,
+      "group": ""
+    }
   ],
-  "current_index": 0
+  "group_colors": {}
 }

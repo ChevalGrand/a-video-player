@@ -1,7 +1,9 @@
 """主窗口"""
 
+import logging
 import os
 from typing import Callable
+
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QSplitter,
     QMenuBar, QMenu, QStatusBar, QLabel, QMessageBox, QFileDialog,
@@ -24,6 +26,8 @@ from ui.widgets.playlist_view import PlaylistView
 from ui.styles.theme import Theme, get_theme_style
 from ui.dialogs import SettingsDialog
 from ui.dialogs.video_shortcut_dialog import VideoShortcutDialog
+
+_log = logging.getLogger("vpp.ui")
 
 
 class PlayerAPIImpl(PlayerAPI):
@@ -253,6 +257,34 @@ class PlayerAPIImpl(PlayerAPI):
         if val is not None:
             return val
         return default
+
+    def get_osd_overlay_placement(self, name: str, defaults: dict | None = None) -> dict:
+        """获取某个 OSD 覆盖层最终生效的位置/字号（锚点语义）
+
+        优先级（高 → 低）：
+            plugin 专属新键 > plugin 专属旧键（x/y/font_size，自动折算）
+            > ``defaults`` / 已注册的 plugin.toml ``[osd_overlay]``
+            > 全局 ``osd.style.*`` > 内置默认
+
+        ``defaults`` 省略时自动取插件在 ``register_osd_overlay()`` 里注册的默认值
+        （即 plugin.toml 的 ``[osd_overlay]`` 段），插件因此不需要重复传参。
+
+        Returns:
+            dict: ``anchor`` / ``offset_x`` / ``offset_y`` / ``font_size_px``
+                  / ``color`` / ``bold`` / ``background_color``
+        """
+        from core.player.osd_geometry import collect_placement_keys, resolve_placement
+
+        if defaults is None:
+            registry = getattr(self._window, "_osd_overlays", {}) or {}
+            defaults = registry.get(name) or {}
+
+        per_plugin = collect_placement_keys(
+            f"plugins.config.osd.{name}", self._config.get)
+        global_style = collect_placement_keys("osd.style", self._config.get)
+
+        return resolve_placement(per_plugin=per_plugin, defaults=defaults,
+                                 global_style=global_style)
     
     def show_notification(self, message: str, timeout: int = 3000) -> None:
         self._window.statusBar().showMessage(message, timeout)
@@ -291,21 +323,39 @@ class PlayerAPIImpl(PlayerAPI):
         return osd_id
     
     def show_ass_osd(self, text: str,
-                     x: int = 10, y: int = 10,
-                     font_size: int = 24,
+                     x: float | None = None, y: float | None = None,
+                     font_size: float | None = None,
                      color: str = "#FFFFFF",
                      bold: bool = True,
-                     duration: int = 2000) -> int:
-        """显示 ASS OSD"""
-        return self._window._osd_renderer.show_text(
-            text=text, x=x, y=y,
-            font_size=font_size, color=color,
-            bold=bold, duration=duration
-        )
-    
-    def update_ass_osd(self, overlay_id: int, text: str) -> None:
-        """更新 ASS OSD"""
-        self._window._osd_renderer.update_text(overlay_id, text)
+                     duration: int = 2000,
+                     anchor: str | None = None,
+                     offset: tuple[float, float] | None = None,
+                     font_size_px: float | None = None,
+                     bg_color: str | None = None) -> int:
+        """显示 ASS OSD
+
+        推荐用锚点参数（``anchor`` + ``offset`` + ``font_size_px``）：
+        位置与字号都不随窗口缩放变化。旧参数 ``x/y/font_size`` 仍然可用，
+        会被折算为最近锚点 + 偏移。
+        """
+        kwargs = dict(text=text, x=x, y=y, font_size=font_size, color=color,
+                      bold=bold, duration=duration, anchor=anchor,
+                      offset=offset, font_size_px=font_size_px)
+        if bg_color is not None:
+            kwargs["bg_color"] = bg_color
+        return self._window._osd_renderer.show_text(**kwargs)
+
+    def update_ass_osd(self, overlay_id: int, text: str,
+                       anchor: str | None = None,
+                       offset: tuple[float, float] | None = None,
+                       font_size_px: float | None = None) -> None:
+        """更新 ASS OSD 文本，可选同步更新位置/字号"""
+        renderer = self._window._osd_renderer
+        if anchor is not None or offset is not None or font_size_px is not None:
+            renderer.update_geometry(overlay_id, anchor=anchor, offset=offset,
+                                     font_size_px=font_size_px)
+        if text is not None:
+            renderer.update_text(overlay_id, text)
     
     def remove_ass_osd(self, overlay_id: int) -> None:
         """移除 ASS OSD"""
@@ -350,8 +400,14 @@ class MainWindow(QMainWindow):
         self._bookmark_manager = get_bookmark_manager()
         
         # 初始化 ASS OSD 渲染器
+        # 字号缩放策略来自配置：fixed=字号恒定（默认）/ window=随窗口高度缩放
         font_family = self._config.get("osd.style.font_family", "Microsoft YaHei")
-        self._osd_renderer = MPVOSDRenderer(self._player._player, font_family)
+        self._osd_renderer = MPVOSDRenderer(
+            self._player._player, font_family,
+            font_scale_mode=self._config.get("osd.style.font_scale_mode", "fixed"),
+            font_scale_reference_height=self._config.get(
+                "osd.style.font_scale_reference_height", 1080),
+        )
         
         self._plugin_api = PlayerAPIImpl(self._player, self)
         self._plugin_manager = PluginManager(self._plugin_api)
@@ -744,12 +800,19 @@ class MainWindow(QMainWindow):
             self._event_bus.subscribe(et, handler)
     
     def _apply_theme(self):
-        """应用主题"""
-        theme = self._config.get("general.theme", "dark")
-        if theme == "dark":
-            self.setStyleSheet(get_theme_style(Theme.DARK))
-        else:
-            self.setStyleSheet(get_theme_style(Theme.LIGHT))
+        """应用主题（QSS + 控件图标配色）"""
+        theme_name = self._config.get("general.theme", "dark")
+        theme = Theme.DARK if theme_name == "dark" else Theme.LIGHT
+        self.setStyleSheet(get_theme_style(theme))
+        # 图标是按主题色渲染的位图，换主题必须重新着色
+        try:
+            self._control_bar.apply_theme(theme)
+        except Exception as e:
+            _log.warning("control bar theme apply failed: %s", e)
+        try:
+            self._playlist_view.apply_theme(theme)
+        except Exception as e:
+            _log.warning("playlist view theme apply failed: %s", e)
     
     @staticmethod
     def _set_dark_titlebar(hwnd: int, dark: bool):
@@ -1635,6 +1698,7 @@ class MainWindow(QMainWindow):
     def _on_settings_changed(self):
         """设置变化处理"""
         self._apply_theme()
+        self._apply_osd_style_settings()
         theme = self._config.get("general.theme", "dark")
         QTimer.singleShot(200, lambda: self._set_dark_titlebar(int(self.winId()), theme == "dark"))
 
@@ -1642,6 +1706,27 @@ class MainWindow(QMainWindow):
         # 避免打开设置点确定后把当前音量重置为默认值
 
         self.statusBar().showMessage("设置已更新", 3000)
+
+    def _apply_osd_style_settings(self):
+        """把 OSD 样式配置同步到渲染器（字体、字号缩放策略、当前屏幕 DPR）
+
+        设置页改了字号缩放模式后立即生效：fixed 时字号恒定，window 时按
+        窗口高度与参考高度之比缩放。
+        """
+        renderer = getattr(self, "_osd_renderer", None)
+        if renderer is None:
+            return
+        renderer.set_font_family(self._config.get("osd.style.font_family", "Microsoft YaHei"))
+        renderer.set_font_scale_mode(
+            self._config.get("osd.style.font_scale_mode", "fixed"),
+            self._config.get("osd.style.font_scale_reference_height", 1080),
+        )
+        try:
+            screen = self._video_widget.screen()
+            if screen is not None:
+                renderer.set_device_pixel_ratio(screen.devicePixelRatio())
+        except Exception:
+            pass
     
     def _on_plugin_manager(self):
         """插件管理"""
@@ -1920,12 +2005,10 @@ class MainWindow(QMainWindow):
         """媒体错误"""
         error = event.data.get("error", "未知错误")
         
-        # 区分音频警告和其他错误
+        # 状态栏统一提示（音频类警告额外弹状态栏消息，保持原行为）
+        self._status_label.setText(f"错误: {error}")
         if "无音频设备" in error or "音频" in error:
-            self._status_label.setText(f"⚠️ {error}")
             self.statusBar().showMessage(error, 5000)
-        else:
-            self._status_label.setText(f"错误: {error}")
     
     def _on_key_pressed(self, key: int, modifiers=None):
         """按键按下（从 config 读取快捷键映射）"""

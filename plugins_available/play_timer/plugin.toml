@@ -7,8 +7,10 @@ min_player_version = "1.0.0"
 dependencies = []
 
 [osd_overlay]
-x = 100
-y = 56
-font_size = 18
+# 位置用「锚点 + 偏移（CSS 像素）」：缩放窗口时离边的距离不变
+anchor = "top-left"
+offset_x = 100
+offset_y = 56
+font_size_px = 18
 text_color = "#FFFFFF"
 bold = true

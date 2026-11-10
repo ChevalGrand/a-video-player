@@ -1,5 +1,6 @@
 """主题管理"""
 
+from dataclasses import dataclass
 from enum import Enum, auto
 
 
@@ -7,6 +8,30 @@ class Theme(Enum):
     """主题类型"""
     DARK = auto()
     LIGHT = auto()
+
+
+@dataclass(frozen=True)
+class Palette:
+    """主题调色板（图标着色与 QSS 共用同一份 token）"""
+
+    name: str
+    icon: str          # 图标默认色
+    icon_muted: str    # 次要图标 / 未激活
+    icon_on_accent: str  # 强调底色上的图标色
+    accent: str        # 强调色（选中、激活）
+
+
+PALETTES: dict["Theme", Palette] = {
+    Theme.DARK: Palette(name="dark", icon="#e6e6e6", icon_muted="#9a9a9a",
+                        icon_on_accent="#ffffff", accent="#0078d4"),
+    Theme.LIGHT: Palette(name="light", icon="#333333", icon_muted="#777777",
+                         icon_on_accent="#ffffff", accent="#0078d4"),
+}
+
+
+def get_palette(theme: "Theme") -> Palette:
+    """获取主题调色板（非法值回退深色）"""
+    return PALETTES.get(theme, PALETTES[Theme.DARK])
 
 
 DARK_STYLE = """

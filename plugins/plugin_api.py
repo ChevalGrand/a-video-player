@@ -381,33 +381,56 @@ class PlayerAPI(ABC):
     
     @abstractmethod
     def show_ass_osd(self, text: str,
-                     x: int = 10, y: int = 10,
-                     font_size: int = 24,
+                     x: float | None = None, y: float | None = None,
+                     font_size: float | None = None,
                      color: str = "#FFFFFF",
                      bold: bool = True,
-                     duration: int = 2000) -> int:
-        """显示 ASS OSD（支持自定义位置、字体、颜色）
-        
+                     duration: int = 2000,
+                     anchor: str | None = None,
+                     offset: tuple[float, float] | None = None,
+                     font_size_px: float | None = None,
+                     bg_color: str | None = None) -> int:
+        """显示 ASS OSD
+
+        推荐用锚点参数（位置与字号都不随窗口缩放变化）：
+
+        * ``anchor``: 9 宫格锚点，如 ``"top-left"`` / ``"bottom-right"``
+        * ``offset``: 相对锚点的偏移（CSS 像素），始终是"从该边指向画面内部"
+        * ``font_size_px``: 字号（CSS 像素）
+
+        旧参数 ``x/y``（1920×1080 参考画布坐标）+ ``font_size`` 仍然可用，
+        会被折算成最近锚点 + 偏移。
+
         Args:
             text: 显示文本
-            x: x 坐标（像素）
-            y: y 坐标（像素）
-            font_size: 字体大小
-            color: 文字颜色（十六进制）
+            x, y: 兼容模式的参考画布坐标
+            font_size: 兼容模式的字号（CSS 像素）
+            color: 文字颜色
+            bold: 是否粗体
             duration: 显示时长（毫秒），0 表示永久显示
-        
+            anchor: 锚点（推荐）
+            offset: 相对锚点的偏移，单位 CSS 像素（推荐）
+            font_size_px: 锚点模式字号，单位 CSS 像素（推荐）
+            bg_color: 背景色，None 表示用默认半透明黑
+
         Returns:
             overlay ID，用于后续更新或移除
         """
         ...
-    
+
     @abstractmethod
-    def update_ass_osd(self, overlay_id: int, text: str) -> None:
-        """更新 ASS OSD 文本
-        
+    def update_ass_osd(self, overlay_id: int, text: str,
+                       anchor: str | None = None,
+                       offset: tuple[float, float] | None = None,
+                       font_size_px: float | None = None) -> None:
+        """更新 ASS OSD 文本，可选同步更新位置/字号
+
         Args:
             overlay_id: overlay ID
             text: 新的显示文本
+            anchor: 新锚点（None 表示不变）
+            offset: 新偏移（None 表示不变）
+            font_size_px: 新字号（None 表示不变）
         """
         ...
     
@@ -490,5 +513,22 @@ class PlayerAPI(ABC):
             name: 覆盖层名称
             key: 配置键
             default: 默认值
+        """
+        ...
+
+    @abstractmethod
+    def get_osd_overlay_placement(self, name: str, defaults: dict | None = None) -> dict:
+        """获取 OSD 覆盖层最终生效的位置/字号（锚点语义，P2 起推荐用这个）
+
+        优先级：plugins.config.osd.<name>.* > osd.style.* > defaults > 内置默认。
+        兼容旧配置：只有 x/y（1920×1080 参考画布）时自动折算成锚点 + 偏移。
+
+        Args:
+            name: 覆盖层名称
+            defaults: plugin.toml 里的 [osd_overlay] 默认值
+
+        Returns:
+            dict: anchor / offset_x / offset_y / font_size_px / color / bold
+                  / background_color
         """
         ...

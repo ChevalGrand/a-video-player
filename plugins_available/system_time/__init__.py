@@ -29,8 +29,8 @@ class Plugin(PluginBase):
         
         # 注册 OSD 覆盖层（设置对话框自动发现）
         self._api.register_osd_overlay("system_time", {
-            "x": 100, "y": 30,
-            "font_size": 18,
+            "anchor": "top-left", "offset_x": 100, "offset_y": 30,
+            "font_size_px": 18,
             "text_color": "#FFFFFF",
         })
         self.register_overlay("system_time")
@@ -87,14 +87,10 @@ class Plugin(PluginBase):
             
             # 缓存 OSD 配置，避免每秒重读 5 次 config（C3）
             # 同时检测配置变化，样式改了运行时也能生效（D13）
+            place = self._api.get_osd_overlay_placement("system_time")
+            cfg = (place["anchor"], place["offset_x"], place["offset_y"],
+                   place["font_size_px"], place["color"], place["bold"])
             cached = getattr(self, '_cached_osd_cfg', None)
-            cfg = (
-                self._api.get_osd_overlay_config("system_time", "x", 100),
-                self._api.get_osd_overlay_config("system_time", "y", 30),
-                self._api.get_osd_overlay_config("system_time", "font_size", 18),
-                self._api.get_osd_overlay_config("system_time", "text_color", "#FFFFFF"),
-                self._api.get_osd_overlay_config("system_time", "bold", True),
-            )
             if cached != cfg:
                 # 配置变化，重建 overlay
                 if self._overlay_id is not None:
@@ -104,19 +100,18 @@ class Plugin(PluginBase):
                         pass
                     self._overlay_id = None
                 self._cached_osd_cfg = cfg
-            
-            x, y, font_size, color, bold = cfg
-            
+
             if self._overlay_id is not None:
                 self._api.update_ass_osd(self._overlay_id, text)
             else:
                 self._overlay_id = self._api.show_ass_osd(
                     text=text,
-                    x=x, y=y,
-                    font_size=font_size,
-                    color=color,
-                    bold=bold,
-                    duration=0
+                    anchor=place["anchor"],
+                    offset=(place["offset_x"], place["offset_y"]),
+                    font_size_px=place["font_size_px"],
+                    color=place["color"],
+                    bold=place["bold"],
+                    duration=0,
                 )
         except Exception as e:
             _log.error("update time failed: %s", e)

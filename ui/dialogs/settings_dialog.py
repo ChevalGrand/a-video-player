@@ -10,6 +10,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont, QKeyEvent
 
 from core.config import get_config
+from core.player.osd_geometry import legacy_xy_to_anchor
 from plugins import get_plugin_manager
 
 
@@ -302,6 +303,24 @@ class SettingsDialog(QDialog):
         self._spin_osd_font_size = QSpinBox()
         self._spin_osd_font_size.setRange(6, 200)
         form.addRow("字号:", self._spin_osd_font_size)
+
+        # 字号缩放策略：窗口缩放时字号是否跟着变（P2 新增，可配置）
+        self._combo_osd_scale_mode = QComboBox()
+        self._combo_osd_scale_mode.addItem("固定像素（推荐）", "fixed")
+        self._combo_osd_scale_mode.addItem("随窗口缩放", "window")
+        self._combo_osd_scale_mode.setToolTip(
+            "固定像素：窗口变大变小时字号不变，位置跟着锚点走\n"
+            "随窗口缩放：字号按 窗口高度/参考高度 线性缩放（改造前的行为）")
+        form.addRow("字号缩放:", self._combo_osd_scale_mode)
+
+        self._spin_osd_scale_ref = QSpinBox()
+        self._spin_osd_scale_ref.setRange(240, 4320)
+        self._spin_osd_scale_ref.setSingleStep(120)
+        self._spin_osd_scale_ref.setToolTip(
+            "「随窗口缩放」的参考高度：窗口高度等于该值时，字号就是上面的设定值")
+        form.addRow("参考高度:", self._spin_osd_scale_ref)
+        self._combo_osd_scale_mode.currentIndexChanged.connect(
+            self._on_scale_mode_changed)
         
         cl = QHBoxLayout()
         self._btn_osd_text_color = QPushButton()
@@ -328,16 +347,34 @@ class SettingsDialog(QDialog):
         self._overlay_group = QGroupBox("独立设置")
         oform = QFormLayout(self._overlay_group)
         
-        pl = QHBoxLayout()
-        pl.addWidget(QLabel("X:"))
-        self._spin_osd_x = QSpinBox(); self._spin_osd_x.setRange(0, 1920)
-        pl.addWidget(self._spin_osd_x)
-        pl.addSpacing(12); pl.addWidget(QLabel("Y:"))
-        self._spin_osd_y = QSpinBox(); self._spin_osd_y.setRange(0, 1080)
-        pl.addWidget(self._spin_osd_y)
+        al = QHBoxLayout()
+        self._combo_osd_anchor = QComboBox()
+        for label, value in (("左上", "top-left"), ("上中", "top-center"),
+                             ("右上", "top-right"), ("左中", "middle-left"),
+                             ("居中", "center"), ("右中", "middle-right"),
+                             ("左下", "bottom-left"), ("下中", "bottom-center"),
+                             ("右下", "bottom-right")):
+            self._combo_osd_anchor.addItem(label, value)
+        self._combo_osd_anchor.setToolTip("OSD 贴在画面的哪个角/边，缩放窗口时保持不变")
+        al.addWidget(QLabel("锚点:"))
+        al.addWidget(self._combo_osd_anchor)
         self._check_osd_inherit_xy = QCheckBox("继承全局")
-        pl.addWidget(self._check_osd_inherit_xy)
-        oform.addRow("位置:", pl)
+        al.addWidget(self._check_osd_inherit_xy)
+        oform.addRow("位置:", al)
+
+        pl = QHBoxLayout()
+        pl.addWidget(QLabel("水平:"))
+        self._spin_osd_offset_x = QSpinBox()
+        self._spin_osd_offset_x.setRange(0, 2000)
+        self._spin_osd_offset_x.setSuffix(" px")
+        pl.addWidget(self._spin_osd_offset_x)
+        pl.addSpacing(12)
+        pl.addWidget(QLabel("垂直:"))
+        self._spin_osd_offset_y = QSpinBox()
+        self._spin_osd_offset_y.setRange(0, 2000)
+        self._spin_osd_offset_y.setSuffix(" px")
+        pl.addWidget(self._spin_osd_offset_y)
+        oform.addRow("偏移:", pl)
         
         sl = QHBoxLayout()
         self._spin_osd_ov_font_size = QSpinBox()
@@ -400,10 +437,36 @@ class SettingsDialog(QDialog):
         defaults = self._osd_overlays.get(name, {})
         cfg = f"plugins.config.osd.{name}"
         
-        self._spin_osd_x.setValue(self._config.get(f"{cfg}.x", defaults.get("x", 100)))
-        self._spin_osd_y.setValue(self._config.get(f"{cfg}.y", defaults.get("y", 30)))
-        ov_size = self._config.get(f"{cfg}.font_size")
-        self._spin_osd_ov_font_size.setValue(ov_size if ov_size is not None else self._spin_osd_font_size.value())
+        # 位置：新配置用 anchor/offset；旧配置只有 x/y 时折算成锚点 + 偏移
+        anchor_val = self._config.get(f"{cfg}.anchor") or defaults.get("anchor")
+        off_x = self._config.get(f"{cfg}.offset_x")
+        off_y = self._config.get(f"{cfg}.offset_y")
+        off_x = defaults.get("offset_x") if off_x is None else off_x
+        off_y = defaults.get("offset_y") if off_y is None else off_y
+        if anchor_val is None and (off_x is None or off_y is None):
+            legacy_x = self._config.get(f"{cfg}.x")
+            legacy_y = self._config.get(f"{cfg}.y")
+            legacy_x = defaults.get("x") if legacy_x is None else legacy_x
+            legacy_y = defaults.get("y") if legacy_y is None else legacy_y
+            if legacy_x is not None or legacy_y is not None:
+                legacy_anchor, (lx, ly) = legacy_xy_to_anchor(
+                    legacy_x if legacy_x is not None else 0,
+                    legacy_y if legacy_y is not None else 0)
+                anchor_val = anchor_val or legacy_anchor.value
+                off_x = lx if off_x is None else off_x
+                off_y = ly if off_y is None else off_y
+        anchor_idx = self._combo_osd_anchor.findData(anchor_val or "top-left")
+        self._combo_osd_anchor.setCurrentIndex(anchor_idx if anchor_idx >= 0 else 0)
+        self._spin_osd_offset_x.setValue(int(round(off_x or 0)))
+        self._spin_osd_offset_y.setValue(int(round(off_y or 0)))
+
+        ov_size = self._config.get(f"{cfg}.font_size_px")
+        if ov_size is None:
+            ov_size = defaults.get("font_size_px")
+        if ov_size is None:
+            ov_size = self._config.get(f"{cfg}.font_size")
+        self._spin_osd_ov_font_size.setValue(
+            int(ov_size) if ov_size is not None else self._spin_osd_font_size.value())
         ov_color = self._config.get(f"{cfg}.text_color") or "#FFFFFF"
         self._osd_ov_text_color = ov_color
         self._btn_osd_ov_color.setStyleSheet(f"background-color: {ov_color}; min-width: 30px;")
@@ -415,16 +478,24 @@ class SettingsDialog(QDialog):
         ov_bold = self._config.get(f"{cfg}.bold")
         self._check_osd_ov_bold.setChecked(ov_bold if ov_bold is not None else self._check_osd_global_bold.isChecked())
         
-        has_xy = self._config.get(f"{cfg}.x") is not None
-        has_size = self._config.get(f"{cfg}.font_size") is not None
+        has_placement = (self._config.get(f"{cfg}.anchor") is not None
+                         or self._config.get(f"{cfg}.offset_x") is not None
+                         or self._config.get(f"{cfg}.x") is not None)
+        has_size = (self._config.get(f"{cfg}.font_size_px") is not None
+                    or self._config.get(f"{cfg}.font_size") is not None)
         has_color = self._config.get(f"{cfg}.text_color") is not None
         has_bg = self._config.get(f"{cfg}.background_color") is not None
         has_bold = self._config.get(f"{cfg}.bold") is not None
-        self._check_osd_inherit_xy.setChecked(not has_xy)
+        self._check_osd_inherit_xy.setChecked(not has_placement)
         self._check_osd_inherit_size.setChecked(not has_size)
         self._check_osd_inherit_color.setChecked(not has_color)
         self._check_osd_inherit_bg.setChecked(not has_bg)
         self._check_osd_inherit_bold.setChecked(not has_bold)
+
+    def _on_scale_mode_changed(self, *_args):
+        """字号缩放模式变化：只有「随窗口缩放」才需要参考高度"""
+        is_window = self._combo_osd_scale_mode.currentData() == "window"
+        self._spin_osd_scale_ref.setEnabled(is_window)
     
     def _pick_color(self, which: str):
         """打开颜色选择器"""
@@ -443,10 +514,12 @@ class SettingsDialog(QDialog):
     
     def _on_reset_osd(self):
         """重置 OSD 设置为默认值"""
-        for key in ["font_size", "font_family", "text_color", "background_color", "bold"]:
+        for key in ["font_size", "font_family", "text_color", "background_color", "bold",
+                    "font_scale_mode", "font_scale_reference_height"]:
             self._config.set(f"osd.style.{key}", None)
         for name in list(self._osd_overlays.keys()):
-            for key in ["x", "y", "font_size", "text_color", "background_color", "bold"]:
+            for key in ["anchor", "offset_x", "offset_y", "font_size_px",
+                        "x", "y", "font_size", "text_color", "background_color", "bold"]:
                 self._config.set(f"plugins.config.osd.{name}.{key}", None)
         self._config.save()
         self._load_osd_settings()
@@ -509,6 +582,14 @@ class SettingsDialog(QDialog):
         self._combo_osd_select.blockSignals(False)
         
         self._spin_osd_font_size.setValue(self._config.get("osd.style.font_size", 18))
+
+        # 字号缩放策略
+        scale_mode = str(self._config.get("osd.style.font_scale_mode", "fixed")).lower()
+        scale_idx = self._combo_osd_scale_mode.findData(scale_mode)
+        self._combo_osd_scale_mode.setCurrentIndex(scale_idx if scale_idx >= 0 else 0)
+        self._spin_osd_scale_ref.setValue(
+            int(self._config.get("osd.style.font_scale_reference_height", 1080)))
+        self._on_scale_mode_changed()
         
         font = self._config.get("osd.style.font_family", "Microsoft YaHei")
         idx = self._combo_osd_font.findText(font)
@@ -534,16 +615,25 @@ class SettingsDialog(QDialog):
         self._config.set("osd.style.text_color", self._osd_text_color)
         self._config.set("osd.style.background_color", self._osd_bg_color)
         self._config.set("osd.style.bold", self._check_osd_global_bold.isChecked())
+        self._config.set("osd.style.font_scale_mode",
+                         self._combo_osd_scale_mode.currentData() or "fixed")
+        self._config.set("osd.style.font_scale_reference_height",
+                         self._spin_osd_scale_ref.value())
         
         # 保存 overlay 专属设置
         selected = self._combo_osd_select.currentText()
         if selected != "全局默认":
             cfg = f"plugins.config.osd.{selected}"
             if not self._check_osd_inherit_xy.isChecked():
-                self._config.set(f"{cfg}.x", self._spin_osd_x.value())
-                self._config.set(f"{cfg}.y", self._spin_osd_y.value())
+                self._config.set(f"{cfg}.anchor", self._combo_osd_anchor.currentData())
+                self._config.set(f"{cfg}.offset_x", self._spin_osd_offset_x.value())
+                self._config.set(f"{cfg}.offset_y", self._spin_osd_offset_y.value())
+                # 新旧字段互斥：写入锚点后清掉旧的参考画布坐标
+                self._config.set(f"{cfg}.x", None)
+                self._config.set(f"{cfg}.y", None)
             if not self._check_osd_inherit_size.isChecked():
-                self._config.set(f"{cfg}.font_size", self._spin_osd_ov_font_size.value())
+                self._config.set(f"{cfg}.font_size_px", self._spin_osd_ov_font_size.value())
+                self._config.set(f"{cfg}.font_size", None)
             if not self._check_osd_inherit_color.isChecked():
                 self._config.set(f"{cfg}.text_color", self._osd_ov_text_color)
             if not self._check_osd_inherit_bg.isChecked():

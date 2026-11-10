@@ -1,0 +1,189 @@
+# UI / OSD 基线手册（P0）
+
+面向两个改造目标的量化闸门：**① OSD 不再随窗口缩放变大小/位置**，**② 按钮 emoji 换矢量图标**。
+所有数据都在真实 mpv（`wid` 嵌入原生窗口）+ 真实 Qt 窗口下采集，不是离屏模拟。
+
+## 脚本
+
+| 文件 | 作用 |
+|---|---|
+| `tools/ui_baseline.py` | 采集基线与截图（OSD 几何 + 控制栏 UI + 全项目 emoji 分布） |
+| `tools/baseline_compare.py` | 两次基线对比，按容差判定，退出码 0/1 可直接当 CI 闸门 |
+
+## 用法
+
+```powershell
+# 一次采集（默认按系统 DPI）
+python tools\ui_baseline.py --tag p0
+
+# 指定目标设备像素比（内部换算 QT_SCALE_FACTOR = 目标 DPR / 系统 DPR）
+python tools\ui_baseline.py --dpr 1.0 --tag p0 --scenes osd
+
+# 跑完整 DPI 矩阵（1.0 / 1.25 / 1.5 各起一个子进程）并汇总
+python tools\ui_baseline.py --matrix --tag p0
+
+# 对比两轮基线：P1 想通过就必须 PASS
+python tools\baseline_compare.py --old debug\baseline\p0 --new debug\baseline\p1
+
+# P4 判定：emoji 必须清零
+python tools\baseline_compare.py --old debug\baseline\p0 --new debug\baseline\p4 --strict-emoji
+```
+
+产出在 `debug/baseline/<tag>/`（已加入 `.gitignore`）：
+`dpr<X>/baseline.json`、`dpr<X>/osd_*.png`、`dpr<X>/ui_control_bar_*.png`、`summary.json`（跨 DPI 汇总）。
+
+首次运行若缺测试素材，会用 `ffmpeg` 自动生成 `debug/baseline/assets/bg_16x9.mp4`、`bg_4x3.mp4`（暗灰底，便于按颜色分割 OSD）。
+
+## 采集场景
+
+- 窗口档位：681×326、1280×720、1440×810（超出屏幕可用区时自动收缩并记 `clamped`）
+- 每档 × 画面比例 16:9 / 4:3，另加一档全屏；共 7 个场景 / DPI
+- DPI：目标 DPR 1.0 / 1.25 / 1.5
+
+OSD 探针（与 `play_timer` 插件默认一致）：`00:00:00 计时`，`x=100 y=56 font_size=18`，颜色 **青** `#00FFFF`；
+角标探针：`TL` 红 (50,30)、`BR` 黄 (1870,1050)，font_size 40。
+截图用 mpv 自己的 `screenshot-to-file includes=window`，能包含嵌入的原生视频层。
+
+## 度量口径
+
+| 指标 | 含义 |
+|---|---|
+| `ruler.text_h_px` | 青色探针文字渲染后的**像素高度**（P1 核心指标：应恒定，不随窗口变化） |
+| `ruler.text_h_over_osd_h` | 文字高度 / OSD 画布高度（当前实现应恒为常量，即"线性缩放"的证据） |
+| `ruler.offset_px` | 文字左上角与 1920×1080 线性映射理论位置的偏差 |
+| `markers.*.drift_vs_osd_canvas` | 角标质心 vs 按整块画布映射的理论位置 |
+| `markers.*.drift_vs_video_area` | 角标质心 vs 按视频有效区（扣黑边）映射的理论位置 |
+| `markers.*.fully_inside` | 角标是否被画面边缘裁掉 |
+| `ui.themes.*.buttons[]` | 每个按钮的文本、是否已有 QIcon、几何尺寸、字号 |
+| `ui.emoji_scan` | `ui/`、`plugins_available/` 下含 emoji/符号图标的行号清单 |
+
+## P0 实测结果（回退后 4fafb77 状态）
+
+- **21 个场景**（3 DPI × 7 场景）全部采集成功。
+- 探针文字像素高度：**4px**（681×326 @ DPR 1.0）→ **13px**（1920×1080 全屏），跨度 **9px = 3.25×**。
+- 文字高度占比恒为 **0.0120–0.0125**，说明 OSD 视觉尺寸 = 窗口高度 × 常量，确认"整块 1920×1080 画布被线性缩放"是唯一机制。
+- `osd-dimensions` 在 `wid` 嵌入模式下**可用**（返回 `w/h` 与黑边 `ml/mr/mt/mb`），可直接作为 P1 的视口来源；无需回退到 `video_widget` 尺寸。
+- 右下角标 `BR` 在全部 21 个场景 **`fully_inside = False`**（bbox 贴到画面右/下边界），且 `drift_vs_osd_canvas` 达 (-22.2, +18.8)px —— 说明当前 `\pos` 未设 `\an`、也无边界钳制，右下锚定项会被裁。
+- 控制栏：546×88 逻辑像素，9 个按钮中 **8 个**用 emoji/符号当图标（仅速度按钮是文本 `1.0x`），`QIcon` 使用数 **0**。
+- 全项目 emoji/符号图标：**56 行 / 7 文件**（`main_window.py` 21、`control_bar.py` 17、`group_manager_dialog.py` 6、`playlist_view.py` 4、`play_timer/__init__.py` 4、`plugin_manager_dialog.py` 3、`system_time/__init__.py` 1）。
+
+## P1 实测结果（OSD 分辨率无关改造后）
+
+| 指标 | P0（改造前） | P1（改造后） |
+|---|---|---|
+| 探针文字 **CSS** 高度区间 | 4.0–10.4px（跨度 6.4px，3.25×） | **12.67–13.0px（跨度 0.33px，1.03×）** |
+| 设备像素高度 | 4→13px（随窗口变） | 13/16/19px（只随 DPR 变，CSS 恒定） |
+| 右下角标是否被裁 | 21/21 场景被裁 | **0/21 场景被裁** |
+| `osd-dimensions` 视口来源 | 已可用但未被使用 | 作为 ASS 画布 `res_x/res_y`，1 ASS 单位 = 1 设备像素 |
+
+实现要点：`core/player/osd_geometry.py`（纯几何）+ `core/player/mpv_osd_renderer.py`
+（视口轮询 150ms、变化后 80ms 节流重发全部叠加层，含 `duration=0` 的持久 OSD）。
+位置改为「锚点 + 偏移（CSS 像素）」，旧插件的 `x/y`（1920×1080 参考画布）自动折算成
+最近锚点，`font_size` 统一按 CSS 像素解释。
+
+## 验收阈值
+
+| 阶段 | 判定 | 阈值 |
+|---|---|---|
+| P1 OSD | `baseline_compare --mode constant` PASS | 新基线跨场景 **CSS** 文字高度跨度 ≤1px；`--expect-css-height` 可选绝对值断言 |
+| P1 位置 | 角标 `fully_inside` 全为 true | 21/21 |
+| P3 图标 | 控制栏 `icon_buttons` == 按钮数，`emoji_buttons` == 0 | 深浅主题截图人工过目 + `emoji_scan` 对该文件清零 |
+| P4 收尾 | `--strict-emoji` PASS | `emoji_scan.total_lines` == 0 |
+
+`--mode equivalence`（默认）用于"不应改变外观"的重构：逐场景 CSS 高度变化 ≤1px、标记漂移 ≤2px。
+P1 属语义变更（字号改为 CSS 像素、位置改为锚点），因此用 `--mode constant` 判定：
+
+```powershell
+python tools\baseline_compare.py --old debug\baseline\p0 --new debug\baseline\p1 --mode constant
+```
+
+P0 基线在 `--mode constant` 下会因跨度 6.4px ≫ 1px 判 FAIL（退出码 1），这正是改造前的证据。
+
+## 单元测试
+
+```powershell
+python -m pytest tests -q        # 15 passed，纯几何，不加载 Qt/libmpv
+```
+
+`tests/test_osd_geometry.py` 覆盖锚点→`\an`、偏移→`\pos` 钳制、旧坐标折算、
+CSS×DPR 字号换算、"字号与视口无关"契约。渲染器与真实 mpv 的联调由上面的基线对比覆盖
+（本机 pytest 进程内加载 PyQt6 会触发 Qt DLL 错误，与本项目代码无关，故几何逻辑已拆到无依赖模块）。
+
+## 已知限制
+
+- 屏幕逻辑尺寸 1536×816（物理 1920×1080 @ DPR 1.25），高档位窗口会被收缩，实际尺寸与 `clamped` 标记都写在 `baseline.json`，对比按场景 id 对齐不受影响。
+- 窗口 resize 后 VO 会短暂失效（`osd-dimensions.w == 0`），脚本对每场景重新 `loadfile` 并做 5 次重试；若某场景仍失败会写 `skipped`，对比时跳过。
+- 度量依赖 mpv 截图（物理像素），与 Qt 逻辑像素的换算关系记录在 `device_pixel_ratio` / `screen_logical` / `screen_physical`。
+
+## P2 实测结果（插件/设置页迁移 + 字号缩放开关）
+
+设置页新增 **字号缩放**：`固定像素`（默认）与 `随窗口缩放`（+ 参考高度）。渲染层对应
+`osd.style.font_scale_mode` / `osd.style.font_scale_reference_height`，插件位置迁到
+「锚点 + 偏移(px) + font_size_px」。
+
+基线脚本相应支持 `--osd-font-scale fixed|window`（window 的结果落在
+`debug/baseline/<tag>/dpr1.25-winfont/`）：
+
+```powershell
+# 固定字号（默认）：与 P1 完全一致
+python tools\ui_baseline.py --matrix --tag p2
+python tools\baseline_compare.py --old debug\baseline\p1 --new debug\baseline\p2
+# => PASS，21/21 场景 CSS 高度与标记位置零变化
+
+# 随窗口缩放：复现改造前的行为
+python tools\ui_baseline.py --dpr 1.25 --tag p2win --scenes osd --osd-font-scale window
+python tools\baseline_compare.py --old debug\baseline\p2win --new debug\baseline\p2win --mode constant
+# => FAIL（跨场景 CSS 高度跨度 8.80px），正是"随窗口缩放"应有的表现
+```
+
+| 模式 | 探针字体 18px 的实测 CSS 高度（681×326 / 1280×720 / 全屏） |
+|---|---|
+| `fixed`（默认） | 13.0 / 13.0 / 13.0（跨度 0.33px，跨 DPI 也恒定） |
+| `window` | 4.0 / 11.2 / 12.8（跨度 8.80px，随窗口高度线性缩放） |
+
+## P3 实测结果（emoji → 内联 SVG 图标）
+
+实现：`ui/styles/icons.py`（24×24 内联 SVG → `QSvgRenderer` 渲染 `QPixmap`，按主题色着色，
+`lru_cache` 缓存）+ `ui/styles/theme.py` 的 `Palette`。控制栏 8 个按钮、组管理器
+「重命名/设置颜色/上移/下移」、播放列表「上移/下移」全部改为图标；搜索框去掉 🔍 前缀。
+
+自动化采集项（`--scenes ui`）：
+
+| 指标 | P2 | P3 |
+|---|---|---|
+| 控制栏 emoji 按钮数 | 8 | **0** |
+| 控制栏图标按钮数 | 0 | **8** |
+| 图标实际绘制数（裁剪区颜色数 ≥10） | — | **8** |
+| 控制栏尺寸 | 546×88 | **546×88**（布局未变） |
+| 全项目 emoji/符号残留 | 56 行 / 7 文件 | **28 行 / 4 文件** |
+
+3 档 DPR（1.0/1.25/1.5）× 深浅两主题结果一致。剩余 28 行属 P4 范围：
+`main_window.py` 的 OSD 文案（20 行）、`plugin_manager_dialog.py` 的状态符号（●◐○，3 行）、
+`play_timer`/`system_time` 的 OSD 文案（5 行）。
+
+单测：`python -m pytest tests -q` → **34 passed**（新增 `tests/test_icons.py` 8 条：
+SVG 合法性/无位图引用/颜色占位符/别名回退/调色板/三个文件已无 emoji）。
+
+## P4 实测结果（UI emoji 清零，OSD 文案按需求保留）
+
+口径调整：扫描只判定 **Qt 控件文本**（`setText` / `setPlaceholderText` / `setToolTip` /
+`QPushButton(...)` / `QListWidgetItem(...)` 等调用里的 emoji），mpv OSD 文案
+（`show_osd(...)` 里的 🔇 ⏩ 🔂 🔄 👥 🔀 🔖 ⏸ 等）**按需求保留**，不计入 UI 残留。
+
+| 指标 | P3 | P4 |
+|---|---|---|
+| UI 控件文本 emoji 行数（判据） | 1（`⚠️ 错误` 状态栏） | **0** |
+| 控制栏 emoji / 图标 / 绘制 | 0 / 8 / 8 | **0 / 8 / 8** |
+| 插件管理器状态前缀 | `● ◐ ○` 文本 | **圆点图标**（绿实心 / 橙空心 / 灰空心） |
+| 全量 emoji 行（含 OSD 文案，仅供参考） | 28 | **25** |
+
+判定命令（只看 UI）：
+
+```powershell
+python tools\ui_baseline.py --matrix --tag p4 --scenes ui
+python tools\baseline_compare.py --old debug\baseline\p3 --new debug\baseline\p4 --strict-emoji
+# => PASS（ui_emoji_total 28 → 0）
+```
+
+单测：`python -m pytest tests -q` → **37 passed**（`tests/test_icons.py` 11 条，
+含"UI 控件文本 emoji 必须为 0"与"OSD 文案 emoji 必须保留"两条互斥断言）。

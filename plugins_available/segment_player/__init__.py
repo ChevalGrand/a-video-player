@@ -70,8 +70,8 @@ class Plugin(PluginBase):
         
         # 注册 OSD 覆盖层
         self._api.register_osd_overlay("segment_player", {
-            "x": 10, "y": 980,
-            "font_size": 16,
+            "anchor": "bottom-left", "offset_x": 10, "offset_y": 100,
+            "font_size_px": 16,
             "text_color": "#FFFFFF",
             "bold": False,
         })
@@ -770,21 +770,20 @@ class Plugin(PluginBase):
         if self._is_playing_segments:
             status_text += f" | 模式: {mode_name}"
         
-        # 读取配置
-        x = self._api.get_osd_overlay_config("segment_player", "x", 10)
-        y = self._api.get_osd_overlay_config("segment_player", "y", 980)
-        font_size = self._api.get_osd_overlay_config("segment_player", "font_size", 16)
-        color = self._api.get_osd_overlay_config("segment_player", "text_color", "#FFFFFF")
-        bold = self._api.get_osd_overlay_config("segment_player", "bold", False)
-        
+        # 读取配置（锚点语义：缩放窗口时位置与字号都不跑偏）
+        place = self._api.get_osd_overlay_placement("segment_player")
+        offset = (place["offset_x"], place["offset_y"])
         if self._overlay_id is not None:
-            self._api.update_ass_osd(self._overlay_id, status_text)
+            self._api.update_ass_osd(self._overlay_id, status_text,
+                                     anchor=place["anchor"], offset=offset,
+                                     font_size_px=place["font_size_px"])
         else:
             self._overlay_id = self._api.show_ass_osd(
                 text=status_text,
-                x=x, y=y,
-                font_size=font_size,
-                color=color,
-                bold=bold,
+                anchor=place["anchor"], offset=offset,
+                font_size_px=place["font_size_px"],
+                color=place["color"],
+                bold=place["bold"],
+                bg_color=place["background_color"],
                 duration=0,  # 永久显示
             )

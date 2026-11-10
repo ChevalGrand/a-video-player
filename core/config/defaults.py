@@ -58,6 +58,9 @@ DEFAULTS = {
         "style": {
             "font_family": "Microsoft YaHei",
             "font_size": 14,
+            # fixed=字号恒定（窗口缩放时不变）/ window=随窗口高度线性缩放
+            "font_scale_mode": "fixed",
+            "font_scale_reference_height": 1080,
             "background_color": "rgba(0, 0, 0, 150)",
             "text_color": "#FFFFFF",
             "bold": True,

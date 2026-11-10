@@ -43,11 +43,12 @@ website = "https://example.com"
 min_player_version = "1.0.0"
 dependencies = []
 
-# OSD 类插件专属字段（见下文）
+# OSD 类插件专属字段（见下文）：位置用「锚点 + 偏移（CSS 像素）」
 [osd_overlay]
-x = 100
-y = 30
-font_size = 18
+anchor = "top-left"
+offset_x = 100
+offset_y = 56
+font_size_px = 18
 text_color = "#FFFFFF"
 bold = true
 ```
@@ -360,10 +361,24 @@ OSD 类插件是指**在视频画面上持久显示信息**的插件（如系统
 | 概念 | 说明 |
 |------|------|
 | `register_osd_overlay(name, defaults)` | 在 `on_load` 中调用，注册到设置对话框 |
-| `show_ass_osd(...)` | 显示 ASS 叠加层，返回 overlay_id |
-| `update_ass_osd(id, text)` | 更新已有的叠加层文本（无需重建） |
+| `get_osd_overlay_placement(name)` | **推荐**：一次拿到 anchor/offset/font_size_px/颜色/粗体 |
+| `show_ass_osd(...)` | 显示 ASS 叠加层，返回 overlay_id（支持 `anchor` + `offset` + `font_size_px`） |
+| `update_ass_osd(id, text, ...)` | 更新已有叠加层的文本，可选同步更新位置/字号 |
 | `remove_ass_osd(id)` | 移除叠加层 |
-| `get_osd_overlay_config(name, key, default)` | 读取配置，自动处理继承 |
+| `get_osd_overlay_config(name, key, default)` | 按单个 key 读取配置（旧接口，仍可用） |
+
+### 坐标系：锚点 + 偏移（P2 起）
+
+位置不再用 1920×1080 参考画布的绝对坐标，而是「9 宫格锚点 + 离该边的偏移」：
+
+* `anchor`：`top-left` / `top-center` / `top-right` / `middle-left` / `center` /
+  `middle-right` / `bottom-left` / `bottom-center` / `bottom-right`
+* `offset_x` / `offset_y`：**CSS 像素**，始终是"从该边指向画面内部"的距离
+* `font_size_px`：**CSS 像素**；字号是否随窗口缩放由全局配置
+  `osd.style.font_scale_mode`（`fixed` 恒定 / `window` 随窗口高度缩放）决定
+
+缩放窗口时偏移与字号都不跑偏，右下/右上的 OSD 也不会被画面边缘裁掉。
+旧字段 `x` / `y` / `font_size` 仍然兼容（自动折算成最近锚点 + 偏移），但新插件请直接用锚点。
 
 ### 配置优先级
 
@@ -372,22 +387,27 @@ plugins.config.osd.<plugin_name>.<key>     ← 最高优先级（用户独立设
      ↓ 未设置时
 osd.style.<key>                            ← 全局默认（设置→OSD→全局默认）
      ↓ 未设置时
-default 参数值                              ← 代码内 fallback
+plugin.toml [osd_overlay] / defaults 参数  ← 插件自带默认
+     ↓ 未设置时
+代码内 fallback
 ```
 
 ### 用户可自定义的属性
 
-所有 OSD 插件自动支持以下属性的全局 + 独立自定义：
-
 | 属性 | config key | 类型 | 说明 |
 |------|-----------|------|------|
-| 位置 X | `x` | int | 像素坐标（1920 参考分辨率） |
-| 位置 Y | `y` | int | 像素坐标（1080 参考分辨率） |
+| 锚点 | `anchor` | str | 9 宫格位置，缩放窗口不变 |
+| 水平偏移 | `offset_x` | int | CSS 像素，从锚点边向内 |
+| 垂直偏移 | `offset_y` | int | CSS 像素，从锚点边向内 |
 | 字体 | `font_family` | str | 仅全局，overlay 统一使用 |
-| 字号 | `font_size` | int | 6 ~ 200 |
+| 字号 | `font_size_px` | int | CSS 像素，6 ~ 200 |
+| 字号缩放 | `font_scale_mode` | str | 仅全局：`fixed`（恒定）/ `window`（随窗口高度） |
+| 参考高度 | `font_scale_reference_height` | int | 仅全局，`window` 模式的基准高度（默认 1080） |
 | 文字颜色 | `text_color` | str | `#FFFFFF` 或 `white` |
 | 背景颜色 | `background_color` | str | `rgba(0, 0, 0, 150)` 格式 |
 | 粗体 | `bold` | bool | `true` / `false` |
+
+> 旧字段 `x` / `y` / `font_size` 仍被识别（1920×1080 参考画布），但不建议新插件使用。
 
 ### OSD 插件模板
 
@@ -417,8 +437,8 @@ class Plugin(PluginBase):
 
         # ★ 注册 OSD 覆盖层（必须！自动出现在设置中）
         self._api.register_osd_overlay("my_osd_plugin", {
-            "x": 100, "y": 30,
-            "font_size": 18,
+            "anchor": "top-left", "offset_x": 100, "offset_y": 30,
+            "font_size_px": 18,
             "text_color": "#FFFFFF",
             "bold": True,
         })
@@ -455,22 +475,21 @@ class Plugin(PluginBase):
 
         text = "🕒 01:23:45"
 
-        # ★ 读取配置（自动处理继承优先级）
-        x = self._api.get_osd_overlay_config("my_osd_plugin", "x", 100)
-        y = self._api.get_osd_overlay_config("my_osd_plugin", "y", 30)
-        font_size = self._api.get_osd_overlay_config("my_osd_plugin", "font_size", 18)
-        color = self._api.get_osd_overlay_config("my_osd_plugin", "text_color", "#FFFFFF")
-        bold = self._api.get_osd_overlay_config("my_osd_plugin", "bold", True)
+        # ★ 读取配置（自动处理继承优先级 + 旧 x/y 兼容）
+        place = self._api.get_osd_overlay_placement("my_osd_plugin")
+        offset = (place["offset_x"], place["offset_y"])
 
         if self._overlay_id is not None:
-            self._api.update_ass_osd(self._overlay_id, text)
+            self._api.update_ass_osd(self._overlay_id, text,
+                                     anchor=place["anchor"], offset=offset,
+                                     font_size_px=place["font_size_px"])
         else:
             self._overlay_id = self._api.show_ass_osd(
                 text=text,
-                x=x, y=y,
-                font_size=font_size,
-                color=color,
-                bold=bold,
+                anchor=place["anchor"], offset=offset,
+                font_size_px=place["font_size_px"],
+                color=place["color"],
+                bold=place["bold"],
                 duration=0,  # 永久显示
             )
 ```
@@ -484,9 +503,10 @@ author = "Your Name"
 description = "自定义 OSD 信息显示"
 
 [osd_overlay]
-x = 100
-y = 30
-font_size = 18
+anchor = "top-left"
+offset_x = 100
+offset_y = 30
+font_size_px = 18
 text_color = "#FFFFFF"
 bold = true
 ```
@@ -649,3 +669,29 @@ def _setup_menus(self):
     self._api.add_context_menu_item("片段", "设置为片段起点", self._set_segment_start)
     self._api.add_context_menu_item("片段", "设置为片段终点", self._set_segment_end)
 ```
+
+---
+
+## UI 图标约定（P3 起）
+
+插件界面**不要用 emoji 当图标**（彩色位图字形，无法随主题着色、跨机字体回退不一致）。
+主程序自带矢量图标库，直接复用即可：
+
+```python
+from PyQt6.QtCore import QSize
+from core.config import get_config
+from ui.styles.icons import make_icon
+from ui.styles.theme import Theme, get_palette
+
+theme_name = get_config().get("general.theme", "dark")
+palette = get_palette(Theme.DARK if theme_name == "dark" else Theme.LIGHT)
+btn.setIcon(make_icon("edit", palette.icon, 16, self.devicePixelRatioF()))
+btn.setIconSize(QSize(16, 16))
+```
+
+可用图标见 `ui/styles/icons.icon_names()`（play / pause / stop / prev / next /
+volume_* / shuffle / repeat_* / group / fullscreen_* / arrow_up / arrow_down /
+search / edit / palette / dot / dot_hollow）。
+
+> 说明：mpv OSD 文案（`show_osd` / `show_ass_osd`）里的 emoji 不在此约定内，
+> 它走 ASS 字体渲染，默认保持不变。

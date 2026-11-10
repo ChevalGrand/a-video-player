@@ -45,8 +45,8 @@ class Plugin(PluginBase):
         
         # 注册 OSD 覆盖层（设置对话框自动发现）
         self._api.register_osd_overlay("play_timer", {
-            "x": 100, "y": 56,
-            "font_size": 18,
+            "anchor": "top-left", "offset_x": 100, "offset_y": 56,
+            "font_size_px": 18,
             "text_color": "#FFFFFF",
         })
         self.register_overlay("play_timer")
@@ -266,22 +266,21 @@ class Plugin(PluginBase):
         elapsed = self._get_elapsed_ms()
         text = f"⏱ {self._format_time(elapsed)}"
         
-        x = self._api.get_osd_overlay_config("play_timer", "x", 100)
-        y = self._api.get_osd_overlay_config("play_timer", "y", 56)
-        font_size = self._api.get_osd_overlay_config("play_timer", "font_size", 18)
-        color = self._api.get_osd_overlay_config("play_timer", "text_color", "#FFFFFF")
-        bold = self._api.get_osd_overlay_config("play_timer", "bold", True)
-        
+        # 位置/字号走锚点语义：缩放窗口时位置与字号都不跑偏
+        place = self._api.get_osd_overlay_placement("play_timer")
+        offset = (place["offset_x"], place["offset_y"])
         if self._overlay_id is not None:
-            self._api.update_ass_osd(self._overlay_id, text)
+            self._api.update_ass_osd(self._overlay_id, text,
+                                     anchor=place["anchor"], offset=offset,
+                                     font_size_px=place["font_size_px"])
         else:
             self._overlay_id = self._api.show_ass_osd(
                 text=text,
-                x=x, y=y,
-                font_size=font_size,
-                color=color,
-                bold=bold,
-                duration=0
+                anchor=place["anchor"], offset=offset,
+                font_size_px=place["font_size_px"],
+                color=place["color"],
+                bold=place["bold"],
+                duration=0,
             )
     
     def _on_custom_event(self, event):
