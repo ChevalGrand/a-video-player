@@ -88,6 +88,10 @@ class Plugin(PluginBase):
         self.register_event(EventType.STOP, self._on_stop)
         self._api.subscribe(EventType.CUSTOM, self._on_custom_event)
         self.register_event(EventType.CUSTOM, self._on_custom_event)
+
+        # OSD 样式变化（设置页保存 / 主题切换）：立刻重画，不等 1s 定时刷新
+        self._api.subscribe(EventType.OSD_STYLE_CHANGED, self._on_osd_style_changed)
+        self.register_event(EventType.OSD_STYLE_CHANGED, self._on_osd_style_changed)
         
         _log.info("plugin loaded")
         return True
@@ -266,13 +270,16 @@ class Plugin(PluginBase):
         elapsed = self._get_elapsed_ms()
         text = f"⏱ {self._format_time(elapsed)}"
         
-        # 位置/字号走锚点语义：缩放窗口时位置与字号都不跑偏
+        # 位置/字号/颜色都走锚点语义：缩放窗口时位置不跑偏，改样式能即时生效
         place = self._api.get_osd_overlay_placement("play_timer")
         offset = (place["offset_x"], place["offset_y"])
         if self._overlay_id is not None:
             self._api.update_ass_osd(self._overlay_id, text,
                                      anchor=place["anchor"], offset=offset,
-                                     font_size_px=place["font_size_px"])
+                                     font_size_px=place["font_size_px"],
+                                     color=place["color"],
+                                     bold=place["bold"],
+                                     bg_color=place.get("background_color"))
         else:
             self._overlay_id = self._api.show_ass_osd(
                 text=text,
@@ -283,6 +290,10 @@ class Plugin(PluginBase):
                 duration=0,
             )
     
+
+    def _on_osd_style_changed(self, event):
+        """全局 OSD 样式变化：立即重算位置/字号/颜色并重画"""
+        self._update_display()
     def _on_custom_event(self, event):
         """接收快捷键触发的自定义事件"""
         action = event.data.get("action", "")

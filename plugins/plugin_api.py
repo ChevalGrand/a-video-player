@@ -422,8 +422,11 @@ class PlayerAPI(ABC):
     def update_ass_osd(self, overlay_id: int, text: str,
                        anchor: str | None = None,
                        offset: tuple[float, float] | None = None,
-                       font_size_px: float | None = None) -> None:
-        """更新 ASS OSD 文本，可选同步更新位置/字号
+                       font_size_px: float | None = None,
+                       color: str | None = None,
+                       bg_color: str | None = None,
+                       bold: bool | None = None) -> None:
+        """更新 ASS OSD 文本，可选同步更新位置/字号/样式
 
         Args:
             overlay_id: overlay ID
@@ -431,6 +434,9 @@ class PlayerAPI(ABC):
             anchor: 新锚点（None 表示不变）
             offset: 新偏移（None 表示不变）
             font_size_px: 新字号（None 表示不变）
+            color: 新文字颜色（None 表示不变）
+            bg_color: 新背景色（None 表示不变）
+            bold: 新粗体设置（None 表示不变）
         """
         ...
     

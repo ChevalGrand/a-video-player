@@ -88,6 +88,10 @@ class Plugin(PluginBase):
         self.register_event(EventType.SEEK, self._on_seek)
         self._api.subscribe(EventType.CUSTOM, self._on_custom_event)
         self.register_event(EventType.CUSTOM, self._on_custom_event)
+
+        # OSD 样式变化（设置页保存 / 主题切换）：立即重画，不等下一次事件
+        self._api.subscribe(EventType.OSD_STYLE_CHANGED, self._on_osd_style_changed)
+        self.register_event(EventType.OSD_STYLE_CHANGED, self._on_osd_style_changed)
         
         # 检查当前是否已有视频打开
         current_media = self._api.get_current_media()
@@ -776,7 +780,10 @@ class Plugin(PluginBase):
         if self._overlay_id is not None:
             self._api.update_ass_osd(self._overlay_id, status_text,
                                      anchor=place["anchor"], offset=offset,
-                                     font_size_px=place["font_size_px"])
+                                     font_size_px=place["font_size_px"],
+                                     color=place["color"],
+                                     bold=place["bold"],
+                                     bg_color=place.get("background_color"))
         else:
             self._overlay_id = self._api.show_ass_osd(
                 text=status_text,
@@ -787,3 +794,8 @@ class Plugin(PluginBase):
                 bg_color=place["background_color"],
                 duration=0,  # 永久显示
             )
+
+    def _on_osd_style_changed(self, event):
+        """全局 OSD 样式变化：跳过 250ms 节流，立即重画"""
+        self._last_osd_update = 0.0
+        self._update_osd()

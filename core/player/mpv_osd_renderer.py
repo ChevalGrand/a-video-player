@@ -347,6 +347,26 @@ class MPVOSDRenderer:
             overlay.font_size = float(font_size_px)
         self._apply(overlay)
 
+    def update_style(self, overlay_id: int,
+                     color: str | None = None,
+                     bg_color: str | None = None,
+                     bold: bool | None = None) -> None:
+        """更新叠加层颜色/粗体并重绘（样式变更时用，None 表示不变）。"""
+        overlay = self._overlays.get(overlay_id)
+        if overlay is None:
+            return
+        if color is not None:
+            overlay.color = color
+        if bg_color is not None:
+            overlay.bg_color = bg_color
+        if bold is not None:
+            overlay.bold = bool(bold)
+        self._apply(overlay)
+
+    def repaint_all(self) -> None:
+        """立即按当前视口/样式重发全部叠加层（设置变更后的公开入口）。"""
+        self._repaint_all()
+
     def remove_overlay(self, overlay_id: int) -> None:
         """移除叠加层"""
         if overlay_id in self._overlays:

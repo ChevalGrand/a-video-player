@@ -348,12 +348,18 @@ class PlayerAPIImpl(PlayerAPI):
     def update_ass_osd(self, overlay_id: int, text: str,
                        anchor: str | None = None,
                        offset: tuple[float, float] | None = None,
-                       font_size_px: float | None = None) -> None:
-        """更新 ASS OSD 文本，可选同步更新位置/字号"""
+                       font_size_px: float | None = None,
+                       color: str | None = None,
+                       bg_color: str | None = None,
+                       bold: bool | None = None) -> None:
+        """更新 ASS OSD 文本，可选同步更新位置/字号/样式"""
         renderer = self._window._osd_renderer
         if anchor is not None or offset is not None or font_size_px is not None:
             renderer.update_geometry(overlay_id, anchor=anchor, offset=offset,
                                      font_size_px=font_size_px)
+        if color is not None or bg_color is not None or bold is not None:
+            renderer.update_style(overlay_id, color=color, bg_color=bg_color,
+                                  bold=bold)
         if text is not None:
             renderer.update_text(overlay_id, text)
     
@@ -1699,6 +1705,14 @@ class MainWindow(QMainWindow):
         """设置变化处理"""
         self._apply_theme()
         self._apply_osd_style_settings()
+
+        # 通知插件/渲染器：OSD 样式已变，持久 OSD 需要立刻重画
+        # （插件的定时刷新最长要等 1s，这里给到即时反馈）
+        self._event_bus.emit(Event(
+            type=EventType.OSD_STYLE_CHANGED,
+            data={"reason": "settings"},
+            source="main_window",
+        ))
         theme = self._config.get("general.theme", "dark")
         QTimer.singleShot(200, lambda: self._set_dark_titlebar(int(self.winId()), theme == "dark"))
 

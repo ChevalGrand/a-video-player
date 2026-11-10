@@ -187,6 +187,27 @@ python main.py
 | 切换 OSD | 示例文案跟随插件 `preview_text` |
 | 像素级复核 | 文字框内 160/910 像素为近白（白色文字确实画出来了） |
 
+### Phase 9: OSD 样式实时刷新（阶段 C）✅
+
+阶段 B 只解决了"看得到"；保存设置后播放器里已经显示的 OSD 还要等插件下一次定时刷新（最长 1s），
+而且原来 `update_ass_osd()` 只更新文字/几何，**改颜色和粗体根本不生效**。阶段 C 补上这两条。
+
+| 改动 | 说明 |
+|------|------|
+| 新事件 | `EventType.OSD_STYLE_CHANGED`（第 25 个事件）：设置页保存后由主窗口广播 |
+| 渲染层 | `MPVOSDRenderer.update_style(overlay_id, color/bg_color/bold)` + 公开 `repaint_all()` |
+| API | `update_ass_osd(..., color=, bg_color=, bold=)`：更新文本时一并同步样式（None 保持不变） |
+| 插件 | `system_time` / `play_timer` / `segment_player` 订阅事件，收到即重画；刷新时把 `color`/`bold`/`bg_color` 一起传下去 |
+| 定时间隔 | 事件路径不依赖定时器：`segment_player` 额外跳过 250ms 节流 |
+
+| 验收指标（`tools/osd_style_event_check.py`） | 结果 |
+|------|------|
+| 渲染层：`update_style` 写入 ASS | `&H000000FF`（红）+ `\\b0` 出现在 `osd_overlay` 数据里 |
+| 渲染层：`repaint_all` | 1 个叠加层 → 重发 1 条命令 |
+| 插件订阅 | 3/3 订阅 `OSD_STYLE_CHANGED` 且 `register_event` 登记进 unload 清理 |
+| 事件后是否立刻刷新 | 3/3 在同一次 `emit()` 内各刷新 1 次（无定时器参与） |
+| 新样式是否真的下发 | `system_time` / `play_timer` 刷新时 `color=#FF0000`、`bold=False` |
+| 事件类型总数 | 24 → **25** |
 ### 内置插件 (6个)
 
 | 插件 | 功能 | OSD |
@@ -257,7 +278,7 @@ video_player_pro/
 │       └── icons.py            # 内联 SVG 图标（主题着色 + LRU 缓存）
 │
 ├── plugins_available/          # 6 个内置插件
-├── tools/                      # 基线与布局工具（ui_baseline / baseline_compare / settings_layout_check / BASELINE.md）
+├── tools/                      # 基线与布局工具（ui_baseline / baseline_compare / settings_layout_check / osd_style_event_check / BASELINE.md）
 ├── tests/                      # pytest 单测（OSD 几何 / 图标 / UI emoji 闸门）
 ├── libs/mpv/libmpv-2.dll       # MPV 动态库
 ├── resources/app.ico           # 应用图标 (可选)
@@ -289,7 +310,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (20项)
+## 六、已修复问题 (21项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -312,6 +333,7 @@ video_player_pro/
 | 18 | 控制栏/对话框按钮内嵌 emoji 观感差 | 内联 SVG 图标 + 主题着色（20 个图标，P3/P4） |
 | 19 | 设置页在最小窗下表单被压成一行、下拉框文字被裁 | 各页套 `QScrollArea` + 控件最小高度 + 继承态置灰 + 尺寸记忆（阶段 A） |
 | 20 | 调 OSD 样式要先保存再回播放器看效果 | 设置页内置模拟预览 `ui/widgets/osd_preview.py`：复用 `osd_geometry` 实时自绘（阶段 B） |
+| 21 | 设置页改完 OSD 样式后已显示的 OSD 不刷新 | `OSD_STYLE_CHANGED` 事件 + 插件订阅 + `update_ass_osd` 带样式参数（阶段 C） |
 
 ---
 
@@ -323,7 +345,6 @@ video_player_pro/
 | OSD 文案 emoji | 📌 | 按需求**保留**（🔇/⏩/🔄 等由 ASS 字体渲染），跨机字体回退可能不一致 |
 | 多屏混合 DPI | 📌 | 窗口拖到不同 DPI 屏幕时，DPR 仅在设置变更时同步，`screenChanged` 钩子待接 |
 | OSD 锚定基准 | 📌 | 当前贴「视频画布」（含黑边）；若要贴画面本身，需在锚点区域扣除 `ml/mr/mt/mb` |
-| OSD 实时联动 | 📌 | 阶段 C 待做：保存后通过 `OSD_STYLE_CHANGED` 事件让已显示的 OSD 立刻刷新（当前需重新显示 OSD 才生效） |
 | 锚点控件形态 | 📌 | 阶段 D 待做：锚点下拉框换 3×3 九宫格按钮 + 文案统一 |
 
 ---
@@ -409,5 +430,6 @@ build.bat
 | `PLUGIN_DEV.md` | 插件开发完整指南 + OSD 插件模板 |
 | `tools/BASELINE.md` | UI/OSD 基线手册：采集与对比命令、测量口径、P0–P4 实测数据 |
 | `tools/settings_layout_check.py` | 设置对话框布局验收：双尺寸断言控件不被压扁 + 滚动条生效 + 逐页截图 |
+| `tools/osd_style_event_check.py` | OSD 实时刷新验收：渲染层 `update_style`/`repaint_all` + 三个插件订阅 `OSD_STYLE_CHANGED` 并即时重画 |
 | `tests/` | pytest 单测（`python -m pytest tests -q` → 37 passed） |
 | `PROJECT_STATUS.md` | 本文档 — 项目状态 + 架构 + 版本历史 |

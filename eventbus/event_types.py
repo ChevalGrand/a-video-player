@@ -39,6 +39,11 @@ class EventType(Enum):
     # 插件事件
     PLUGIN_LOADED = auto()     # 插件已加载
     PLUGIN_UNLOADED = auto()   # 插件已卸载
+
+    # OSD 事件
+    # 全局 OSD 样式（字体/字号缩放/颜色/粗体）或某个覆盖层的样式配置已变化；
+    # 持久 OSD 的插件应据此立即重画（不要等下一次定时刷新）
+    OSD_STYLE_CHANGED = auto()
     
     # 自定义事件 (留给插件)
     CUSTOM = auto()            # 自定义事件

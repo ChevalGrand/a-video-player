@@ -567,6 +567,7 @@ MEDIA_ERROR         # 媒体错误
 KEY_PRESSED         # 按键事件
 VOLUME_CHANGED      # 音量变化
 SPEED_CHANGED       # 速度变化
+OSD_STYLE_CHANGED   # OSD 样式（字体/字号缩放/颜色/粗体/位置）已变化
 ```
 
 ---
@@ -578,10 +579,20 @@ SPEED_CHANGED       # 速度变化
 3. **OSD 叠加层永久显示用 duration=0** — 避免被自动清理
 4. **配置优先用 get_osd_overlay_config()** — 自动处理三层继承，无需手动判断
 5. **第三方 OSD 插件只需 plugin.toml 中声明 [osd_overlay]** — 无需额外代码即可出现在设置中
+6. **OSD 插件要订阅 `OSD_STYLE_CHANGED`** — 设置页保存后立刻重画，别等下一次定时刷新；刷新时把
+   `color` / `bold` / `bg_color` 一起传给 `update_ass_osd()`，否则只换文字不会变色
 
 ---
 
 ## API 变更记录
+
+### 阶段 C：OSD 样式实时刷新（`OSD_STYLE_CHANGED`）
+
+| 新增 / 变更 | 说明 |
+|------|------|
+| `EventType.OSD_STYLE_CHANGED` | 设置页保存后广播；持久 OSD 插件应订阅它并立即重画 |
+| `update_ass_osd(..., color=, bg_color=, bold=)` | 更新文本时一并同步颜色/背景/粗体（不传则保持不变） |
+| `MPVOSDRenderer.update_style()` / `repaint_all()` | 渲染层按新样式重发单个叠加层 / 全部叠加层 |
 
 ### 2026-06-08 新增 UI 扩展 API
 

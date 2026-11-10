@@ -242,3 +242,25 @@ system_time 文字框 (75, 18, 166, 28) 尺寸=(91, 10) 近白像素=160/910
 ```
 
 产物：`debug/baseline/settings/<宽>x<高>/preview.png`（预览控件）、`dialog_osd.png`（整页）。
+
+## 阶段 C 实测结果（OSD 样式实时刷新）
+
+同样不需要 mpv：`tools/osd_style_event_check.py` 用桩 API 加载三个 OSD 插件，
+事件走真实 `EventBus`，渲染器用假 player 记录 `osd_overlay` 命令。
+
+```powershell
+python tools\osd_style_event_check.py
+# => PASS（渲染层 update_style/repaint_all 正常；3/3 插件订阅并即时刷新）
+```
+
+| 判据 | 实测 |
+|---|---|
+| `update_style` 是否真改 ASS 数据 | 新颜色写成 `&H000000FF`、`bold=False` 写成 `\b0` |
+| `repaint_all()` | 1 个叠加层 → 新增 1 条 `osd_overlay` 命令 |
+| 三个插件是否订阅 `OSD_STYLE_CHANGED` | 3/3（并 `register_event` 登记，unload 会退订） |
+| 事件后是否**同步**刷新（不等定时器） | 3/3 在同一次 `emit()` 内各调用刷新方法 1 次 |
+| 新颜色/粗体是否下发 | `system_time`、`play_timer` 的 `update_ass_osd` 收到 `color=#FF0000`、`bold=False` |
+| `EventType` 总数 | 24 → 25 |
+
+说明：`segment_player` 的 OSD 只在有片段时显示，因此判定它"被事件唤醒并调用 `_update_osd()`"，
+样式下发的端到端检查由另外两个插件覆盖。
