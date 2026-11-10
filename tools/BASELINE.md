@@ -102,7 +102,7 @@ P0 基线在 `--mode constant` 下会因跨度 6.4px ≫ 1px 判 FAIL（退出�
 ## 单元测试
 
 ```powershell
-python -m pytest tests -q        # 37 passed，纯几何/图标，不加载 Qt/libmpv
+python -m pytest tests -q        # 42 passed，纯几何/图标/配置，不加载 Qt/libmpv
 ```
 
 `tests/test_osd_geometry.py` 覆盖锚点→`\an`、偏移→`\pos` 钳制、旧坐标折算、
@@ -185,7 +185,7 @@ python tools\baseline_compare.py --old debug\baseline\p3 --new debug\baseline\p4
 # => PASS（ui_emoji_total 28 → 0）
 ```
 
-单测：`python -m pytest tests -q` → **37 passed**（`tests/test_icons.py` 11 条，
+单测：`python -m pytest tests -q` → **42 passed**（`tests/test_icons.py` 11 条，
 含"UI 控件文本 emoji 必须为 0"与"OSD 文案 emoji 必须保留"两条互斥断言）。
 
 ## 阶段 A 实测结果（设置页布局修复）
@@ -264,3 +264,32 @@ python tools\osd_style_event_check.py
 
 说明：`segment_player` 的 OSD 只在有片段时显示，因此判定它"被事件唤醒并调用 `_update_osd()`"，
 样式下发的端到端检查由另外两个插件覆盖。
+
+## 修复：设置页保存报 `NoneType is not TOML serializable`
+
+现象：改 OSD 设置点「保存/应用」，日志报 4 条
+`[ERROR] vpp.config: Config save error: Object of type 'NoneType' is not TOML serializable`，
+**本次改动全部丢失**（一次保存 2 次写盘 × 点两次 = 4 条）。
+
+根因：`ConfigManager.set(key, None)` 把 `None` 真的写进配置树。TOML 没有 null，
+`tomli_w.dump()` 直接抛错，`save()` 的 `except` 吞掉后整份配置一个字节都没写。
+触发点是 `_save_osd_settings()` 清旧字段（`x` / `y` / `font_size`）和「重置默认值」。
+
+修复：
+
+| 位置 | 改动 |
+|---|---|
+| `ConfigManager.set()` | `None` = 恢复默认：DEFAULTS 有该键就写回默认值，没有就删键（并清理被删空的 section） |
+| `ConfigManager.save()` | 兜底 `_strip_none()`：即便有脏值，也只丢这些键并记 warning，不再放弃整份配置 |
+| `_is_serializable()` | 容器里的 `None`（如 `[1, None]`）在 `set()` 阶段就拒绝 |
+
+验证：
+
+```powershell
+python -m pytest tests -q                     # 42 passed（新增 tests/test_config_manager_none.py 5 条）
+python tools\settings_layout_check.py         # 新增「保存」检查：临时配置 + 断言无错误日志、无 null
+# 禁用 _strip_none 复现旧行为 -> ERROR Config save error: Object of type 'NoneType' ...
+```
+
+探针产物 `debug/baseline/settings/config_probe.toml` 里 play_timer 只剩
+`anchor / offset_x / offset_y`，旧字段 `x` / `y` / `font_size` 已被正确清除。

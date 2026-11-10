@@ -140,7 +140,7 @@ python main.py
 | 右下角 OSD 被裁 | 21/21 场景 | **0/21** |
 | 控制栏 emoji 按钮 / 图标按钮 | 8 / 0 | **0 / 8** |
 | UI 控件文本 emoji 残留 | 4 处 | **0** |
-| 单元测试 | 0 | **37 passed**（`tests/`） |
+| 单元测试 | 0 | **42 passed**（`tests/`） |
 
 ### Phase 7: 设置页布局修复（阶段 A）✅
 
@@ -310,7 +310,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (21项)
+## 六、已修复问题 (22项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -334,6 +334,7 @@ video_player_pro/
 | 19 | 设置页在最小窗下表单被压成一行、下拉框文字被裁 | 各页套 `QScrollArea` + 控件最小高度 + 继承态置灰 + 尺寸记忆（阶段 A） |
 | 20 | 调 OSD 样式要先保存再回播放器看效果 | 设置页内置模拟预览 `ui/widgets/osd_preview.py`：复用 `osd_geometry` 实时自绘（阶段 B） |
 | 21 | 设置页改完 OSD 样式后已显示的 OSD 不刷新 | `OSD_STYLE_CHANGED` 事件 + 插件订阅 + `update_ass_osd` 带样式参数（阶段 C） |
+| 22 | 改 OSD 设置点保存时报 `NoneType is not TOML serializable`，改动全丢 | `set(key, None)` 改为"恢复默认/删键"，`save()` 兜底剔除 None（`tests/test_config_manager_none.py`） |
 
 ---
 
@@ -431,5 +432,5 @@ build.bat
 | `tools/BASELINE.md` | UI/OSD 基线手册：采集与对比命令、测量口径、P0–P4 实测数据 |
 | `tools/settings_layout_check.py` | 设置对话框布局验收：双尺寸断言控件不被压扁 + 滚动条生效 + 逐页截图 |
 | `tools/osd_style_event_check.py` | OSD 实时刷新验收：渲染层 `update_style`/`repaint_all` + 三个插件订阅 `OSD_STYLE_CHANGED` 并即时重画 |
-| `tests/` | pytest 单测（`python -m pytest tests -q` → 37 passed） |
+| `tests/` | pytest 单测（`python -m pytest tests -q` → 42 passed） |
 | `PROJECT_STATUS.md` | 本文档 — 项目状态 + 架构 + 版本历史 |

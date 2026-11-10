@@ -7,7 +7,9 @@
 2) 滚动：内容最小高度超过视口时，滚动区是否给出可滚动范围（而不是压扁控件）
 3) 语义：色值标签非空、「继承全局」置灰联动、OSD 模拟预览（画布比例 / 锚点位置 /
    字号缩放 / 「随窗口缩放」/ 切换 OSD 的示例文案）
-4) 截图：逐页抓图到 `debug/baseline/settings/`，便于人工复核排版
+4) 保存：`_save_settings()` 走临时配置，断言不报错、写出的是干净 TOML
+   （回归：`set(key, None)` 曾让 `tomli_w` 抛 "NoneType is not TOML serializable"）
+5) 截图：逐页抓图到 `debug/baseline/settings/`，便于人工复核排版
 
 用法：
   python tools/settings_layout_check.py                     # 默认尺寸 + 最小尺寸各查一遍
@@ -275,6 +277,87 @@ def check_osd_preview(out_dir: Path) -> list:
     return problems
 
 
+def check_settings_save(out_dir: Path) -> list:
+    """设置页「保存」路径：清旧字段（None）+ 写盘不能失败，也不能写出 null
+
+    复现用户场景：选一个具体 OSD → 取消「继承全局」→ 保存。
+    此时 `_save_osd_settings()` 会把旧字段 x/y/font_size 置 None，
+    以前这个 None 会让 `tomli_w` 抛错，导致整份配置（含刚改的样式）都没写进去。
+    """
+    import logging
+    import tomllib
+
+    import core.config.config_manager as cm
+
+    problems = []
+    out_dir.mkdir(parents=True, exist_ok=True)
+    temp_config = out_dir / "config_probe.toml"
+
+    # 把配置管理器指向临时文件，别碰仓库里的 config.toml
+    previous_instance = cm.ConfigManager._instance
+    previous_manager = getattr(cm, "_config_manager", None)
+    cm.ConfigManager._instance = None
+    manager = cm.ConfigManager(str(temp_config))
+    cm._config_manager = manager
+    manager.set("plugins.config.osd.play_timer.anchor", "top-left")
+    manager.set("plugins.config.osd.play_timer.x", 100)
+    manager.set("plugins.config.osd.play_timer.y", 56)
+
+    records: list[logging.LogRecord] = []
+    logger = logging.getLogger("vpp.config")
+    handler = logging.Handler()
+    handler.emit = lambda record: records.append(record)  # type: ignore[method-assign]
+    logger.addHandler(handler)
+    try:
+        from ui.dialogs.settings_dialog import SettingsDialog
+
+        dialog = SettingsDialog()
+        index = dialog._combo_osd_select.findText("play_timer")
+        if index > 0:
+            dialog._combo_osd_select.setCurrentIndex(index)
+        dialog._check_osd_inherit_xy.setChecked(False)
+        dialog._save_settings()
+        dialog.close()
+    finally:
+        logger.removeHandler(handler)
+        cm.ConfigManager._instance = previous_instance
+        cm._config_manager = previous_manager
+
+    problems += [f"保存设置时报错：{r.getMessage()}"
+                 for r in records if r.levelno >= logging.ERROR]
+    if not temp_config.exists():
+        problems.append("保存设置后没有写出配置文件")
+        return problems
+
+    data = tomllib.loads(temp_config.read_text(encoding="utf-8"))
+
+    def _scan_none(node, path=""):
+        found = []
+        if isinstance(node, dict):
+            for key, item in node.items():
+                found += _scan_none(item, f"{path}.{key}" if path else str(key))
+        elif isinstance(node, list):
+            for index, item in enumerate(node):
+                found += _scan_none(item, f"{path}[{index}]")
+        elif node is None:
+            found.append(path or "<root>")
+        return found
+
+    nulls = _scan_none(data)
+    if nulls:
+        problems.append(f"写出的配置里有 null：{', '.join(nulls[:5])}")
+
+    overlay = data.get("plugins", {}).get("config", {}).get("osd", {}).get("play_timer", {})
+    if overlay.get("anchor") != "top-left":
+        problems.append(f"OSD 覆盖没写进配置：{overlay}")
+    for stale in ("x", "y", "font_size"):
+        if stale in overlay:
+            problems.append(f"旧字段 {stale} 没被清掉")
+    if not data.get("general"):
+        problems.append("配置内容不完整（general 段缺失）")
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="设置对话框布局检查（offscreen）")
     parser.add_argument("--size", help="只检查指定尺寸，例如 640,520")
@@ -297,7 +380,8 @@ def main() -> int:
 
     semantic_problems = check_osd_semantics()
     semantic_problems += check_osd_preview(out_root)
-    print("\n== OSD 页语义 / 预览 ==")
+    semantic_problems += check_settings_save(out_root)
+    print("\n== OSD 页语义 / 预览 / 保存 ==")
     if semantic_problems:
         for problem in semantic_problems:
             print(f"  ! {problem}")

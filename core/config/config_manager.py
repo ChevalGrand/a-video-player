@@ -29,6 +29,16 @@ except ImportError:
 from core.config.defaults import DEFAULTS
 
 
+class _Missing:
+    """DEFAULTS 里没有这个键的哨兵（None 有别的含义，不能拿来当哨兵）"""
+
+    def __repr__(self) -> str:
+        return "<missing>"
+
+
+_MISSING = _Missing()
+
+
 class ConfigManager:
     """配置管理器"""
     
@@ -80,15 +90,23 @@ class ConfigManager:
             _log.error("备份损坏配置失败: %s", e)
     
     def save(self):
-        """保存配置文件（原子写）"""
+        """保存配置文件（原子写）
+
+        TOML 没有 null：写盘前剔除 None 并记录，避免一个脏值让整份配置保存失败。
+        """
         if not tomli_w:
             _log.warning("tomli_w not available, cannot save config")
             return
-            
+
         try:
             with self._lock:
+                dropped: list[str] = []
+                data = _strip_none(self._data, dropped)
+                if dropped:
+                    _log.warning("配置里有 %d 个 None 值，已跳过这些键后保存: %s",
+                                 len(dropped), ", ".join(dropped[:5]))
                 buf = io.BytesIO()
-                tomli_w.dump(self._data, buf)
+                tomli_w.dump(data, buf)
             atomic_write_bytes(self._config_path, buf.getvalue())
         except Exception as e:
             _log.error("Config save error: %s", e)
@@ -111,36 +129,61 @@ class ConfigManager:
     
     def set(self, key: str, value: Any):
         """设置配置值
-        
+
         Example:
             config.set("player.volume_step", 10)
-        
-        对 value 做基本类型校验，拒绝不可序列化的对象；
-        覆盖非 dict 现有值时发出警告。
+            config.set("plugins.config.osd.foo.x", None)   # None = 恢复默认/清除覆盖
+
+        ``None`` 的语义是"恢复默认"：DEFAULTS 里有这个键就写回默认值，
+        没有就把它删掉（``_data`` 是"默认值 + 用户值"合并后的单一视图，
+        所以删键并不等于回落默认）。绝不能让 None 留在配置树里——TOML 没有 null，
+        ``tomli_w`` 会拒绝序列化整份配置。
+        非 None 值做基本类型校验，拒绝不可序列化的对象；覆盖非 dict 现有值时发警告。
         """
+        delete_key = False
+        if value is None:
+            default = self._default_for(key)
+            if default is _MISSING:
+                delete_key = True
+            else:
+                value = deepcopy(default)
+
         # 类型校验（5.2）：拒绝 callable 等不可序列化对象
-        if callable(value) or not _is_serializable(value):
+        if not delete_key and (callable(value) or not _is_serializable(value)):
             _log.warning("拒绝设置不可序列化的配置值: %s = %r", key, value)
             return
-        
+
         with self._lock:
-            keys = key.split(".")
-            d = self._data
-            for k in keys[:-1]:
-                # 覆盖非 dict 现有值时警告（5.2 的静默覆盖）
-                if k in d and not isinstance(d[k], dict):
-                    _log.warning("配置键 '%s' 现有值非 dict，将被覆盖为 {}", k)
-                    d[k] = {}
-                elif k not in d:
-                    d[k] = {}
-                d = d[k]
-            d[keys[-1]] = value
-        
+            if delete_key:
+                self._delete_locked(key)
+            else:
+                keys = key.split(".")
+                d = self._data
+                for k in keys[:-1]:
+                    # 覆盖非 dict 现有值时警告（5.2 的静默覆盖）
+                    if k in d and not isinstance(d[k], dict):
+                        _log.warning("配置键 '%s' 现有值非 dict，将被覆盖为 {}", k)
+                        d[k] = {}
+                    elif k not in d:
+                        d[k] = {}
+                    d = d[k]
+                d[keys[-1]] = value
+
         for callback in self._callbacks:
             try:
                 callback(key, value)
             except Exception as e:
                 _log.error("Config callback error: %s", e)
+    
+    @staticmethod
+    def _default_for(key: str):
+        """取 DEFAULTS 里该路径的默认值；没有则返回 _MISSING"""
+        node = DEFAULTS
+        for k in key.split("."):
+            if not isinstance(node, dict) or k not in node:
+                return _MISSING
+            node = node[k]
+        return node
     
     def on_change(self, callback: Callable):
         """注册配置变化回调"""
@@ -171,6 +214,28 @@ class ConfigManager:
             except Exception as e:
                 _log.error("Config callback error: %s", e)
 
+    def _delete_locked(self, key: str) -> bool:
+        """删除一个键，顺手清掉被删空的父级表（调用方需持有锁）"""
+        keys = key.split(".")
+        parents: list[tuple[dict, str]] = []
+        d = self._data
+        for k in keys[:-1]:
+            child = d.get(k)
+            if not isinstance(child, dict):
+                return False
+            parents.append((d, k))
+            d = child
+        if keys[-1] not in d:
+            return False
+        del d[keys[-1]]
+        # 空 section 没有意义，一并清掉（避免写出一堆空表）
+        for parent, k in reversed(parents):
+            if isinstance(parent.get(k), dict) and not parent[k]:
+                del parent[k]
+            else:
+                break
+        return True
+
 
 def _is_serializable(value) -> bool:
     """检查值是否可被 tomli_w 序列化"""
@@ -179,8 +244,11 @@ def _is_serializable(value) -> bool:
     if isinstance(value, (types.FunctionType, types.MethodType,
                           types.ModuleType, type)):
         return False
+    # None 由 set() 单独处理（语义是删除键），出现在容器里则视为不可序列化
+    if value is None:
+        return False
     # 允许基本类型
-    if value is None or isinstance(value, (bool, int, float, str)):
+    if isinstance(value, (bool, int, float, str)):
         return True
     # 允许 list/dict（递归检查元素）
     if isinstance(value, list):
@@ -189,6 +257,33 @@ def _is_serializable(value) -> bool:
         return all(isinstance(k, str) and _is_serializable(v)
                    for k, v in value.items())
     return False
+
+
+def _strip_none(value, dropped: list[str] | None = None, prefix: str = "") -> Any:
+    """递归剔除 None（TOML 没有 null），把被剔除的键记进 ``dropped``
+
+    兜底用：即便有脏值混进配置树，也只是丢这一个键，不会让整份配置写不进去。
+    """
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            path = f"{prefix}.{key}" if prefix else str(key)
+            if item is None:
+                if dropped is not None:
+                    dropped.append(path)
+                continue
+            out[key] = _strip_none(item, dropped, path)
+        return out
+    if isinstance(value, list):
+        items = []
+        for index, item in enumerate(value):
+            if item is None:
+                if dropped is not None:
+                    dropped.append(f"{prefix}[{index}]")
+                continue
+            items.append(_strip_none(item, dropped, prefix))
+        return items
+    return value
 
 
 _config_manager: ConfigManager | None = None
