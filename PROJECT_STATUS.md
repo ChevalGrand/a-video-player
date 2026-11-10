@@ -162,6 +162,31 @@ python main.py
 | OSD 页内容高 / 视口高 | 598 / 446，无滚动条（控件被压） | 598 / 446，**滚动范围 152** |
 | 窗口尺寸可调 | 无滚动区，放大后照样挤压 | 任意尺寸可调，且尺寸被记住 |
 
+### Phase 8: 设置页 OSD 模拟预览（阶段 B）✅
+
+调 OSD 样式以前要「保存 → 回播放器 → 等 OSD 重画」才能看到效果。阶段 B 在设置页里加一块
+自绘模拟画面，改任何一项立刻能看见，**几何换算复用 `core.player.osd_geometry`**，
+所以预览里的位置/字号与实际渲染同源，不是另画一套近似效果。
+
+| 改动 | 说明 |
+|------|------|
+| 新控件 | `ui/widgets/osd_preview.py`：`OSDPreview`（`QWidget` 自绘，不依赖 libmpv / 真实视频） |
+| 画布 | 模拟 1280×720 设备像素画布，按 16:9 等比缩放进控件；中等亮度底色 + 网格，深浅文字都看得清 |
+| 换算 | `resolve_render_params()` + `font_scale_for()`：`font_size_css × 画面缩放 × font_scale`，`anchor_position()` 定 `\pos`，锚点方向决定文字左/右/中对齐 |
+| 实时性 | 字体/字号/缩放模式/参考高度/粗体/锚点/偏移/颜色 + 5 个「继承全局」全部连到 `_update_osd_preview()` |
+| 继承语义 | 用 `resolve_placement(per_plugin, plugin默认, 全局默认)` 现算，未勾选的项才覆盖；信息行区分「继承插件默认」与「继承全局」 |
+| 示例文案 | 插件 `plugin.toml [osd_overlay] preview_text`（`⏱ 00:12:34` 等），留空回落到通用占位 |
+| 边界 | 文字框钳在画面内（对应真实渲染的裁切）；「全局默认」没有位置语义 → 用位置控件当前值作示意并标注 |
+
+| 验收指标（`tools/settings_layout_check.py`） | 结果 |
+|------|------|
+| 画布比例 | 626×352 @ 760×760 窗口，16:9 误差 < 2% |
+| 左上 100,56 / 右下 50,30 | 文字框落在画面内，边缘留白 0.00–0.15 |
+| 字号 18 → 36 px | 预览字号 9 → 18 px（等比） |
+| `随窗口缩放`（720/1080） | 预览字号 9 → 6 px，与 `font_scale_for` 一致 |
+| 切换 OSD | 示例文案跟随插件 `preview_text` |
+| 像素级复核 | 文字框内 160/910 像素为近白（白色文字确实画出来了） |
+
 ### 内置插件 (6个)
 
 | 插件 | 功能 | OSD |
@@ -218,7 +243,8 @@ video_player_pro/
 │   │   ├── video_overlay.py    # 鼠标事件
 │   │   ├── control_bar.py      # 播放控制
 │   │   ├── playlist_view.py    # 播放列表
-│   │   └── progress_slider.py  # 进度条
+│   │   ├── progress_slider.py  # 进度条
+│   │   └── osd_preview.py      # OSD 模拟预览（设置页自绘，复用 osd_geometry）
 │   ├── dialogs/
 │   │   ├── settings_dialog.py  # 设置 (4+1标签页)
 │   │   ├── media_info_dialog.py
@@ -263,7 +289,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (19项)
+## 六、已修复问题 (20项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -285,6 +311,7 @@ video_player_pro/
 | 17 | 两个插件 OSD 重叠（纵向偏移失效） | `get_osd_overlay_placement` 自动读 plugin.toml 默认值 + 旧 x/y 兼容折算 |
 | 18 | 控制栏/对话框按钮内嵌 emoji 观感差 | 内联 SVG 图标 + 主题着色（20 个图标，P3/P4） |
 | 19 | 设置页在最小窗下表单被压成一行、下拉框文字被裁 | 各页套 `QScrollArea` + 控件最小高度 + 继承态置灰 + 尺寸记忆（阶段 A） |
+| 20 | 调 OSD 样式要先保存再回播放器看效果 | 设置页内置模拟预览 `ui/widgets/osd_preview.py`：复用 `osd_geometry` 实时自绘（阶段 B） |
 
 ---
 
@@ -296,7 +323,7 @@ video_player_pro/
 | OSD 文案 emoji | 📌 | 按需求**保留**（🔇/⏩/🔄 等由 ASS 字体渲染），跨机字体回退可能不一致 |
 | 多屏混合 DPI | 📌 | 窗口拖到不同 DPI 屏幕时，DPR 仅在设置变更时同步，`screenChanged` 钩子待接 |
 | OSD 锚定基准 | 📌 | 当前贴「视频画布」（含黑边）；若要贴画面本身，需在锚点区域扣除 `ml/mr/mt/mb` |
-| 设置页预览与实时联动 | 📌 | 阶段 B/C 待做：对话框内模拟预览（复用 `osd_geometry`）+ `OSD_STYLE_CHANGED` 事件，当前改完需重开 OSD 才刷新 |
+| OSD 实时联动 | 📌 | 阶段 C 待做：保存后通过 `OSD_STYLE_CHANGED` 事件让已显示的 OSD 立刻刷新（当前需重新显示 OSD 才生效） |
 | 锚点控件形态 | 📌 | 阶段 D 待做：锚点下拉框换 3×3 九宫格按钮 + 文案统一 |
 
 ---

@@ -10,8 +10,17 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont, QKeyEvent
 from core.config import get_config
-from core.player.osd_geometry import legacy_xy_to_anchor
+from core.player.osd_geometry import legacy_xy_to_anchor, resolve_placement
 from plugins import get_plugin_manager
+from ui.widgets.osd_preview import CANVAS, OSDPreview
+from ui.widgets.osd_preview import DEFAULT_TEXT as DEFAULT_PREVIEW_TEXT
+
+#: 锚点值 → 中文标签（预览信息行用）
+_ANCHOR_LABELS = {
+    "top-left": "左上", "top-center": "上中", "top-right": "右上",
+    "middle-left": "左中", "center": "居中", "middle-right": "右中",
+    "bottom-left": "左下", "bottom-center": "下中", "bottom-right": "右下",
+}
 
 
 class SettingsDialog(QDialog):
@@ -373,6 +382,17 @@ class SettingsDialog(QDialog):
         select_layout.addStretch()
         layout.addLayout(select_layout)
 
+        # 模拟预览：自绘画面 + 与真实渲染相同的几何换算，改一下就能看到效果
+        self._preview_group = QGroupBox("预览")
+        preview_layout = QVBoxLayout(self._preview_group)
+        self._osd_preview = OSDPreview()
+        preview_layout.addWidget(self._osd_preview)
+        self._label_preview_info = QLabel()
+        self._label_preview_info.setObjectName("labelOsdPreviewInfo")
+        self._label_preview_info.setWordWrap(True)
+        preview_layout.addWidget(self._label_preview_info)
+        layout.addWidget(self._preview_group)
+
         # 全局样式（对所有 OSD 生效，单个 OSD 可在下面覆盖）
         self._osd_group = QGroupBox("全局默认")
         form = QFormLayout(self._osd_group)
@@ -481,6 +501,24 @@ class SettingsDialog(QDialog):
                       self._check_osd_inherit_bold):
             check.toggled.connect(self._sync_osd_inherit_states)
 
+        # 预览随任一控件变化实时刷新
+        for signal in (self._combo_osd_font.currentTextChanged,
+                       self._spin_osd_font_size.valueChanged,
+                       self._combo_osd_scale_mode.currentIndexChanged,
+                       self._spin_osd_scale_ref.valueChanged,
+                       self._check_osd_global_bold.toggled,
+                       self._combo_osd_anchor.currentIndexChanged,
+                       self._spin_osd_offset_x.valueChanged,
+                       self._spin_osd_offset_y.valueChanged,
+                       self._spin_osd_ov_font_size.valueChanged,
+                       self._check_osd_ov_bold.toggled,
+                       self._check_osd_inherit_xy.toggled,
+                       self._check_osd_inherit_size.toggled,
+                       self._check_osd_inherit_color.toggled,
+                       self._check_osd_inherit_bg.toggled,
+                       self._check_osd_inherit_bold.toggled):
+            signal.connect(self._update_osd_preview)
+
         layout.addWidget(self._overlay_group)
 
         # 重置按钮
@@ -502,6 +540,7 @@ class SettingsDialog(QDialog):
         if is_global:
             self._update_color_swatches()
             self._sync_osd_inherit_states()
+            self._update_osd_preview()
             return
 
         # 加载 overlay 专属默认值和当前配置
@@ -563,6 +602,7 @@ class SettingsDialog(QDialog):
 
         self._update_color_swatches()
         self._sync_osd_inherit_states()
+        self._update_osd_preview()
 
     def _sync_osd_inherit_states(self, *_args):
         """选「全局默认」时禁用独立设置；勾选「继承全局」时置灰对应控件"""
@@ -613,6 +653,98 @@ class SettingsDialog(QDialog):
         btn.clicked.connect(lambda: self._pick_color(which))
         return btn
 
+    # ---------- 模拟预览 ----------
+
+    def _current_global_style(self) -> dict:
+        """当前界面上的全局样式（预览用，不是已保存值）"""
+        return {
+            "font_size": self._spin_osd_font_size.value(),
+            "text_color": getattr(self, "_osd_text_color", "#FFFFFF"),
+            "background_color": getattr(self, "_osd_bg_color", "rgba(0, 0, 0, 150)"),
+            "bold": self._check_osd_global_bold.isChecked(),
+        }
+
+    def _current_per_plugin(self) -> dict:
+        """当前界面上「未继承全局」的那部分覆盖（预览用）"""
+        per_plugin = {}
+        if not self._check_osd_inherit_xy.isChecked():
+            per_plugin["anchor"] = self._combo_osd_anchor.currentData()
+            per_plugin["offset_x"] = self._spin_osd_offset_x.value()
+            per_plugin["offset_y"] = self._spin_osd_offset_y.value()
+        if not self._check_osd_inherit_size.isChecked():
+            per_plugin["font_size_px"] = self._spin_osd_ov_font_size.value()
+        if not self._check_osd_inherit_color.isChecked():
+            per_plugin["text_color"] = getattr(self, "_osd_ov_text_color", None)
+        if not self._check_osd_inherit_bg.isChecked():
+            per_plugin["background_color"] = getattr(self, "_osd_ov_bg_color", None)
+        if not self._check_osd_inherit_bold.isChecked():
+            per_plugin["bold"] = self._check_osd_ov_bold.isChecked()
+        return per_plugin
+
+    def _update_osd_preview(self, *_args):
+        """按当前控件状态刷新模拟预览（复用 resolve_placement，与真实渲染同理）"""
+        preview = getattr(self, "_osd_preview", None)
+        if preview is None:
+            return
+
+        name = self._combo_osd_select.currentText()
+        is_global = (name == "全局默认")
+        defaults = {} if is_global else self._osd_overlays.get(name, {})
+        if is_global:
+            # 全局默认没有位置语义：用「位置」控件的当前值做示意，改字号/颜色时也能看清
+            per_plugin = {
+                "anchor": self._combo_osd_anchor.currentData(),
+                "offset_x": self._spin_osd_offset_x.value(),
+                "offset_y": self._spin_osd_offset_y.value(),
+            }
+        else:
+            per_plugin = self._current_per_plugin()
+        style = resolve_placement(per_plugin, defaults, self._current_global_style())
+
+        preview.set_style(
+            anchor=style["anchor"],
+            offset_x=style["offset_x"],
+            offset_y=style["offset_y"],
+            font_size_px=style["font_size_px"],
+            color=style["color"],
+            bold=style["bold"],
+            background_color=style["background_color"],
+            font_family=self._combo_osd_font.currentText() or "Microsoft YaHei",
+            font_scale_mode=self._combo_osd_scale_mode.currentData() or "fixed",
+            font_scale_reference_height=self._spin_osd_scale_ref.value(),
+        )
+
+        sample = None
+        if not is_global:
+            sample = defaults.get("preview_text") or f"{name} 预览"
+        preview.set_text(sample or DEFAULT_PREVIEW_TEXT)
+
+        resolved = preview.resolved()
+        anchor_label = _ANCHOR_LABELS.get(resolved["anchor"], resolved["anchor"])
+        parts = [
+            f"锚点 {anchor_label}",
+            f"偏移 {style['offset_x']:.0f}, {style['offset_y']:.0f} px",
+            f"字号 {style['font_size_px']:.0f} px × {resolved['font_scale']:.2f}",
+            f"画面 {CANVAS[0]}×{CANVAS[1]}",
+        ]
+        inherited = []
+        if not is_global:
+            for check, label, default_key in (
+                    (self._check_osd_inherit_xy, "位置", "anchor"),
+                    (self._check_osd_inherit_size, "字号", "font_size_px"),
+                    (self._check_osd_inherit_color, "文字色", "text_color"),
+                    (self._check_osd_inherit_bg, "背景色", "background_color"),
+                    (self._check_osd_inherit_bold, "粗体", "bold")):
+                if check.isChecked():
+                    source = "插件默认" if default_key in defaults else "全局"
+                    inherited.append(f"{label}继承{source}")
+        info = " · ".join(parts)
+        if inherited:
+            info += f"（{'、'.join(inherited)}）"
+        if is_global:
+            info += "（全局默认：位置仅示意）"
+        self._label_preview_info.setText(info)
+
     def _on_scale_mode_changed(self, *_args):
         """字号缩放模式变化：只有「随窗口缩放」才需要参考高度"""
         is_window = self._combo_osd_scale_mode.currentData() == "window"
@@ -631,6 +763,7 @@ class SettingsDialog(QDialog):
         if color.isValid():
             setattr(self, attr_name, color.name())
             self._update_color_swatches()
+            self._update_osd_preview()
     
     def _on_reset_osd(self):
         """重置 OSD 设置为默认值"""

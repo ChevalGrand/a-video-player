@@ -406,6 +406,7 @@ plugin.toml [osd_overlay] / defaults 参数  ← 插件自带默认
 | 文字颜色 | `text_color` | str | `#FFFFFF` 或 `white` |
 | 背景颜色 | `background_color` | str | `rgba(0, 0, 0, 150)` 格式 |
 | 粗体 | `bold` | bool | `true` / `false` |
+| 预览文案 | `preview_text` | str | 仅设置页模拟预览用的示例文字，不参与真实渲染 |
 
 > 旧字段 `x` / `y` / `font_size` 仍被识别（1920×1080 参考画布），但不建议新插件使用。
 
@@ -509,9 +510,12 @@ offset_y = 30
 font_size_px = 18
 text_color = "#FFFFFF"
 bold = true
+preview_text = "⏱ 00:12:34"
 ```
 
 `[osd_overlay]` 段的字段与 `register_osd_overlay()` 的 defaults 参数一致，但 **plugin.toml 是持久化声明的权威来源**（即使用户 reset 后插件未加载，设置对话框也从中读取）。
+
+`preview_text` 只是给设置页「预览」用的示例文案（例如 `preview_text = "⏱ 00:12:34"`），不参与真实渲染；留空时设置页显示通用占位文案。
 
 ---
 

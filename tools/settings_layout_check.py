@@ -1,11 +1,13 @@
 """设置对话框布局检查（offscreen，无需真实窗口）
 
-阶段 A（布局修复）的验收脚本，检查三件事：
+阶段 B 的验收脚本，检查四件事：
 
 1) 挤压：每个标签页里的输入控件高度是否低于 `max(minimumSizeHint, 下限)`
    （下限：下拉框/数值框/输入框/按钮 24px，复选框 18px，表格 120px）
 2) 滚动：内容最小高度超过视口时，滚动区是否给出可滚动范围（而不是压扁控件）
-3) 截图：逐页抓图到 `debug/baseline/settings/`，便于人工复核排版
+3) 语义：色值标签非空、「继承全局」置灰联动、OSD 模拟预览（画布比例 / 锚点位置 /
+   字号缩放 / 「随窗口缩放」/ 切换 OSD 的示例文案）
+4) 截图：逐页抓图到 `debug/baseline/settings/`，便于人工复核排版
 
 用法：
   python tools/settings_layout_check.py                     # 默认尺寸 + 最小尺寸各查一遍
@@ -193,6 +195,86 @@ def check_osd_semantics() -> list:
     return problems
 
 
+def check_osd_preview(out_dir: Path) -> list:
+    """预览语义检查：画布比例、锚点位置、字号缩放、「随窗口缩放」与示例文案"""
+    from ui.dialogs.settings_dialog import SettingsDialog
+    from ui.widgets.osd_preview import CANVAS
+
+    app = QApplication.instance()
+    dialog = SettingsDialog()
+    dialog.resize(760, 760)
+    dialog.show()
+    dialog._tab_widget.setCurrentIndex(4)
+    app.processEvents()
+    preview = dialog._osd_preview
+    problems = []
+
+    canvas = preview.resolved()["canvas_rect"]
+    if canvas.isEmpty():
+        problems.append("预览画布为空")
+    elif abs(canvas.width() / canvas.height() - CANVAS[0] / CANVAS[1]) > 0.02:
+        problems.append(f"画布不是 16:9：{canvas.width():.0f}x{canvas.height():.0f}")
+
+    anchor_combo = dialog._combo_osd_anchor
+    dialog._combo_osd_select.setCurrentIndex(0)
+    anchor_combo.setCurrentIndex(anchor_combo.findData("top-left"))
+    dialog._spin_osd_offset_x.setValue(100)
+    dialog._spin_osd_offset_y.setValue(56)
+    app.processEvents()
+    resolved = preview.resolved()
+    if not resolved["inside"]:
+        problems.append("左上锚点：文字框超出画布")
+    left_ratio = ((resolved["text_rect"].x() - resolved["canvas_rect"].x())
+                  / max(resolved["canvas_rect"].width(), 1))
+    if not 0.0 <= left_ratio <= 0.15:
+        problems.append(f"左上锚点位置异常（相对 x={left_ratio:.2f}）")
+
+    anchor_combo.setCurrentIndex(anchor_combo.findData("bottom-right"))
+    app.processEvents()
+    resolved = preview.resolved()
+    right_gap = ((resolved["canvas_rect"].right() - resolved["text_rect"].right())
+                 / max(resolved["canvas_rect"].width(), 1))
+    if not resolved["inside"] or not -0.02 <= right_gap <= 0.15:
+        problems.append(f"右下锚点位置异常（右侧留白 {right_gap:.2f}）")
+
+    anchor_combo.setCurrentIndex(anchor_combo.findData("top-left"))
+    dialog._spin_osd_font_size.setValue(18)
+    app.processEvents()
+    small_px = preview.resolved()["font_px"]
+    dialog._spin_osd_font_size.setValue(36)
+    app.processEvents()
+    large_px = preview.resolved()["font_px"]
+    if small_px < 1 or abs(large_px / small_px - 2.0) > 0.35:
+        problems.append(f"字号翻倍未反映到预览：{small_px}px -> {large_px}px")
+
+    dialog._spin_osd_font_size.setValue(18)
+    scale_combo = dialog._combo_osd_scale_mode
+    scale_combo.setCurrentIndex(scale_combo.findData("window"))
+    app.processEvents()
+    window_px = preview.resolved()["font_px"]
+    scale_combo.setCurrentIndex(scale_combo.findData("fixed"))
+    app.processEvents()
+    if not window_px < small_px:
+        problems.append(f"「随窗口缩放」未缩小预览字号：{small_px}px -> {window_px}px")
+
+    if dialog._combo_osd_select.count() > 1:
+        dialog._combo_osd_select.setCurrentIndex(1)
+        app.processEvents()
+        name = dialog._combo_osd_select.currentText()
+        sample = dialog._osd_overlays.get(name, {}).get("preview_text")
+        if sample and preview.text() != sample:
+            problems.append(f"切换 OSD 后示例文案未同步：{preview.text()!r}")
+
+    if not dialog._label_preview_info.text().strip():
+        problems.append("预览信息行为空")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    preview.grab().save(str(out_dir / "preview.png"))
+    dialog.grab().save(str(out_dir / "dialog_osd.png"))
+    dialog.close()
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="设置对话框布局检查（offscreen）")
     parser.add_argument("--size", help="只检查指定尺寸，例如 640,520")
@@ -214,7 +296,8 @@ def main() -> int:
         failures += _print_report(label, size, results)
 
     semantic_problems = check_osd_semantics()
-    print("\n== OSD 页语义 ==")
+    semantic_problems += check_osd_preview(out_root)
+    print("\n== OSD 页语义 / 预览 ==")
     if semantic_problems:
         for problem in semantic_problems:
             print(f"  ! {problem}")

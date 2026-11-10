@@ -214,3 +214,31 @@ python tools\settings_layout_check.py --size 640,520  # 只查指定尺寸
 
 控制栏基线（`--scenes ui`）在阶段 A 无变化：`546x88`、emoji 0、图标 8/8 绘制，
 `baseline_compare --old p4 --new p5 --strict-emoji` → PASS。
+
+## 阶段 B 实测结果（设置页 OSD 模拟预览）
+
+预览不依赖 mpv：`tools/settings_layout_check.py` 顺带把它纳入判定（同一份脚本、同一条命令）。
+
+```powershell
+python tools\settings_layout_check.py
+# => PASS（挤压 0；OSD 页滚动范围 550；预览 5 项语义断言全过）
+```
+
+判据与实测：
+
+| 判据 | 实测 |
+|---|---|
+| 画布 16:9（误差 < 2%） | 626×352 @ 760×760 窗口（缩放系数 0.489） |
+| 左上 100,56 → 文字框贴左上、落在画面内 | 相对 x=0.08，`inside=True` |
+| 右下 50,30 → 右边缘贴近画面右侧 | 右侧留白 0.04 |
+| 字号 18 → 36 px 等比放大 | 预览 9 → 18 px |
+| `随窗口缩放`（模拟画布 720 / 参考 1080） | 预览 9 → 6 px（0.667×，与 `font_scale_for` 一致） |
+| 切换 OSD → 示例文案跟随 `preview_text` | `⏱ 00:12:34` / `🕒 14:30:22` / `片段 2/5 · …` |
+
+像素级复核（`pv.grab()` + Pillow，确认不是"只算对坐标但没画出来"）：
+
+```
+system_time 文字框 (75, 18, 166, 28) 尺寸=(91, 10) 近白像素=160/910
+```
+
+产物：`debug/baseline/settings/<宽>x<高>/preview.png`（预览控件）、`dialog_osd.png`（整页）。

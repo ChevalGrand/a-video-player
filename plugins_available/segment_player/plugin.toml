@@ -15,3 +15,4 @@ font_size_px = 16
 text_color = "#FFFFFF"
 bold = false
 background_color = "rgba(0, 0, 0, 150)"
+preview_text = "片段 2/5 · 00:01:20 - 00:04:10"

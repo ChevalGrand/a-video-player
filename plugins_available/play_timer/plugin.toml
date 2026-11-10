@@ -14,3 +14,4 @@ offset_y = 56
 font_size_px = 18
 text_color = "#FFFFFF"
 bold = true
+preview_text = "⏱ 00:12:34"
