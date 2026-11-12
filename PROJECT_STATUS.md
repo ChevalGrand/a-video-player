@@ -208,6 +208,26 @@ python main.py
 | 事件后是否立刻刷新 | 3/3 在同一次 `emit()` 内各刷新 1 次（无定时器参与） |
 | 新样式是否真的下发 | `system_time` / `play_timer` 刷新时 `color=#FF0000`、`bold=False` |
 | 事件类型总数 | 24 → **25** |
+
+### Phase 10: 锚点九宫格（阶段 D）✅
+
+锚点原来是一个 9 项下拉框：要展开、要用滚轮或键盘挑，鼠标滚轮滑过时还会**顺手改掉锚点**。
+阶段 D 换成 3×3 九宫格按钮，一眼就是"贴在哪个角/边"。
+
+| 改动 | 说明 |
+|------|------|
+| 新控件 | `ui/widgets/anchor_grid.py`：`AnchorGrid`，9 个互斥 QPushButton（`setAutoExclusive`），走主题的 `QPushButton:checked` 高亮 |
+| 接口 | `anchor()` / `set_anchor(value)` / `valueChanged`，刻意和原下拉框调用点对齐，替换只动了 8 处 |
+| 文案 | 统一为 左上 / 上中 / 右上 / 左中 / 居中 / 右中 / 左下 / 下中 / 右下（tooltip 附英文值） |
+| 联动 | `valueChanged` 接进预览刷新链；「继承全局」勾选时整块置灰（仍在 `_sync_osd_inherit_states()` 里） |
+
+| 验收指标（`tools/settings_layout_check.py`） | 结果 |
+|------|------|
+| 按钮数 / 文案顺序 | 9 个，与九宫格顺序完全一致 |
+| 互斥单选 | 切到「右下」后只有该键 checked |
+| 切换生效 | `set_anchor("bottom-right")` → 预览锚点同步、文字贴右下（留白 0.04） |
+| 继承联动 | 取消继承→可用；勾选继承→置灰 |
+| 挤压 | OSD 页 35 个控件全部 ≥ 下限（九宫格按钮 80×28） |
 ### 内置插件 (6个)
 
 | 插件 | 功能 | OSD |
@@ -265,7 +285,8 @@ video_player_pro/
 │   │   ├── control_bar.py      # 播放控制
 │   │   ├── playlist_view.py    # 播放列表
 │   │   ├── progress_slider.py  # 进度条
-│   │   └── osd_preview.py      # OSD 模拟预览（设置页自绘，复用 osd_geometry）
+│   │   ├── osd_preview.py      # OSD 模拟预览（设置页自绘，复用 osd_geometry）
+│   │   └── anchor_grid.py      # 3×3 锚点九宫格（阶段 D）
 │   ├── dialogs/
 │   │   ├── settings_dialog.py  # 设置 (4+1标签页)
 │   │   ├── media_info_dialog.py
@@ -310,7 +331,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (22项)
+## 六、已修复问题 (23项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -335,6 +356,7 @@ video_player_pro/
 | 20 | 调 OSD 样式要先保存再回播放器看效果 | 设置页内置模拟预览 `ui/widgets/osd_preview.py`：复用 `osd_geometry` 实时自绘（阶段 B） |
 | 21 | 设置页改完 OSD 样式后已显示的 OSD 不刷新 | `OSD_STYLE_CHANGED` 事件 + 插件订阅 + `update_ass_osd` 带样式参数（阶段 C） |
 | 22 | 改 OSD 设置点保存时报 `NoneType is not TOML serializable`，改动全丢 | `set(key, None)` 改为"恢复默认/删键"，`save()` 兜底剔除 None（`tests/test_config_manager_none.py`） |
+| 23 | 锚点用下拉框选，要展开列表、还容易被滚轮误改 | 3×3 九宫格按钮（`ui/widgets/anchor_grid.py`），文案统一为 左上/上中/…/右下（阶段 D） |
 
 ---
 
@@ -346,7 +368,6 @@ video_player_pro/
 | OSD 文案 emoji | 📌 | 按需求**保留**（🔇/⏩/🔄 等由 ASS 字体渲染），跨机字体回退可能不一致 |
 | 多屏混合 DPI | 📌 | 窗口拖到不同 DPI 屏幕时，DPR 仅在设置变更时同步，`screenChanged` 钩子待接 |
 | OSD 锚定基准 | 📌 | 当前贴「视频画布」（含黑边）；若要贴画面本身，需在锚点区域扣除 `ml/mr/mt/mb` |
-| 锚点控件形态 | 📌 | 阶段 D 待做：锚点下拉框换 3×3 九宫格按钮 + 文案统一 |
 
 ---
 

@@ -158,7 +158,7 @@ def _print_report(title: str, size: tuple, results: list) -> int:
 
 
 def check_osd_semantics() -> list:
-    """OSD 页语义检查：色值标签非空 + 「继承全局」联动是否正确"""
+    """OSD 页语义检查：色值标签、九宫格锚点、继承置灰联动"""
     from ui.dialogs.settings_dialog import SettingsDialog
 
     app = QApplication.instance()
@@ -182,6 +182,33 @@ def check_osd_semantics() -> list:
         app.processEvents()
         if not dialog._overlay_group.isEnabled():
             problems.append("选中具体 OSD 时「独立设置」被禁用")
+
+        # 锚点九宫格（阶段 D）：9 个互斥按钮 + 文案顺序 + 切换生效
+        grid = dialog._anchor_grid
+        buttons = grid.buttons()
+        expected = ["左上", "上中", "右上", "左中", "居中", "右中", "左下", "下中", "右下"]
+        if len(buttons) != 9:
+            problems.append(f"锚点九宫格按钮数不是 9：{len(buttons)}")
+        labels = [button.text() for button in buttons.values()]
+        if labels != expected:
+            problems.append(f"九宫格文案/顺序不一致：{labels}")
+        # 未继承位置时九宫格可用；勾选「继承全局」后应置灰
+        dialog._check_osd_inherit_xy.setChecked(False)
+        app.processEvents()
+        if not grid.isEnabled():
+            problems.append("取消「继承全局」后九宫格仍置灰")
+        grid.set_anchor("bottom-right")
+        app.processEvents()
+        if grid.anchor() != "bottom-right":
+            problems.append("九宫格 set_anchor 未生效")
+        checked = [value for value, button in buttons.items() if button.isChecked()]
+        if checked != ["bottom-right"]:
+            problems.append(f"九宫格不是互斥单选：{checked}")
+        dialog._check_osd_inherit_xy.setChecked(True)
+        app.processEvents()
+        if grid.isEnabled():
+            problems.append("勾选「继承全局」后九宫格未置灰")
+        grid.set_anchor("top-left")
 
         dialog._check_osd_inherit_size.setChecked(False)
         app.processEvents()
@@ -217,9 +244,9 @@ def check_osd_preview(out_dir: Path) -> list:
     elif abs(canvas.width() / canvas.height() - CANVAS[0] / CANVAS[1]) > 0.02:
         problems.append(f"画布不是 16:9：{canvas.width():.0f}x{canvas.height():.0f}")
 
-    anchor_combo = dialog._combo_osd_anchor
+    anchor_grid = dialog._anchor_grid
     dialog._combo_osd_select.setCurrentIndex(0)
-    anchor_combo.setCurrentIndex(anchor_combo.findData("top-left"))
+    anchor_grid.set_anchor("top-left")
     dialog._spin_osd_offset_x.setValue(100)
     dialog._spin_osd_offset_y.setValue(56)
     app.processEvents()
@@ -231,7 +258,7 @@ def check_osd_preview(out_dir: Path) -> list:
     if not 0.0 <= left_ratio <= 0.15:
         problems.append(f"左上锚点位置异常（相对 x={left_ratio:.2f}）")
 
-    anchor_combo.setCurrentIndex(anchor_combo.findData("bottom-right"))
+    anchor_grid.set_anchor("bottom-right")
     app.processEvents()
     resolved = preview.resolved()
     right_gap = ((resolved["canvas_rect"].right() - resolved["text_rect"].right())
@@ -239,7 +266,7 @@ def check_osd_preview(out_dir: Path) -> list:
     if not resolved["inside"] or not -0.02 <= right_gap <= 0.15:
         problems.append(f"右下锚点位置异常（右侧留白 {right_gap:.2f}）")
 
-    anchor_combo.setCurrentIndex(anchor_combo.findData("top-left"))
+    anchor_grid.set_anchor("top-left")
     dialog._spin_osd_font_size.setValue(18)
     app.processEvents()
     small_px = preview.resolved()["font_px"]

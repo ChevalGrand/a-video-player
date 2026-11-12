@@ -293,3 +293,15 @@ python tools\settings_layout_check.py         # 新增「保存」检查：临�
 
 探针产物 `debug/baseline/settings/config_probe.toml` 里 play_timer 只剩
 `anchor / offset_x / offset_y`，旧字段 `x` / `y` / `font_size` 已被正确清除。
+
+## 阶段 D 实测结果（锚点九宫格）
+
+`tools/settings_layout_check.py` 的 OSD 语义段顺带校验九宫格：
+
+| 判据 | 实测 |
+|---|---|
+| 按钮数 / 文案顺序 | 9 个：左上 上中 右上 / 左中 居中 右中 / 左下 下中 右下 |
+| 互斥单选 | 切到「右下」后仅该键 checked |
+| 切换生效 | `set_anchor("bottom-right")` → 预览锚点同步（文字贴右下，留白 0.04） |
+| 继承联动 | 取消「继承全局」→ 可用；勾选 → 置灰 |
+| 尺寸 | 单键 80×28，整块 248×92；OSD 页内容高 891（可滚动 616），无控件被压扁 |

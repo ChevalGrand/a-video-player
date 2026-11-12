@@ -12,15 +12,9 @@ from PyQt6.QtGui import QFont, QKeyEvent
 from core.config import get_config
 from core.player.osd_geometry import legacy_xy_to_anchor, resolve_placement
 from plugins import get_plugin_manager
+from ui.widgets.anchor_grid import ANCHOR_LABELS, AnchorGrid
 from ui.widgets.osd_preview import CANVAS, OSDPreview
 from ui.widgets.osd_preview import DEFAULT_TEXT as DEFAULT_PREVIEW_TEXT
-
-#: 锚点值 → 中文标签（预览信息行用）
-_ANCHOR_LABELS = {
-    "top-left": "左上", "top-center": "上中", "top-right": "右上",
-    "middle-left": "左中", "center": "居中", "middle-right": "右中",
-    "bottom-left": "左下", "bottom-center": "下中", "bottom-right": "右下",
-}
 
 
 class SettingsDialog(QDialog):
@@ -448,17 +442,10 @@ class SettingsDialog(QDialog):
             "只对上面选中的 OSD 生效；勾选「继承全局」表示跟随全局默认")
         oform = QFormLayout(self._overlay_group)
 
-        self._combo_osd_anchor = QComboBox()
-        for label, value in (("左上", "top-left"), ("上中", "top-center"),
-                             ("右上", "top-right"), ("左中", "middle-left"),
-                             ("居中", "center"), ("右中", "middle-right"),
-                             ("左下", "bottom-left"), ("下中", "bottom-center"),
-                             ("右下", "bottom-right")):
-            self._combo_osd_anchor.addItem(label, value)
-        self._combo_osd_anchor.setToolTip("OSD 贴在画面的哪个角/边，缩放窗口时保持不变")
+        self._anchor_grid = AnchorGrid()
         self._check_osd_inherit_xy = QCheckBox("继承全局")
         oform.addRow("锚点:", self._make_row(
-            [self._combo_osd_anchor], self._check_osd_inherit_xy))
+            [self._anchor_grid], self._check_osd_inherit_xy))
 
         self._spin_osd_offset_x = QSpinBox()
         self._spin_osd_offset_x.setRange(0, 2000)
@@ -507,7 +494,7 @@ class SettingsDialog(QDialog):
                        self._combo_osd_scale_mode.currentIndexChanged,
                        self._spin_osd_scale_ref.valueChanged,
                        self._check_osd_global_bold.toggled,
-                       self._combo_osd_anchor.currentIndexChanged,
+                       self._anchor_grid.valueChanged,
                        self._spin_osd_offset_x.valueChanged,
                        self._spin_osd_offset_y.valueChanged,
                        self._spin_osd_ov_font_size.valueChanged,
@@ -565,8 +552,7 @@ class SettingsDialog(QDialog):
                 anchor_val = anchor_val or legacy_anchor.value
                 off_x = lx if off_x is None else off_x
                 off_y = ly if off_y is None else off_y
-        anchor_idx = self._combo_osd_anchor.findData(anchor_val or "top-left")
-        self._combo_osd_anchor.setCurrentIndex(anchor_idx if anchor_idx >= 0 else 0)
+        self._anchor_grid.set_anchor(anchor_val or "top-left")
         self._spin_osd_offset_x.setValue(int(round(off_x or 0)))
         self._spin_osd_offset_y.setValue(int(round(off_y or 0)))
 
@@ -609,7 +595,7 @@ class SettingsDialog(QDialog):
         is_global = self._combo_osd_select.currentText() == "全局默认"
         self._overlay_group.setEnabled(not is_global)
         for check, widgets in (
-                (self._check_osd_inherit_xy, (self._combo_osd_anchor,
+                (self._check_osd_inherit_xy, (self._anchor_grid,
                                               self._spin_osd_offset_x,
                                               self._spin_osd_offset_y)),
                 (self._check_osd_inherit_size, (self._spin_osd_ov_font_size,)),
@@ -668,7 +654,7 @@ class SettingsDialog(QDialog):
         """当前界面上「未继承全局」的那部分覆盖（预览用）"""
         per_plugin = {}
         if not self._check_osd_inherit_xy.isChecked():
-            per_plugin["anchor"] = self._combo_osd_anchor.currentData()
+            per_plugin["anchor"] = self._anchor_grid.anchor()
             per_plugin["offset_x"] = self._spin_osd_offset_x.value()
             per_plugin["offset_y"] = self._spin_osd_offset_y.value()
         if not self._check_osd_inherit_size.isChecked():
@@ -693,7 +679,7 @@ class SettingsDialog(QDialog):
         if is_global:
             # 全局默认没有位置语义：用「位置」控件的当前值做示意，改字号/颜色时也能看清
             per_plugin = {
-                "anchor": self._combo_osd_anchor.currentData(),
+                "anchor": self._anchor_grid.anchor(),
                 "offset_x": self._spin_osd_offset_x.value(),
                 "offset_y": self._spin_osd_offset_y.value(),
             }
@@ -720,7 +706,7 @@ class SettingsDialog(QDialog):
         preview.set_text(sample or DEFAULT_PREVIEW_TEXT)
 
         resolved = preview.resolved()
-        anchor_label = _ANCHOR_LABELS.get(resolved["anchor"], resolved["anchor"])
+        anchor_label = ANCHOR_LABELS.get(resolved["anchor"], resolved["anchor"])
         parts = [
             f"锚点 {anchor_label}",
             f"偏移 {style['offset_x']:.0f}, {style['offset_y']:.0f} px",
@@ -877,7 +863,7 @@ class SettingsDialog(QDialog):
         if selected != "全局默认":
             cfg = f"plugins.config.osd.{selected}"
             if not self._check_osd_inherit_xy.isChecked():
-                self._config.set(f"{cfg}.anchor", self._combo_osd_anchor.currentData())
+                self._config.set(f"{cfg}.anchor", self._anchor_grid.anchor())
                 self._config.set(f"{cfg}.offset_x", self._spin_osd_offset_x.value())
                 self._config.set(f"{cfg}.offset_y", self._spin_osd_offset_y.value())
                 # 新旧字段互斥：写入锚点后清掉旧的参考画布坐标
