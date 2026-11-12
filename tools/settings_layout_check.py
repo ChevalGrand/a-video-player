@@ -385,6 +385,59 @@ def check_settings_save(out_dir: Path) -> list:
     return problems
 
 
+def _send_wheel(widget, delta: int = -120) -> None:
+    """向控件派发一个滚轮事件（离屏环境同样会走 eventFilter）"""
+    from PyQt6.QtCore import QPoint, QPointF, Qt
+    from PyQt6.QtGui import QWheelEvent
+
+    pos = QPointF(widget.width() / 2, widget.height() / 2)
+    event = QWheelEvent(
+        pos, QPointF(widget.mapToGlobal(pos.toPoint())), QPoint(0, 0), QPoint(0, delta),
+        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase, False)
+    QApplication.sendEvent(widget, event)
+
+
+def check_wheel_guard() -> list:
+    """滚轮守卫：鼠标滑过（控件无焦点）不该改值，滚轮要交给页面滚动"""
+    from ui.dialogs.settings_dialog import SettingsDialog
+
+    app = QApplication.instance()
+    dialog = SettingsDialog()
+    dialog.resize(760, 660)
+    dialog.show()
+    dialog._tab_widget.setCurrentIndex(4)
+    app.processEvents()
+
+    problems = []
+    scroll = dialog._tab_widget.widget(4)
+    if getattr(scroll, "_wheel_guard", None) is None:
+        problems.append("OSD 页滚动区没有装滚轮守卫")
+        dialog.close()
+        return problems
+
+    cases = (
+        ("字号 spin", dialog._spin_osd_font_size, lambda w: w.value()),
+        ("缩放 combo", dialog._combo_osd_scale_mode, lambda w: w.currentIndex()),
+        ("字体 combo", dialog._combo_osd_font, lambda w: w.currentIndex()),
+    )
+    for label, widget, getter in cases:
+        bar = scroll.verticalScrollBar()
+        bar.setValue(0)
+        widget.clearFocus()
+        app.processEvents()
+        before = getter(widget)
+        _send_wheel(widget, -120)
+        app.processEvents()
+        if getter(widget) != before:
+            problems.append(f"{label}：无焦点时仍被滚轮改值")
+        if bar.maximum() > 0 and bar.value() == 0:
+            problems.append(f"{label}：滚轮没有转给页面（滚动条未动）")
+
+    dialog.close()
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="设置对话框布局检查（offscreen）")
     parser.add_argument("--size", help="只检查指定尺寸，例如 640,520")
@@ -408,7 +461,8 @@ def main() -> int:
     semantic_problems = check_osd_semantics()
     semantic_problems += check_osd_preview(out_root)
     semantic_problems += check_settings_save(out_root)
-    print("\n== OSD 页语义 / 预览 / 保存 ==")
+    semantic_problems += check_wheel_guard()
+    print("\n== OSD 页语义 / 预览 / 保存 / 滚轮守卫 ==")
     if semantic_problems:
         for problem in semantic_problems:
             print(f"  ! {problem}")

@@ -140,7 +140,7 @@ python main.py
 | 右下角 OSD 被裁 | 21/21 场景 | **0/21** |
 | 控制栏 emoji 按钮 / 图标按钮 | 8 / 0 | **0 / 8** |
 | UI 控件文本 emoji 残留 | 4 处 | **0** |
-| 单元测试 | 0 | **42 passed**（`tests/`） |
+| 单元测试 | 0 | **49 passed**（`tests/`） |
 
 ### Phase 7: 设置页布局修复（阶段 A）✅
 
@@ -228,6 +228,27 @@ python main.py
 | 切换生效 | `set_anchor("bottom-right")` → 预览锚点同步、文字贴右下（留白 0.04） |
 | 继承联动 | 取消继承→可用；勾选继承→置灰 |
 | 挤压 | OSD 页 35 个控件全部 ≥ 下限（九宫格按钮 80×28） |
+
+### Phase 11: 滚轮守卫 + 插件启用状态修复 ✅
+
+两条来自实际使用的反馈，都是"行为不符合直觉"类问题。
+
+| 问题 | 根因 | 处理 |
+|------|------|------|
+| 滚动设置页时，鼠标滑过下拉框/数值框会把值改掉 | `QComboBox`/`QAbstractSpinBox`/`QSlider` 自带 `wheelEvent`，吃到滚轮就改值，外层 `QScrollArea` 也收不到 | `ui/widgets/no_wheel.py`：`WheelGuard` 事件过滤器。控件**无焦点**时吞掉原事件并转发给滚动区 viewport（页面照常滚）；**有焦点**时放行 |
+| 插件启用/禁用状态下次启动就丢 | ① `save()` 遇到内存里的 `None` 整份写盘失败（上一轮已修）；② 列表刷新永远选中第 0 行，连点「启用→禁用」会作用到别的插件；③ 未加载插件的「启用」按钮是灰的，点了没反应 | ① 已有兜底；② `_refresh_list()` 按插件名保持选中；③ `_btn_enable` 只依赖 `enabled`，启用时自动先加载；④ `save()` 返回 bool，失败弹窗告知 |
+
+附带的一致性改动：`plugins.enabled` 从 **opt-in** 改为 **opt-out**（`plugins/enable_policy.py`）。
+以前全新配置下 `{}` 意味着"一个插件都不加载"，新装插件必须手动启用；现在默认加载，只有显式 `false` 才跳过。
+`save()` 同时改为返回 `bool`，设置页与插件管理器在写盘失败时会弹窗提示（不再静默丢设置）。
+
+| 验收指标 | 结果 |
+|------|------|
+| 滚轮：字号 spin / 缩放 combo / 字体 combo | 值均**不变**，滚动条从 0 → 60（页面滚了） |
+| 插件 opt-out | 只把 `system_time` 写 false → 重启加载 6/7，`system_time` 不在其中 |
+| 未加载插件的启用按钮 | 可用；点击后先加载再启用，落盘 `true` |
+| 连点启用→禁用 | 两次都作用在同一个插件（选中不再跳回第 0 行） |
+| 单测 | 49 passed（新增 `tests/test_plugin_enable_policy.py` 5 条 + `save()` 返回值 2 条） |
 ### 内置插件 (6个)
 
 | 插件 | 功能 | OSD |
@@ -275,7 +296,8 @@ video_player_pro/
 ├── plugins/
 │   ├── plugin_base.py          # 基类 + PluginInfo
 │   ├── plugin_api.py           # PlayerAPI 抽象接口
-│   └── plugin_manager.py       # 发现/加载/卸载
+│   ├── plugin_manager.py       # 发现/加载/卸载
+│   └── enable_policy.py        # 启用策略（默认启用，显式 false 才跳过）
 │
 ├── ui/
 │   ├── main_window.py          # 主窗口 (1500+行)
@@ -286,7 +308,8 @@ video_player_pro/
 │   │   ├── playlist_view.py    # 播放列表
 │   │   ├── progress_slider.py  # 进度条
 │   │   ├── osd_preview.py      # OSD 模拟预览（设置页自绘，复用 osd_geometry）
-│   │   └── anchor_grid.py      # 3×3 锚点九宫格（阶段 D）
+│   │   ├── anchor_grid.py      # 3×3 锚点九宫格（阶段 D）
+│   │   └── no_wheel.py         # 滚轮守卫（滚动页面时别误改控件值）
 │   ├── dialogs/
 │   │   ├── settings_dialog.py  # 设置 (4+1标签页)
 │   │   ├── media_info_dialog.py
@@ -300,7 +323,7 @@ video_player_pro/
 │
 ├── plugins_available/          # 6 个内置插件
 ├── tools/                      # 基线与布局工具（ui_baseline / baseline_compare / settings_layout_check / osd_style_event_check / BASELINE.md）
-├── tests/                      # pytest 单测（OSD 几何 / 图标 / UI emoji 闸门）
+├── tests/                      # pytest 单测（OSD 几何 / 图标 / UI emoji 闸门 / 配置 / 插件启用策略）
 ├── libs/mpv/libmpv-2.dll       # MPV 动态库
 ├── resources/app.ico           # 应用图标 (可选)
 └── data/                       # 运行时数据
@@ -331,7 +354,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (23项)
+## 六、已修复问题 (25项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -357,6 +380,8 @@ video_player_pro/
 | 21 | 设置页改完 OSD 样式后已显示的 OSD 不刷新 | `OSD_STYLE_CHANGED` 事件 + 插件订阅 + `update_ass_osd` 带样式参数（阶段 C） |
 | 22 | 改 OSD 设置点保存时报 `NoneType is not TOML serializable`，改动全丢 | `set(key, None)` 改为"恢复默认/删键"，`save()` 兜底剔除 None（`tests/test_config_manager_none.py`） |
 | 23 | 锚点用下拉框选，要展开列表、还容易被滚轮误改 | 3×3 九宫格按钮（`ui/widgets/anchor_grid.py`），文案统一为 左上/上中/…/右下（阶段 D） |
+| 24 | 设置页滚动时鼠标滑过下拉框/数值框会顺手改值 | `ui/widgets/no_wheel.py` 滚轮守卫：无焦点时把滚轮转给滚动区（页面照常滚），有焦点才改值 |
+| 25 | 插件启用/禁用状态丢失；刷新列表后选中跳回第一个，连点会作用到别的插件 | 默认启用（opt-out，`plugins/enable_policy.py`）+ 启用按钮不再要求已加载 + 刷新保持选中 + 保存失败弹窗 |
 
 ---
 
@@ -453,5 +478,5 @@ build.bat
 | `tools/BASELINE.md` | UI/OSD 基线手册：采集与对比命令、测量口径、P0–P4 实测数据 |
 | `tools/settings_layout_check.py` | 设置对话框布局验收：双尺寸断言控件不被压扁 + 滚动条生效 + 逐页截图 |
 | `tools/osd_style_event_check.py` | OSD 实时刷新验收：渲染层 `update_style`/`repaint_all` + 三个插件订阅 `OSD_STYLE_CHANGED` 并即时重画 |
-| `tests/` | pytest 单测（`python -m pytest tests -q` → 42 passed） |
+| `tests/` | pytest 单测（`python -m pytest tests -q` → 49 passed） |
 | `PROJECT_STATUS.md` | 本文档 — 项目状态 + 架构 + 版本历史 |

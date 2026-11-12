@@ -305,3 +305,32 @@ python tools\settings_layout_check.py         # 新增「保存」检查：临�
 | 切换生效 | `set_anchor("bottom-right")` → 预览锚点同步（文字贴右下，留白 0.04） |
 | 继承联动 | 取消「继承全局」→ 可用；勾选 → 置灰 |
 | 尺寸 | 单键 80×28，整块 248×92；OSD 页内容高 891（可滚动 616），无控件被压扁 |
+
+## 修复验证：滚轮守卫 + 插件启用状态
+
+两个都是从实际使用里发现的问题，验收脚本同步补了断言。
+
+### 滚轮守卫（`ui/widgets/no_wheel.py`）
+
+`tools/settings_layout_check.py` 往控件里派发真实 `QWheelEvent`：
+
+| 判据 | 实测 |
+|---|---|
+| 字号 spin / 缩放 combo / 字体 combo（无焦点） | 值全部**不变** |
+| 同一次滚轮是否滚动了页面 | 垂直滚动条 0 → 60 |
+| 守卫是否装上 | 滚动区有 `_wheel_guard` |
+
+实现要点：事件过滤器装在滚动区及其中的 `QComboBox` / `QAbstractSpinBox` / `QSlider` 上；
+控件没有焦点时 `return True`（原控件不吃），并把复制的 `QWheelEvent` 转给滚动区
+**viewport**（实测转给 `QAbstractScrollArea` 本身不会滚动）；控件获得焦点后放行，滚轮照常改值。
+
+### 插件启用状态
+
+| 判据 | 实测 |
+|---|---|
+| opt-out 默认启用 | 只把 `system_time` 写 `false` → 重启加载 6/7 个插件，`system_time` 不在其中 |
+| 未加载插件的「启用」按钮 | 可用；点击后先 `load_plugin` 再 `enable`，落盘 `plugins.enabled.system_time = true` |
+| 连点启用 → 禁用 | 两次作用在同一插件（刷新列表按名字保持选中，不再跳回第 0 行） |
+| 写盘失败 | `save()` 返回 `False` → 弹窗提示（`test_save_returns_false_when_unwritable` 覆盖） |
+
+单测：`python -m pytest tests -q` → **49 passed**（新增 `tests/test_plugin_enable_policy.py` 5 条）。

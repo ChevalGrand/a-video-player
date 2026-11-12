@@ -13,6 +13,7 @@ from core.config import get_config
 from core.player.osd_geometry import legacy_xy_to_anchor, resolve_placement
 from plugins import get_plugin_manager
 from ui.widgets.anchor_grid import ANCHOR_LABELS, AnchorGrid
+from ui.widgets.no_wheel import install_wheel_guard
 from ui.widgets.osd_preview import CANVAS, OSDPreview
 from ui.widgets.osd_preview import DEFAULT_TEXT as DEFAULT_PREVIEW_TEXT
 
@@ -104,6 +105,8 @@ class SettingsDialog(QDialog):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setWidget(content)
+        # 滚动页面时别把下拉框/数值框的值一起滚了（有焦点时才放行）
+        install_wheel_guard(scroll)
         return scroll
 
     @staticmethod
@@ -878,7 +881,6 @@ class SettingsDialog(QDialog):
                 self._config.set(f"{cfg}.background_color", self._osd_ov_bg_color)
             if not self._check_osd_inherit_bold.isChecked():
                 self._config.set(f"{cfg}.bold", self._check_osd_ov_bold.isChecked())
-        self._config.save()
     
     def _load_shortcuts(self):
         """加载快捷键设置"""
@@ -1116,9 +1118,13 @@ class SettingsDialog(QDialog):
         self._save_osd_settings()
         # 记住对话框尺寸与标签页（下次打开还原）
         self._save_geometry()
-        
-        # 保存到文件
-        self._config.save()
+
+        # 保存到文件：失败要明确告知，别让设置静默丢失
+        if not self._config.save():
+            QMessageBox.warning(
+                self, "保存失败",
+                "设置没能写入 config.toml，重启后会恢复原样。\n"
+                "请检查该文件是否可写。")
         
         # 发送设置变化信号
         self.settings_changed.emit()

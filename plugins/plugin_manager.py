@@ -14,6 +14,7 @@ except ImportError:
     except ImportError:
         tomllib = None
 
+from plugins.enable_policy import enabled_plugin_names
 from plugins.plugin_base import PluginBase, PluginInfo
 from plugins.plugin_api import PlayerAPI
 from eventbus import EventBus, Event, EventType
@@ -250,19 +251,21 @@ class PluginManager:
         return self._enabled.get(plugin_name, False)
     
     def load_enabled_plugins(self, config: dict):
-        """根据配置加载启用的插件
-        
+        """根据配置加载插件（默认启用，显式 false 才跳过）
+
         按 dependencies 做拓扑排序后加载（PM4）：
         - 被依赖的插件先加载
         - 检测循环依赖，回退到原始顺序
         - 加载时检查依赖是否已加载，未加载则警告
+
+        启用策略见 :mod:`plugins.enable_policy`：不在配置里的插件默认加载，
+        这样新装插件开箱可用，用户只有主动关掉才会写 ``false``。
         """
-        enabled_names = [name for name, enabled in config.items() if enabled]
+        all_infos = {info.name: info for info in self.discover_plugins()}
+        enabled_names = enabled_plugin_names(config, list(all_infos))
         if not enabled_names:
             return
-        
-        # 收集所有已启用插件的 PluginInfo
-        all_infos = {info.name: info for info in self.discover_plugins()}
+
         
         # 拓扑排序（Kahn 算法）
         ordered = self._topological_sort(enabled_names, all_infos)

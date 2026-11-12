@@ -581,6 +581,8 @@ OSD_STYLE_CHANGED   # OSD 样式（字体/字号缩放/颜色/粗体/位置）�
 5. **第三方 OSD 插件只需 plugin.toml 中声明 [osd_overlay]** — 无需额外代码即可出现在设置中
 6. **OSD 插件要订阅 `OSD_STYLE_CHANGED`** — 设置页保存后立刻重画，别等下一次定时刷新；刷新时把
    `color` / `bold` / `bg_color` 一起传给 `update_ass_osd()`，否则只换文字不会变色
+7. **插件默认启用（opt-out）** — 用户没主动关掉的插件都会被加载（见 `plugins/enable_policy.py`），
+   不要假设"必须先被启用"；需要"默认关闭"的场景请自己做开关并写进 `plugin.toml` 说明
 
 ---
 

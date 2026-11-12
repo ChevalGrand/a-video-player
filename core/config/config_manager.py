@@ -93,10 +93,13 @@ class ConfigManager:
         """保存配置文件（原子写）
 
         TOML 没有 null：写盘前剔除 None 并记录，避免一个脏值让整份配置保存失败。
+
+        Returns:
+            bool: 是否写成功（调用方据此提示用户，不要静默丢设置）
         """
         if not tomli_w:
             _log.warning("tomli_w not available, cannot save config")
-            return
+            return False
 
         try:
             with self._lock:
@@ -108,8 +111,10 @@ class ConfigManager:
                 buf = io.BytesIO()
                 tomli_w.dump(data, buf)
             atomic_write_bytes(self._config_path, buf.getvalue())
+            return True
         except Exception as e:
             _log.error("Config save error: %s", e)
+            return False
     
     def get(self, key: str, default: Any = None) -> Any:
         """获取配置值，支持点号分隔的路径

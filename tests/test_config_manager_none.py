@@ -104,3 +104,24 @@ def test_set_rejects_none_inside_container(cfg, caplog):
     assert manager.get("recent.test_list") is None
     manager.save()
     assert "test_list" not in _load(path)["recent"]
+
+
+def test_save_returns_true_on_success(cfg):
+    """save() 返回是否写成功（调用方据此提示用户）"""
+    manager, path = cfg
+    manager.set("general.theme", "light")
+    assert manager.save() is True
+    assert path.exists()
+    assert _load(path)["general"]["theme"] == "light"
+
+
+def test_save_returns_false_when_unwritable(cfg, caplog):
+    """写盘失败时返回 False，而不是静默丢设置"""
+    manager, path = cfg
+    blocker = path.parent / "blocker"
+    blocker.write_text("占位文件，让 mkdir 失败", encoding="utf-8")
+    manager._config_path = blocker / "config.toml"
+
+    with caplog.at_level("ERROR", logger="vpp.config"):
+        assert manager.save() is False
+    assert any("Config save error" in r.getMessage() for r in caplog.records)

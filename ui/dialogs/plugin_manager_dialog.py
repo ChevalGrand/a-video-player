@@ -141,23 +141,46 @@ class PluginManagerDialog(QDialog):
         self._update_buttons()
 
     def _refresh_list(self):
-        """刷新插件列表（使用缓存，避免每次都扫描磁盘）"""
-        self._list_widget.clear()
-        if self._cached_discovery is None:
-            self._cached_discovery = self._pm.discover_plugins()
-        self._plugin_list = self._cached_discovery
-        loaded = self._pm.get_loaded_plugins()
+        """刷新插件列表（用缓存避免反复扫描磁盘，并尽量保持原选中项）
 
-        for info in self._plugin_list:
-            is_loaded = info.name in loaded
-            is_enabled = self._pm.is_enabled(info.name)
-            item = QListWidgetItem(f"{info.name}  v{info.version}")
-            item.setIcon(self._status_icon(is_loaded, is_enabled))
-            item.setData(Qt.ItemDataRole.UserRole, info)
-            self._list_widget.addItem(item)
+        以前每次刷新都强制选中第 0 行，于是"点启用 → 列表刷新 → 再点禁用"
+        会作用到第一个插件上，看起来像"禁用错了插件"。
+        """
+        selected = self._selected_name()
+        self._list_widget.blockSignals(True)
+        try:
+            self._list_widget.clear()
+            if self._cached_discovery is None:
+                self._cached_discovery = self._pm.discover_plugins()
+            self._plugin_list = self._cached_discovery
+            loaded = self._pm.get_loaded_plugins()
 
-        if self._list_widget.count() > 0:
-            self._list_widget.setCurrentRow(0)
+            for info in self._plugin_list:
+                is_loaded = info.name in loaded
+                is_enabled = self._pm.is_enabled(info.name)
+                item = QListWidgetItem(f"{info.name}  v{info.version}")
+                item.setIcon(self._status_icon(is_loaded, is_enabled))
+                item.setData(Qt.ItemDataRole.UserRole, info)
+                self._list_widget.addItem(item)
+
+            target = 0
+            if selected:
+                for row in range(self._list_widget.count()):
+                    item = self._list_widget.item(row)
+                    info = item.data(Qt.ItemDataRole.UserRole) if item else None
+                    if info and info.name == selected:
+                        target = row
+                        break
+            if self._list_widget.count() > 0:
+                self._list_widget.setCurrentRow(target)
+        finally:
+            self._list_widget.blockSignals(False)
+        self._on_selection_changed(self._list_widget.currentRow())
+
+    def _selected_name(self) -> str | None:
+        """当前选中插件的名字（没有选中则 None）"""
+        info = self._get_selected()
+        return info.name if info else None
 
     def _status_icon(self, is_loaded: bool, is_enabled: bool):
         """插件状态圆点：绿色实心=已加载且启用，橙色空心=已加载未启用，灰色空心=未加载"""
@@ -225,8 +248,9 @@ class PluginManagerDialog(QDialog):
 
         self._btn_load.setEnabled(not is_loaded)
         self._btn_unload.setEnabled(is_loaded)
-        self._btn_enable.setEnabled(is_loaded and not is_enabled)
-        self._btn_disable.setEnabled(is_loaded and is_enabled)
+        # 启用/禁用只看当前启用状态：未加载（= 上次被禁用）也要能直接启用
+        self._btn_enable.setEnabled(not is_enabled)
+        self._btn_disable.setEnabled(is_enabled)
         self._btn_reload.setEnabled(is_loaded)
 
     def _on_refresh(self):
@@ -234,7 +258,34 @@ class PluginManagerDialog(QDialog):
         self._cached_discovery = None
         self._refresh_list()
 
+    def _persist_save(self) -> bool:
+        """把配置写盘；失败就提示用户（别再静默丢设置）"""
+        if self._config.save():
+            return True
+        QMessageBox.warning(
+            self, "保存失败",
+            "配置没能写入 config.toml，插件启用状态可能在重启后丢失。\n"
+            "请检查该文件是否可写。")
+        return False
+
+    def _persist_enabled(self, name: str, enabled: bool) -> bool:
+        """记录单个插件的启用状态并落盘"""
+        self._config.set(f"plugins.enabled.{name}", enabled)
+        return self._persist_save()
+
+    def _enable_plugin(self, name: str) -> None:
+        """启用插件（未加载时先加载，避免"启用按钮灰着没反应"）"""
+        if name not in self._pm.get_loaded_plugins():
+            self._pm.load_plugin(name)
+        self._pm.enable_plugin(name)
+        self._persist_enabled(name, True)
+
+    def _disable_plugin(self, name: str) -> None:
+        self._pm.disable_plugin(name)
+        self._persist_enabled(name, False)
+
     def _on_enable_all(self):
+        changed = False
         for i in range(self._list_widget.count()):
             info = self._list_widget.item(i).data(Qt.ItemDataRole.UserRole)
             if info and not self._pm.is_enabled(info.name):
@@ -242,24 +293,28 @@ class PluginManagerDialog(QDialog):
                     self._pm.load_plugin(info.name)
                 self._pm.enable_plugin(info.name)
                 self._config.set(f"plugins.enabled.{info.name}", True)
-        self._config.save()
+                changed = True
+        if changed:
+            self._persist_save()
         self._refresh_list()
-    
+
     def _on_disable_all(self):
+        changed = False
         for i in range(self._list_widget.count()):
             info = self._list_widget.item(i).data(Qt.ItemDataRole.UserRole)
             if info and self._pm.is_enabled(info.name):
                 self._pm.disable_plugin(info.name)
                 self._config.set(f"plugins.enabled.{info.name}", False)
-        self._config.save()
+                changed = True
+        if changed:
+            self._persist_save()
         self._refresh_list()
 
     def _on_load(self):
         info = self._get_selected()
         if info:
             self._pm.load_plugin(info.name)
-            self._config.set(f"plugins.enabled.{info.name}", True)
-            self._config.save()
+            self._persist_enabled(info.name, True)
             self._refresh_list()
 
     def _on_unload(self):
@@ -272,24 +327,19 @@ class PluginManagerDialog(QDialog):
             )
             if reply == QMessageBox.StandardButton.Yes:
                 self._pm.unload_plugin(info.name)
-                self._config.set(f"plugins.enabled.{info.name}", False)
-                self._config.save()
+                self._persist_enabled(info.name, False)
                 self._refresh_list()
 
     def _on_enable(self):
         info = self._get_selected()
         if info:
-            self._pm.enable_plugin(info.name)
-            self._config.set(f"plugins.enabled.{info.name}", True)
-            self._config.save()
+            self._enable_plugin(info.name)
             self._refresh_list()
-    
+
     def _on_disable(self):
         info = self._get_selected()
         if info:
-            self._pm.disable_plugin(info.name)
-            self._config.set(f"plugins.enabled.{info.name}", False)
-            self._config.save()
+            self._disable_plugin(info.name)
             self._refresh_list()
 
     def _on_reload(self):
