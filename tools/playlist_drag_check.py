@@ -72,13 +72,19 @@ def check_reorder(app) -> list:
     widget.rows_moved.connect(lambda a, b: emitted.append((a, b)))
     height = row_height(widget)
 
+    before = texts(widget)
     send_mouse(widget, QEvent.Type.MouseButtonPress, int(height * 1.5))
     send_mouse(widget, QEvent.Type.MouseMove, int(height * 4.5))
     app.processEvents()
     if not widget._drag_active:
         problems.append("按下并移动后没有进入拖拽态")
     if (widget._drag_from_row, widget._drag_cur_row) != (1, 4):
-        problems.append(f"拖拽行号不对：{widget._drag_from_row} -> {widget._drag_cur_row}")
+        problems.append(f"落点行号不对：{widget._drag_from_row} -> {widget._drag_cur_row}")
+    if widget._drag_gap is None:
+        problems.append("拖拽中没有记录插入缝隙（插入线画不出来）")
+    # 新契约：拖拽期间不动数据，源行留在原处
+    if texts(widget) != before:
+        problems.append("拖拽过程中列表顺序被改动了（应保持不动，松手才换位）")
 
     # 拖拽态截图（被拖行高亮 + 顶部提示条）
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -142,13 +148,22 @@ def check_autoscroll(app) -> list:
 
     # 之后不再发送任何鼠标事件，只手动推进定时器（等价于鼠标静止）
     widget._scroll_timer.stop()
+    if widget.verticalScrollMode() != widget.ScrollMode.ScrollPerPixel:
+        problems.append("滚动条不是逐像素模式（ScrollPerItem 会让一帧跳好几行）")
     widget._last_drag_pos = QPoint(60, viewport_h - 4)
     bar.setValue(0)
+
+    def content_top() -> int:
+        return widget.visualRect(widget.model().index(0, 0)).top()
+
     steps = []
+    moved_px = []
     for _ in range(30):
+        top_before = content_top()
         before = bar.value()
         widget._on_autoscroll_tick()
         steps.append(bar.value() - before)
+        moved_px.append(top_before - content_top())
 
     expected = drag_scroll.scroll_delta(viewport_h - 4, viewport_h,
                                         widget._EDGE_PX, widget._MAX_STEP_PX)
@@ -156,6 +171,11 @@ def check_autoscroll(app) -> list:
         problems.append("鼠标停在边缘时没有自动滚动")
     if any(step > widget._MAX_STEP_PX for step in steps):
         problems.append(f"单帧步长超过上限 {widget._MAX_STEP_PX}：{max(steps)}")
+    if any(moved > widget._MAX_STEP_PX for moved in moved_px):
+        problems.append(f"一帧内内容位移超过上限：{max(moved_px)}px")
+    if steps and moved_px and max(abs(m - s) for m, s in zip(moved_px, steps)) > 1:
+        problems.append(
+            f"滚动条单位不是像素：step={steps[:3]} 实际内容位移={moved_px[:3]}")
     if any(step < 0 for step in steps):
         problems.append(f"滚动方向反了：{steps}")
     if steps and steps[0] != expected:

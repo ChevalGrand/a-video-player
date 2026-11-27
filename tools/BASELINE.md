@@ -339,29 +339,32 @@ python tools\settings_layout_check.py         # 新增「保存」检查：临�
 
 单测：`python -m pytest tests -q` → **49 passed**（新增 `tests/test_plugin_enable_policy.py` 5 条）。
 
-## 播放列表拖拽交互（方案 A）实测
+## 播放列表拖拽交互实测
 
 ```powershell
 python tools\playlist_drag_check.py     # offscreen 与真实 Windows 平台各跑一遍都 PASS
 ```
 
+关键修正：`QListWidget` 默认 `ScrollPerItem`（滚动条单位是「行」），
+`bar.setValue(+12)` 实际是 12 行 = 384px，自动滚动被放大 32 倍 —— 改成 `ScrollPerPixel` 后曲线才生效。
+
 | 判据 | 实测 |
 |---|---|
-| 实时重排 | 拖第 2 行到第 5 行：拖拽中 `_drag_cur_row` 实时跟随，松手 `rows_moved(1, 4)`，`item 01` 落到第 5 行 |
-| Esc 取消 | 顺序还原、不发信号、退出拖拽态 |
-| 边缘滚动（期间**不发**鼠标事件） | 30 帧持续滚动，单帧 ≤ `_MAX_STEP_PX`(12)，贴边 4px 时首帧 = 10px，方向正确 |
-| 移回中部 | 立即停止滚动，边缘提示消失 |
-| 过滤时禁用 | `set_drag_enabled(False)` 后不进入拖拽态、顺序不变 |
-| 视觉像素复核 | `drag_active.png`：accent 出现在提示条 y1–22 与被拖行 y129–160；`drag_autoscroll.png` 另有底部滚动带 y385–416 |
-| 单测 | `python -m pytest tests -q` → **55 passed**（`tests/test_playlist_drag.py` 6 条纯函数） |
+| 滚动单位 | `ScrollPerPixel`；60 行列表 `bar.max=1502`（像素；改前 47「行」） |
+| 拖拽期间不动数据 | `from=1, gap=11, 落点行=10`，列表顺序与原列表完全一致 |
+| 自动滚动（期间不发鼠标事件） | 贴边 4px：5px/帧（上限 6），内容位移 = 5px，≈300 px/s；20 帧累计 100px |
+| 每帧上限 | 内容位移 ≤ `_MAX_STEP_PX`(6) |
+| 移回中部 | 立即停滚、边缘提示消失 |
+| 松手 | 顺序换位 + `rows_moved(1,4)` |
+| Esc 取消 | 顺序还原、不发信号 |
+| 过滤时禁用 | `set_drag_enabled(False)` 后不进入拖拽态 |
+| 视觉像素复核 | accent 区间：提示条 y1–22 / 源行 y33–64 / 浮层 y307–326 / 插入线 y350–355 |
+| 单测 | `python -m pytest tests -q` → **55 passed** |
 
-速度曲线（`ui/widgets/drag_scroll.py`，边缘带 48px、单帧上限 12px、16ms 一帧）：
+速度曲线（`ui/widgets/drag_scroll.py`，边缘带 48px、单帧上限 6px、16ms 一帧，单位=像素）：
 
 | 距边缘 | 单帧 | 折算 |
 |---|---|---|
-| 0px（贴边） | 12px | ≈750 px/s |
-| 24px（带中） | 3px | ≈190 px/s |
+| 0px（贴边） | 6px | ≈375 px/s |
+| 24px | 2px | ≈125 px/s |
 | 44px（带内边界） | 1px | ≈60 px/s |
-
-对比旧实现：每来一个 mouseMove 事件就滚 `pageStep//8`，速度 = 步进 × 事件频率（60–125Hz），
-且鼠标停在边缘不动时完全不滚。

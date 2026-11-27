@@ -131,20 +131,24 @@ class _PlaylistItemDelegate(QStyledItemDelegate):
 
 
 class _DraggableListWidget(QListWidget):
-    """播放列表条目控件——实时滑动重排拖拽
+    """播放列表条目控件——"原位 + 插入线"拖拽重排
 
-    完全弃用 Qt 的 DnD（NoDragDrop），改为鼠标事件驱动：拖拽时被拖行实时滑到目标缝隙，
-    松开即生效（Esc / 移出列表取消）。拖拽期间只做视图重排，模型在 rows_moved 后同步。
+    弃用 Qt 的 DnD（NoDragDrop），改为鼠标事件驱动，且**拖拽期间不改列表数据**：
 
-    视觉：被拖行 accent 淡底 + 上下 2px 边；顶部提示条显示"移动中 a → b"；
-    贴边滚动时边缘出现 accent 渐隐条。
-    滚动：QTimer 定帧 + 距离平方曲线（`ui.widgets.drag_scroll`），与鼠标事件频率无关。
+    * 源行留在原处并高亮（accent 淡底 + 上下 2px 边 + 左侧抓手条），鼠标旁再跟一个
+      浮层显示条目名 —— 这样"正在搬哪一条"始终明确；
+    * 目标位置用 3px accent 插入线表示，移动到哪看到哪；
+    * 松手才真正 `takeItem`/`insertItem` 一次，随后 emit `rows_moved(from, to)`；
+    * Esc / 移出列表 = 取消（数据没动过，零成本还原）。
+
+    滚动：滚动条改逐像素模式，`QTimer(16ms)` + 距离平方曲线
+    （`ui.widgets.drag_scroll`），贴边 6px/帧、带内边界 1px/帧，鼠标停住也会持续滚。
     """
 
     rows_moved = pyqtSignal(int, int)  # from_row, to_row
 
-    _EDGE_PX = 48                      # 边缘自动滚动触发距离
-    _MAX_STEP_PX = 12                  # 单帧最大滚动像素（≈750 px/s @16ms）
+    _EDGE_PX = 48                      # 边缘自动滚动触发距离（像素）
+    _MAX_STEP_PX = 6                   # 单帧最大滚动像素（≈375 px/s @16ms）
     _SCROLL_TICK_MS = 16               # 自动滚动刷新间隔（≈60 帧）
     _HINT_HEIGHT = 22                  # 顶部拖拽提示条高度
 
@@ -153,13 +157,18 @@ class _DraggableListWidget(QListWidget):
         self.setDragEnabled(False)
         self.setDragDropMode(QAbstractItemView.DragDropMode.NoDragDrop)
         self.setAcceptDrops(False)     # 外部文件拖入由外层 PlaylistView 处理
+        # 逐像素滚动：默认的 ScrollPerItem 会让滚动条单位变成"行"，
+        # 自动滚动按像素推进时会被放大成"一次跳十几行"
+        self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
 
         self._drag_enabled = True      # 搜索过滤期间禁用重排，避免行号错位
         self._press_row = -1
         self._press_pos = QPoint()
         self._drag_active = False
-        self._drag_from_row = -1
-        self._drag_cur_row = -1
+        self._drag_from_row = -1       # 拖拽源行（拖动期间固定在原处）
+        self._drag_cur_row = -1        # 按当前缝隙算出的落点行（仅用于提示）
+        self._drag_gap = None          # 当前插入缝隙 0..n
+        self._drag_ghost_text = ""     # 跟随鼠标的浮层文字
         self._grab_keyboard = False
         self._last_drag_pos = QPoint()
         self._scroll_dir = 0           # -1 向上 / 0 不滚 / 1 向下（供提示条使用）
@@ -220,46 +229,56 @@ class _DraggableListWidget(QListWidget):
         self._drag_active = True
         self._drag_from_row = self._press_row
         self._drag_cur_row = self._press_row
+        self._drag_gap = None
+        item = self.item(self._drag_from_row)
+        self._drag_ghost_text = item.text() if item is not None else ""
         self._last_drag_pos = self._press_pos
         self._scroll_dir = 0
         self.setCursor(Qt.CursorShape.ClosedHandCursor)
         self._grab_keyboard = True
         self.grabKeyboard()
-        self._keep_selection(self.item(self._drag_cur_row))
+        self._keep_selection(item)
         self._scroll_timer.start()
         self.viewport().update()
 
     def _update_drag(self, pos):
-        """按当前鼠标位置把被拖行移到对应缝隙（滚动由定时器单独负责）"""
-        new_pos = self._final_row(self._gap_for(pos), self._drag_cur_row)
-        if new_pos >= 0 and new_pos != self._drag_cur_row:
-            item = self.takeItem(self._drag_cur_row)
-            self.insertItem(new_pos, item)
-            self._drag_cur_row = new_pos
-            self._keep_selection(item)
+        """按鼠标位置更新"插入缝隙"：拖拽期间**不动**列表数据，松手才换位"""
+        gap = self._gap_for(pos)
+        if gap is None or gap < 0:
+            return
+        if gap != self._drag_gap:
+            self._drag_gap = gap
+            self._drag_cur_row = self._final_row(gap, self._drag_from_row)
             self.viewport().update()
 
     def _end_drag(self, pos):
-        moved = self._drag_cur_row != self._drag_from_row
+        """松手：落点变了才真正换位，再通知外层同步模型"""
         inside = self.viewport().rect().contains(pos)
-        if moved and inside:
-            self._finish_drag()
-            self.rows_moved.emit(self._drag_from_row, self._drag_cur_row)
-        else:
+        gap = self._drag_gap
+        if gap is None or not inside:
             self._cancel_drag()
+            return
+        target = self._final_row(gap, self._drag_from_row)
+        if target < 0 or target == self._drag_from_row:
+            self._cancel_drag()
+            return
+        item = self.takeItem(self._drag_from_row)
+        self.insertItem(target, item)
+        self._drag_cur_row = target
+        self._finish_drag()
+        self._keep_selection(item)
+        self.rows_moved.emit(self._drag_from_row, target)
 
     def _cancel_drag(self):
-        """取消拖拽：把视图还原到拖拽前顺序（模型未动）"""
-        if self._drag_cur_row != self._drag_from_row:
-            item = self.takeItem(self._drag_cur_row)
-            self.insertItem(self._drag_from_row, item)
-            self._drag_cur_row = self._drag_from_row
+        """取消拖拽：期间没动过数据，直接收状态即可"""
         self._finish_drag()
         if 0 <= self._drag_from_row < self.count():
             self._keep_selection(self.item(self._drag_from_row))
 
     def _finish_drag(self):
         self._drag_active = False
+        self._drag_gap = None
+        self._drag_ghost_text = ""
         self._scroll_dir = 0
         self._scroll_timer.stop()
         self.setCursor(Qt.CursorShape.ArrowCursor)
@@ -301,8 +320,6 @@ class _DraggableListWidget(QListWidget):
 
     # ---------- 边缘自动滚动 ----------
 
-    # ---------- 边缘自动滚动 ----------
-
     def _on_autoscroll_tick(self):
         """定帧驱动边缘滚动：与鼠标事件频率无关，鼠标停住也会持续滚"""
         if not self._drag_active:
@@ -323,7 +340,7 @@ class _DraggableListWidget(QListWidget):
         if direction != self._scroll_dir:
             self._scroll_dir = direction
             self.viewport().update()
-        # 滚动后按同一鼠标位置重算落点，保持"所见即所得"
+        # 滚动后按同一鼠标位置重算插入缝隙
         self._update_drag(self._last_drag_pos)
 
     def _scroll_delta(self, y: int) -> int:
@@ -334,35 +351,88 @@ class _DraggableListWidget(QListWidget):
     # ---------- 拖拽视觉 ----------
 
     def paintEvent(self, event):
-        """先画列表，再覆盖拖拽提示（被拖行高亮 / 边缘滚动提示 / 顶部提示条）"""
+        """先画列表，再覆盖拖拽提示（源行高亮 / 插入线 / 跟随浮层 / 边缘滚动 / 顶部提示）"""
         super().paintEvent(event)
         if not self._drag_active:
             return
         painter = QPainter(self.viewport())
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         self._paint_dragged_row(painter)
+        self._paint_drop_line(painter)
         self._paint_scroll_hint(painter)
+        self._paint_ghost(painter)
         self._paint_drag_hint(painter)
         painter.end()
 
     def _paint_dragged_row(self, painter):
-        """被拖行：accent 淡底 + 上下 2px accent 边，做出"被拎起来"的感觉"""
-        if self._drag_cur_row < 0:
+        """源行一直留在原地：accent 淡底 + 上下 2px 边，明确"正在搬这一行" """
+        if self._drag_from_row < 0:
             return
-        index = self.model().index(self._drag_cur_row, 0)
+        index = self.model().index(self._drag_from_row, 0)
         if not index.isValid():
             return
         rect = self.visualRect(index)
         if rect.isEmpty():
             return
         tint = QColor(_DRAG_ACCENT)
-        tint.setAlpha(34)
+        tint.setAlpha(52)
         painter.fillRect(rect, tint)
         painter.setPen(QPen(_DRAG_ACCENT, 2))
         painter.drawLine(rect.left() + 1, rect.top() + 1,
                          rect.right() - 1, rect.top() + 1)
         painter.drawLine(rect.left() + 1, rect.bottom() - 1,
                          rect.right() - 1, rect.bottom() - 1)
+        # 左侧"抓手"竖条，进一步强调这一行是拖拽源
+        painter.fillRect(QRect(rect.left(), rect.top(), 4, rect.height()), _DRAG_ACCENT)
+
+    def _drop_line_y(self) -> int:
+        """插入缝隙对应的纵坐标（-1 表示不画）"""
+        gap = self._drag_gap
+        n = self.count()
+        if gap is None or n <= 0:
+            return -1
+        if gap >= n:
+            last = self.visualRect(self.model().index(n - 1, 0))
+            return last.bottom() + 1
+        rect = self.visualRect(self.model().index(gap, 0))
+        return rect.top()
+
+    def _paint_drop_line(self, painter):
+        """插入位置：3px accent 实线 + 两端圆点，明确"会插到这里" """
+        y = self._drop_line_y()
+        if y < 0:
+            return
+        width = self.viewport().width()
+        y = max(2, min(self.viewport().height() - 3, y))
+        painter.fillRect(QRect(0, y - 1, width, 3), _DRAG_ACCENT)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_DRAG_ACCENT)
+        painter.drawEllipse(QPoint(3, y), 3, 3)
+        painter.drawEllipse(QPoint(width - 4, y), 3, 3)
+
+    def _paint_ghost(self, painter):
+        """跟随鼠标的浮层，显示正在搬的条目名，进一步解决"看不出在搬哪条" """
+        text = self._drag_ghost_text
+        if not text:
+            return
+        metrics = painter.fontMetrics()
+        max_width = max(80, self.viewport().width() - 24)
+        elided = metrics.elidedText(text, Qt.TextElideMode.ElideRight, max_width - 18)
+        width = min(max_width, metrics.horizontalAdvance(elided) + 18)
+        height = 20
+        x = min(max(2, self._last_drag_pos.x() + 14),
+                self.viewport().width() - width - 2)
+        y = self._last_drag_pos.y() - height - 10
+        if y < 2:
+            y = self._last_drag_pos.y() + 14
+        rect = QRect(int(x), int(y), int(width), height)
+        chip = QColor(_DRAG_ACCENT)
+        chip.setAlpha(235)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(chip)
+        painter.drawRoundedRect(rect, 4, 4)
+        painter.setPen(QPen(QColor("#ffffff")))
+        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, elided)
 
     def _paint_scroll_hint(self, painter):
         """正在自动滚动时，贴边 12px 画一条 accent 渐隐条"""
@@ -388,12 +458,13 @@ class _DraggableListWidget(QListWidget):
         painter.fillRect(rect, gradient)
 
     def _paint_drag_hint(self, painter):
-        """顶部提示条：移动中 12 → 34 · Esc 取消"""
+        """顶部提示条：移动中 2 → 34 · Esc 取消"""
         rect = QRect(0, 0, self.viewport().width(), self._HINT_HEIGHT)
         painter.fillRect(rect, QColor(0, 0, 0, 170))
         painter.fillRect(QRect(0, 0, 3, self._HINT_HEIGHT), _DRAG_ACCENT)
         painter.setPen(QPen(QColor("#ffffff")))
-        text = (f"移动中 {self._drag_from_row + 1} → {self._drag_cur_row + 1}"
+        target = self._drag_cur_row if self._drag_cur_row >= 0 else self._drag_from_row
+        text = (f"移动中 {self._drag_from_row + 1} → {target + 1}"
                 "　·　Esc 取消")
         painter.drawText(rect.adjusted(10, 0, -8, 0),
                          Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
