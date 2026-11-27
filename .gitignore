@@ -55,6 +55,10 @@ data/
 main.build/
 main.dist/
 dist/
+# Nuitka staging + 部署前备份（tools/deploy_build.py）
+build_out/
+build_backup/
+build_data_backup/
 # 基线采集产物（tools/ui_baseline.py 生成）
 debug/baseline/
 

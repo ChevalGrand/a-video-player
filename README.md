@@ -23,6 +23,18 @@ python main.py                    # 启动播放器
 python main.py "video.mp4"        # 启动并加载视频
 ```
 
+### 打包 & 更新（不丢数据）
+
+```bash
+pip install nuitka      # 首次
+build.bat              # 增量更新 dist\main.dist，data\ 与 config.toml 原样保留
+build.bat clean        # 全量重装程序文件（用户数据依旧保留）
+```
+
+构建只会写 `build_out\`（staging），部署由 `tools\deploy_build.py` 完成：部署前把
+`data\`、`screenshots\`、`config.toml`、`*.log` 备份到 `build_backup\<时间戳>\`，
+部署后校验这些文件一个字节都没变，失败自动回滚。**升级不再需要手动备份 data 目录。**
+
 ## 播放控制
 
 ### 键盘快捷键

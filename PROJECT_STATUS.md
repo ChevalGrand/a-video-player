@@ -391,7 +391,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (27项)
+## 六、已修复问题 (28项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -421,6 +421,7 @@ video_player_pro/
 | 25 | 插件启用/禁用状态丢失；刷新列表后选中跳回第一个，连点会作用到别的插件 | 默认启用（opt-out，`plugins/enable_policy.py`）+ 启用按钮不再要求已加载 + 刷新保持选中 + 保存失败弹窗 |
 | 26 | 随机播放图标线条交叉、箭头没对齐线端且贴边被裁 | 重绘内联 SVG：箭头对齐线段端点，四周留出余量（`debug/baseline/icons/shuffle_compare.png` 有新旧对比） |
 | 27 | 播放列表拖拽看不出在拖哪一行；跨长距离时列表"飞"得控制不了 | ① 滚动条 `ScrollPerItem` → `ScrollPerPixel` + 定帧曲线 6px/帧；② 被拖行抓成半透明虚影跟着鼠标，列表实时让位并显示虚线空位（`ui/widgets/playlist_view.py`、`drag_scroll.py`） |
+| 28 | 重新构建会清空旧版本 `dist\main.dist\data`（构建失败时永久丢数据），并用仓库版 `config.toml` 覆盖用户设置 | 改为「Nuitka 只产 staging（`build_out\`）→ 镜像部署」：`tools/deploy_build.py` 保护 `data\`/`screenshots\`/`config.toml`/`*.log`，部署前备份到 `build_backup\`、部署后校验、失败自动回滚（`tests/test_deploy_build.py`） |
 
 ---
 
@@ -450,11 +451,35 @@ python main.py
 # 安装 Nuitka (首次)
 pip install nuitka
 
-# 构建
+# 增量更新：只替换程序文件，用户数据原样保留
 build.bat
 
-# 输出: dist/main.dist/main.exe
+# 全量重装：先清空旧程序文件再镜像（data/ 与 config.toml 依旧不动）
+build.bat clean
 ```
+
+流程（**不会**先删 `dist`，构建失败也不会破坏现有安装）：
+
+| 步骤 | 命令 | 说明 |
+|------|------|------|
+| 1 | `rmdir build_out\main.dist` | 只清 staging，`dist\main.dist` 完全不碰 |
+| 2 | `python -m nuitka --output-dir=build_out ...` | 产物只落在 `build_out\main.dist` |
+| 3 | `robocopy plugins_available → staging` | 补 `__init__.py`（Nuitka 不把它当数据文件） |
+| 4 | `python tools\deploy_build.py` | 备份用户数据 → 镜像部署 → 校验 → 失败自动回滚 |
+
+`tools/deploy_build.py` 的保护规则（既不覆盖也不删除）：
+
+| 类型 | 内容 |
+|------|------|
+| 目录 | `data\`（播放列表/书签/缩略图/插件数据/日志）、`screenshots\`、`build_backup\` |
+| 文件 | `config.toml`（用户设置）、`*.log`、`*.log.*`、`*.bak` |
+
+* 部署前把上述内容复制到 `build_backup\<时间戳>\`（保留最近 3 份），部署后比对
+  `(大小, mtime)` 确认一个字节都没变；任何异常都自动回滚并返回非 0
+* 参数：`--dry-run`（只演练）、`--clean`（全量重装）、`--keep-backups N`、
+  `--no-backup`、`--staging/--target` 自定义路径；退出码 0 成功 / 1 已回滚 / 2 参数环境问题
+* `main.exe` 正在运行时拒绝部署（文件被锁会装出半成品）
+* 需要彻底干净的 Nuitka 重建时手动删除 `build_out\`（下一次会全量编译）
 
 ### 发布
 
