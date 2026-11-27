@@ -351,14 +351,14 @@ python tools\playlist_drag_check.py     # offscreen 与真实 Windows 平台各�
 | 判据 | 实测 |
 |---|---|
 | 滚动单位 | `ScrollPerPixel`；60 行列表 `bar.max=1502`（像素；改前 47「行」） |
-| 拖拽期间不动数据 | `from=1, gap=11, 落点行=10`，列表顺序与原列表完全一致 |
-| 自动滚动（期间不发鼠标事件） | 贴边 4px：5px/帧（上限 6），内容位移 = 5px，≈300 px/s；20 帧累计 100px |
-| 每帧上限 | 内容位移 ≤ `_MAX_STEP_PX`(6) |
+| 自动滚动（期间不发鼠标事件） | 贴边 4px：5px/帧（上限 6），内容位移 = 5px，≈300 px/s；连续 10 帧全为 5 |
+| 每帧上限 | 内容位移 ≤ `_MAX_STEP_PX`(6)（拖拽中切 `NoSelection`，避免 scrollTo 造成 15/17px 跳变） |
 | 移回中部 | 立即停滚、边缘提示消失 |
-| 松手 | 顺序换位 + `rows_moved(1,4)` |
+| 虚影 | 位图 324×32、内容灰度跨度 160（不是空白块），绘制在光标处（抬高 6px、内缩 3px） |
+| 实时让位 | 拖拽中顺序已变（`from=1` → 落点行 10）；松手 `rows_moved(1,4)` |
 | Esc 取消 | 顺序还原、不发信号 |
 | 过滤时禁用 | `set_drag_enabled(False)` 后不进入拖拽态 |
-| 视觉像素复核 | accent 区间：提示条 y1–22 / 源行 y33–64 / 浮层 y307–326 / 插入线 y350–355 |
+| 视觉像素复核 | accent：提示条 y1–22 / 空位虚线（左侧 54px、底边 541px）/ 虚影顶边 200px |
 | 单测 | `python -m pytest tests -q` → **55 passed** |
 
 速度曲线（`ui/widgets/drag_scroll.py`，边缘带 48px、单帧上限 6px、16ms 一帧，单位=像素）：

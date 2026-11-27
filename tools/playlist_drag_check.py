@@ -80,11 +80,11 @@ def check_reorder(app) -> list:
         problems.append("按下并移动后没有进入拖拽态")
     if (widget._drag_from_row, widget._drag_cur_row) != (1, 4):
         problems.append(f"落点行号不对：{widget._drag_from_row} -> {widget._drag_cur_row}")
-    if widget._drag_gap is None:
-        problems.append("拖拽中没有记录插入缝隙（插入线画不出来）")
-    # 新契约：拖拽期间不动数据，源行留在原处
-    if texts(widget) != before:
-        problems.append("拖拽过程中列表顺序被改动了（应保持不动，松手才换位）")
+    if getattr(widget, "_ghost_pixmap", None) is None or widget._ghost_pixmap.isNull():
+        problems.append("拖拽开始没有抓到虚影位图")
+    # 实时让位：拖拽过程中列表顺序应该已经变了
+    if texts(widget) == before:
+        problems.append("拖拽过程中列表没有实时让位（虚影+空位的核心效果）")
 
     # 拖拽态截图（被拖行高亮 + 顶部提示条）
     OUT_DIR.mkdir(parents=True, exist_ok=True)

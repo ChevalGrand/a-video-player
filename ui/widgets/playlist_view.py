@@ -131,18 +131,18 @@ class _PlaylistItemDelegate(QStyledItemDelegate):
 
 
 class _DraggableListWidget(QListWidget):
-    """播放列表条目控件——"原位 + 插入线"拖拽重排
+    """播放列表条目控件——"虚影 + 实时让位"拖拽重排
 
-    弃用 Qt 的 DnD（NoDragDrop），改为鼠标事件驱动，且**拖拽期间不改列表数据**：
+    弃用 Qt 的 DnD（NoDragDrop），改为鼠标事件驱动，交互参考常见排序列表：
 
-    * 源行留在原处并高亮（accent 淡底 + 上下 2px 边 + 左侧抓手条），鼠标旁再跟一个
-      浮层显示条目名 —— 这样"正在搬哪一条"始终明确；
-    * 目标位置用 3px accent 插入线表示，移动到哪看到哪；
-    * 松手才真正 `takeItem`/`insertItem` 一次，随后 emit `rows_moved(from, to)`；
-    * Esc / 移出列表 = 取消（数据没动过，零成本还原）。
+    * 按住某行拖动时，该行被抓成位图，以**半透明虚影**跟着鼠标（带轻微投影）；
+    * 列表里它的位置变成**虚线空位**，并随鼠标实时换位 —— 其余行立刻让开/让回，
+      所见即所得，松手落点就是最终位置；
+    * 松手提交并 emit `rows_moved(from, to)`；Esc / 移出列表 = 还原成拖拽前顺序；
+    * 顶部提示条显示"移动中 a → b"。
 
-    滚动：滚动条改逐像素模式，`QTimer(16ms)` + 距离平方曲线
-    （`ui.widgets.drag_scroll`），贴边 6px/帧、带内边界 1px/帧，鼠标停住也会持续滚。
+    滚动：滚动条逐像素模式，`QTimer(16ms)` + 距离平方曲线（`ui.widgets.drag_scroll`），
+    贴边 6px/帧、带内边界 1px/帧，鼠标停住也会持续滚。
     """
 
     rows_moved = pyqtSignal(int, int)  # from_row, to_row
@@ -165,10 +165,13 @@ class _DraggableListWidget(QListWidget):
         self._press_row = -1
         self._press_pos = QPoint()
         self._drag_active = False
-        self._drag_from_row = -1       # 拖拽源行（拖动期间固定在原处）
-        self._drag_cur_row = -1        # 按当前缝隙算出的落点行（仅用于提示）
-        self._drag_gap = None          # 当前插入缝隙 0..n
-        self._drag_ghost_text = ""     # 跟随鼠标的浮层文字
+        self._drag_from_row = -1       # 拖拽起点行（实时换位时它跟着鼠标走）
+        self._drag_cur_row = -1        # 当前落点行
+        self._drag_ghost_text = ""     # 被拖条目名（调试用）
+        self._ghost_pixmap = None      # 被拖行的半透明"虚影"
+        self._ghost_offset = QPoint()  # 抓取点相对该行左上角的偏移
+        self._ghost_size = QSize()     # 虚影的逻辑尺寸
+        self._prev_selection_mode = self.selectionMode()  # 拖拽期间临时改 NoSelection
         self._grab_keyboard = False
         self._last_drag_pos = QPoint()
         self._scroll_dir = 0           # -1 向上 / 0 不滚 / 1 向下（供提示条使用）
@@ -226,61 +229,77 @@ class _DraggableListWidget(QListWidget):
         if not self._drag_enabled or self.count() <= 1:
             self._press_row = -1
             return
-        self._drag_active = True
         self._drag_from_row = self._press_row
         self._drag_cur_row = self._press_row
-        self._drag_gap = None
         item = self.item(self._drag_from_row)
         self._drag_ghost_text = item.text() if item is not None else ""
         self._last_drag_pos = self._press_pos
+        # 先抓虚影：此时还没开启拖拽覆盖层，抓到的是"干净的整行"
+        self._capture_ghost(self._press_pos)
+        self._drag_active = True
         self._scroll_dir = 0
         self.setCursor(Qt.CursorShape.ClosedHandCursor)
         self._grab_keyboard = True
         self.grabKeyboard()
-        self._keep_selection(item)
+        # 拖拽期间取消选中：否则每次换位 setCurrentItem 都会让 view 自动 scrollTo，
+        # 边缘滚动时表现为"忽快忽慢地跳一下"
+        self._prev_selection_mode = self.selectionMode()
+        self.clearSelection()
+        self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self._scroll_timer.start()
         self.viewport().update()
 
     def _update_drag(self, pos):
-        """按鼠标位置更新"插入缝隙"：拖拽期间**不动**列表数据，松手才换位"""
-        gap = self._gap_for(pos)
-        if gap is None or gap < 0:
+        """实时换位：被拖行跟着鼠标在两行之间滑动，其余行立刻让位"""
+        new_pos = self._final_row(self._gap_for(pos), self._drag_cur_row)
+        if new_pos >= 0 and new_pos != self._drag_cur_row:
+            item = self.takeItem(self._drag_cur_row)
+            self.insertItem(new_pos, item)
+            self._drag_cur_row = new_pos
+        # 虚影跟着鼠标走，每帧都要重绘
+        self.viewport().update()
+
+    def _capture_ghost(self, pos):
+        """把被拖行抓成一张位图，拖拽期间以半透明"虚影"跟着鼠标"""
+        index = self.model().index(self._drag_from_row, 0)
+        rect = self.visualRect(index) if index.isValid() else QRect()
+        if rect.isEmpty():
+            self._ghost_pixmap = None
+            self._ghost_offset = QPoint()
+            self._ghost_size = QSize()
             return
-        if gap != self._drag_gap:
-            self._drag_gap = gap
-            self._drag_cur_row = self._final_row(gap, self._drag_from_row)
-            self.viewport().update()
+        self._ghost_pixmap = self.viewport().grab(rect)
+        self._ghost_size = rect.size()
+        self._ghost_offset = QPoint(max(0, pos.x() - rect.left()),
+                                    max(0, pos.y() - rect.top()))
 
     def _end_drag(self, pos):
-        """松手：落点变了才真正换位，再通知外层同步模型"""
+        """松手：落点变了才提交，否则还原"""
+        moved = self._drag_cur_row != self._drag_from_row
         inside = self.viewport().rect().contains(pos)
-        gap = self._drag_gap
-        if gap is None or not inside:
+        if moved and inside:
+            self._finish_drag()
+            self.rows_moved.emit(self._drag_from_row, self._drag_cur_row)
+        else:
             self._cancel_drag()
-            return
-        target = self._final_row(gap, self._drag_from_row)
-        if target < 0 or target == self._drag_from_row:
-            self._cancel_drag()
-            return
-        item = self.takeItem(self._drag_from_row)
-        self.insertItem(target, item)
-        self._drag_cur_row = target
-        self._finish_drag()
-        self._keep_selection(item)
-        self.rows_moved.emit(self._drag_from_row, target)
 
     def _cancel_drag(self):
-        """取消拖拽：期间没动过数据，直接收状态即可"""
+        """取消拖拽：把视图还原成拖拽前的顺序（模型未动）"""
+        if self._drag_cur_row != self._drag_from_row and self._drag_cur_row >= 0:
+            item = self.takeItem(self._drag_cur_row)
+            self.insertItem(self._drag_from_row, item)
+            self._drag_cur_row = self._drag_from_row
         self._finish_drag()
         if 0 <= self._drag_from_row < self.count():
             self._keep_selection(self.item(self._drag_from_row))
 
     def _finish_drag(self):
         self._drag_active = False
-        self._drag_gap = None
-        self._drag_ghost_text = ""
+        self._ghost_pixmap = None
+        self._ghost_size = QSize()
         self._scroll_dir = 0
         self._scroll_timer.stop()
+        self.setSelectionMode(self._prev_selection_mode)
         self.setCursor(Qt.CursorShape.ArrowCursor)
         if self._grab_keyboard:
             self.releaseKeyboard()
@@ -340,7 +359,7 @@ class _DraggableListWidget(QListWidget):
         if direction != self._scroll_dir:
             self._scroll_dir = direction
             self.viewport().update()
-        # 滚动后按同一鼠标位置重算插入缝隙
+        # 滚动后按同一鼠标位置重算落点
         self._update_drag(self._last_drag_pos)
 
     def _scroll_delta(self, y: int) -> int:
@@ -351,88 +370,57 @@ class _DraggableListWidget(QListWidget):
     # ---------- 拖拽视觉 ----------
 
     def paintEvent(self, event):
-        """先画列表，再覆盖拖拽提示（源行高亮 / 插入线 / 跟随浮层 / 边缘滚动 / 顶部提示）"""
+        """先画列表，再覆盖拖拽效果（半透明虚影 / 落点空位 / 边缘滚动 / 顶部提示）"""
         super().paintEvent(event)
         if not self._drag_active:
             return
         painter = QPainter(self.viewport())
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        self._paint_dragged_row(painter)
-        self._paint_drop_line(painter)
+        self._paint_placeholder(painter)
         self._paint_scroll_hint(painter)
         self._paint_ghost(painter)
         self._paint_drag_hint(painter)
         painter.end()
 
-    def _paint_dragged_row(self, painter):
-        """源行一直留在原地：accent 淡底 + 上下 2px 边，明确"正在搬这一行" """
-        if self._drag_from_row < 0:
+    def _paint_placeholder(self, painter):
+        """落点那一格画成半透明空位（虚线框）——其余行已经实时让位了"""
+        if self._drag_cur_row < 0:
             return
-        index = self.model().index(self._drag_from_row, 0)
+        index = self.model().index(self._drag_cur_row, 0)
         if not index.isValid():
             return
         rect = self.visualRect(index)
         if rect.isEmpty():
             return
+        base = QColor(self.palette().base().color())
+        base.setAlpha(215)
+        painter.fillRect(rect, base)          # 盖掉文字，读作"这一格是空的"
         tint = QColor(_DRAG_ACCENT)
-        tint.setAlpha(52)
+        tint.setAlpha(30)
         painter.fillRect(rect, tint)
-        painter.setPen(QPen(_DRAG_ACCENT, 2))
-        painter.drawLine(rect.left() + 1, rect.top() + 1,
-                         rect.right() - 1, rect.top() + 1)
-        painter.drawLine(rect.left() + 1, rect.bottom() - 1,
-                         rect.right() - 1, rect.bottom() - 1)
-        # 左侧"抓手"竖条，进一步强调这一行是拖拽源
-        painter.fillRect(QRect(rect.left(), rect.top(), 4, rect.height()), _DRAG_ACCENT)
-
-    def _drop_line_y(self) -> int:
-        """插入缝隙对应的纵坐标（-1 表示不画）"""
-        gap = self._drag_gap
-        n = self.count()
-        if gap is None or n <= 0:
-            return -1
-        if gap >= n:
-            last = self.visualRect(self.model().index(n - 1, 0))
-            return last.bottom() + 1
-        rect = self.visualRect(self.model().index(gap, 0))
-        return rect.top()
-
-    def _paint_drop_line(self, painter):
-        """插入位置：3px accent 实线 + 两端圆点，明确"会插到这里" """
-        y = self._drop_line_y()
-        if y < 0:
-            return
-        width = self.viewport().width()
-        y = max(2, min(self.viewport().height() - 3, y))
-        painter.fillRect(QRect(0, y - 1, width, 3), _DRAG_ACCENT)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(_DRAG_ACCENT)
-        painter.drawEllipse(QPoint(3, y), 3, 3)
-        painter.drawEllipse(QPoint(width - 4, y), 3, 3)
+        painter.setPen(QPen(_DRAG_ACCENT, 2, Qt.PenStyle.DashLine))
+        painter.drawRect(rect.adjusted(1, 1, -2, -2))
 
     def _paint_ghost(self, painter):
-        """跟随鼠标的浮层，显示正在搬的条目名，进一步解决"看不出在搬哪条" """
-        text = self._drag_ghost_text
-        if not text:
+        """跟随鼠标的半透明虚影：就是被拎起来的那一行本身
+
+        相对抓取点再抬高一点、并内缩 3px，让下面的虚线空位露出来一角 ——
+        这样"手上拎着一条 / 列表里空出一格"两个信息同时可见。
+        """
+        if self._ghost_pixmap is None or self._ghost_size.isEmpty():
             return
-        metrics = painter.fontMetrics()
-        max_width = max(80, self.viewport().width() - 24)
-        elided = metrics.elidedText(text, Qt.TextElideMode.ElideRight, max_width - 18)
-        width = min(max_width, metrics.horizontalAdvance(elided) + 18)
-        height = 20
-        x = min(max(2, self._last_drag_pos.x() + 14),
-                self.viewport().width() - width - 2)
-        y = self._last_drag_pos.y() - height - 10
-        if y < 2:
-            y = self._last_drag_pos.y() + 14
-        rect = QRect(int(x), int(y), int(width), height)
-        chip = QColor(_DRAG_ACCENT)
-        chip.setAlpha(235)
+        pos = self._last_drag_pos - self._ghost_offset + QPoint(3, -6)
+        ghost_rect = QRect(pos, self._ghost_size).adjusted(3, 2, -3, -2)
+        # 轻微投影，让虚影"浮"在列表之上
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(chip)
-        painter.drawRoundedRect(rect, 4, 4)
-        painter.setPen(QPen(QColor("#ffffff")))
-        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, elided)
+        painter.setBrush(QColor(0, 0, 0, 80))
+        painter.drawRoundedRect(ghost_rect.adjusted(4, 5, 4, 5), 5, 5)
+        painter.setOpacity(0.88)
+        painter.drawPixmap(ghost_rect, self._ghost_pixmap)
+        painter.setOpacity(1.0)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QPen(_DRAG_ACCENT, 1))
+        painter.drawRect(ghost_rect.adjusted(0, 0, -1, -1))
 
     def _paint_scroll_hint(self, painter):
         """正在自动滚动时，贴边 12px 画一条 accent 渐隐条"""
