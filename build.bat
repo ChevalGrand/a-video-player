@@ -19,11 +19,11 @@ set "CLEAN_FLAG="
 if /I "%~1"=="clean" set "CLEAN_FLAG=--clean"
 if /I "%~1"=="--clean" set "CLEAN_FLAG=--clean"
 
-echo [1/5] Preparing staging folder (dist is NOT touched)...
+echo [1/6] Preparing staging folder (dist is NOT touched)...
 if exist "build_out\main.dist" rmdir /s /q "build_out\main.dist"
 if not exist "build_out" mkdir "build_out"
 
-echo [2/5] Building with Nuitka (standalone)...
+echo [2/6] Building with Nuitka (standalone)...
 set "ICON_FLAG="
 if exist "resources\app.ico" set "ICON_FLAG=--windows-icon-from-ico=resources\app.ico"
 
@@ -34,21 +34,31 @@ python -m nuitka ^
     %ICON_FLAG% ^
     --include-package=plugins_available ^
     --include-package-data=plugins_available ^
+    --include-module=core.player.mpv_player ^
+    --include-module=core.player.playback_state ^
     --include-data-file=config.toml=config.toml ^
     --include-data-file=libs\mpv\libmpv-2.dll=libmpv-2.dll ^
     --output-dir=build_out ^
     main.py
 if errorlevel 1 goto :build_failed
 
-echo [3/5] Copying plugin __init__.py files into staging...
+echo [3/6] Copying plugin __init__.py files into staging...
 robocopy "plugins_available" "build_out\main.dist\plugins_available" "__init__.py" /s /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 echo [WARNING] robocopy had errors while copying plugin files.
 
-echo [4/5] Deploying to dist\main.dist (user data preserved)...
+echo [4/6] Smoke test: can the built exe start?
+pushd "build_out\main.dist"
+start /wait "" "main.exe" --selftest
+set "SMOKE_EXIT=%ERRORLEVEL%"
+popd
+if not "%SMOKE_EXIT%"=="0" goto :smoke_failed
+echo   ok - all modules import
+
+echo [5/6] Deploying to dist\main.dist (user data preserved)...
 python tools\deploy_build.py %CLEAN_FLAG%
 if errorlevel 1 goto :deploy_failed
 
-echo [5/5] Done.
+echo [6/6] Done.
 echo.
 echo Output folder : dist\main.dist\
 echo User data     : data\ screenshots\ config.toml *.log  (never overwritten)
@@ -63,6 +73,16 @@ exit /b 0
 echo.
 echo [FAIL] Nuitka build failed.
 echo        dist\main.dist was NOT touched - existing data and settings are safe.
+echo.
+pause
+exit /b 1
+
+:smoke_failed
+echo.
+echo [FAIL] The built exe cannot start (selftest import failed).
+echo        dist\main.dist was NOT touched - your install and data are safe.
+echo        Fix: a module is imported dynamically / lazily but Nuitka cannot see it.
+echo        Add it to the --include-module list in build.bat and in main.py SELFTEST_MODULES.
 echo.
 pause
 exit /b 1

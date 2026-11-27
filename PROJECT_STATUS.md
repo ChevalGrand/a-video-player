@@ -391,7 +391,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (28项)
+## 六、已修复问题 (29项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -422,6 +422,7 @@ video_player_pro/
 | 26 | 随机播放图标线条交叉、箭头没对齐线端且贴边被裁 | 重绘内联 SVG：箭头对齐线段端点，四周留出余量（`debug/baseline/icons/shuffle_compare.png` 有新旧对比） |
 | 27 | 播放列表拖拽看不出在拖哪一行；跨长距离时列表"飞"得控制不了 | ① 滚动条 `ScrollPerItem` → `ScrollPerPixel` + 定帧曲线 6px/帧；② 被拖行抓成半透明虚影跟着鼠标，列表实时让位并显示虚线空位（`ui/widgets/playlist_view.py`、`drag_scroll.py`） |
 | 28 | 重新构建会清空旧版本 `dist\main.dist\data`（构建失败时永久丢数据），并用仓库版 `config.toml` 覆盖用户设置 | 改为「Nuitka 只产 staging（`build_out\`）→ 镜像部署」：`tools/deploy_build.py` 保护 `data\`/`screenshots\`/`config.toml`/`*.log`，部署前备份到 `build_backup\`、部署后校验、失败自动回滚（`tests/test_deploy_build.py`） |
+| 29 | 打包出的 `main.exe` 双击闪退（无窗口、任务管理器无进程、`player.log` 无新记录） | Nuitka 静态分析看不到 `core/player/__init__.py` 的 PEP 562 延迟导入 → `ModuleNotFoundError: core.player.mpv_player`；`build.bat` 加 `--include-module` + 新增 `main.exe --selftest` 导入自检门禁（失败即中止，`dist` 不动） |
 
 ---
 
@@ -465,7 +466,14 @@ build.bat clean
 | 1 | `rmdir build_out\main.dist` | 只清 staging，`dist\main.dist` 完全不碰 |
 | 2 | `python -m nuitka --output-dir=build_out ...` | 产物只落在 `build_out\main.dist` |
 | 3 | `robocopy plugins_available → staging` | 补 `__init__.py`（Nuitka 不把它当数据文件） |
-| 4 | `python tools\deploy_build.py` | 备份用户数据 → 镜像部署 → 校验 → 失败自动回滚 |
+| 4 | `start /wait main.exe --selftest` | **门禁**：导入全部模块，失败就中止，`dist` 不动 |
+| 5 | `python tools\deploy_build.py` | 备份用户数据 → 镜像部署 → 校验 → 失败自动回滚 |
+
+> **延迟导入的坑**：`core/player/__init__.py` 用 PEP 562 `__getattr__` 延迟导入
+> `MPVPlayer`，Nuitka 静态分析看不见，必须由 `--include-module=core.player.mpv_player`
+> （及 `playback_state`）显式声明，否则 exe 双击直接闪退、任务管理器里也看不到进程。
+> 同类新增模块要同步加进 `build.bat` 的 `--include-module` 与 `main.py` 的
+> `SELFTEST_MODULES`，第 4 步会拦住漏声明的构建。
 
 `tools/deploy_build.py` 的保护规则（既不覆盖也不删除）：
 

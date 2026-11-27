@@ -3,6 +3,10 @@
 导入约定：``from core.player import MPVPlayer, PlaybackState`` 保持可用，
 但改用 PEP 562 延迟导入——这样 ``import core.player.osd_geometry`` 这类纯计算
 模块不会连带加载 PyQt6 与 libmpv（单元测试、脚本工具都受益）。
+
+打包约定：Nuitka 静态分析看不到这种延迟导入，``build.bat`` 里用
+``--include-module=core.player.mpv_player`` / ``playback_state`` 显式声明；
+新增延迟导入时要同步加进去（``main.exe --selftest`` 会检测出漏声明的模块）。
 """
 
 from typing import TYPE_CHECKING

@@ -18,7 +18,36 @@ from ui.main_window import MainWindow
 from core.config import get_config
 from core.logger import init_logging, shutdown_logging
 
+#: 打包自检要能导入的模块。延迟导入（PEP 562 ``__getattr__``）/ 动态导入 Nuitka
+#: 静态分析看不见，必须由 build.bat 的 ``--include-module`` 显式声明；漏了会导致
+#: 双击 exe 直接闪退（无窗口、任务管理器也看不到进程）。
+SELFTEST_MODULES = (
+    "core.config",
+    "core.logger",
+    "core.player.mpv_player",
+    "core.player.playback_state",
+    "eventbus.event_bus",
+    "plugins.plugin_manager",
+    "ui.main_window",
+)
 
+
+def selftest() -> int:
+    """打包自检：只做导入、不建窗口，供 build.bat 确认 exe 能启动"""
+    from importlib import import_module
+
+    failed = []
+    for name in SELFTEST_MODULES:
+        try:
+            import_module(name)
+        except Exception as exc:  # noqa: BLE001 - 自检要把所有失败都列出来
+            failed.append(f"{name}: {exc!r}")
+    for line in failed:
+        print(f"[selftest] FAIL {line}", file=sys.stderr)
+    if failed:
+        return 1
+    print(f"[selftest] OK ({len(SELFTEST_MODULES)} modules)")
+    return 0
 def main():
     """主函数"""
     # 设置工作目录
@@ -64,4 +93,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if "--selftest" in sys.argv[1:]:
+        raise SystemExit(selftest())
     main()
