@@ -140,7 +140,7 @@ python main.py
 | 右下角 OSD 被裁 | 21/21 场景 | **0/21** |
 | 控制栏 emoji 按钮 / 图标按钮 | 8 / 0 | **0 / 8** |
 | UI 控件文本 emoji 残留 | 4 处 | **0** |
-| 单元测试 | 0 | **49 passed**（`tests/`） |
+| 单元测试 | 0 | **55 passed**（`tests/`） |
 
 ### Phase 7: 设置页布局修复（阶段 A）✅
 
@@ -249,6 +249,35 @@ python main.py
 | 未加载插件的启用按钮 | 可用；点击后先加载再启用，落盘 `true` |
 | 连点启用→禁用 | 两次都作用在同一个插件（选中不再跳回第 0 行） |
 | 单测 | 49 passed（新增 `tests/test_plugin_enable_policy.py` 5 条 + `save()` 返回值 2 条） |
+
+### Phase 12: 播放列表拖拽交互（方案 A）✅
+
+原实现是"实时滑动重排"（弃用 Qt DnD），但拖拽时行与行长得一样、除了顺序没有任何标记，
+看不出在拖什么；`_auto_scroll()` 又挂在每个 mouseMove 上、每次 `pageStep//8`，
+速度 = 步进 × 鼠标事件频率（既快又抖），鼠标停在边缘不动还完全不滚。
+
+| 改动 | 说明 |
+|------|------|
+| 视觉-被拖行 | accent 蓝（`#0078d4`）12% 底 + 上下 2px 边，刻意区别于"正在播放"的青色竖条 |
+| 视觉-提示条 | 视口顶部 22px：`移动中 12 → 34 · Esc 取消` |
+| 视觉-滚动中 | 贴边 12px accent 渐隐条，提示"正在自动滚动" |
+| 滚动 | `QTimer(16ms)` + 距离平方曲线（`ui/widgets/drag_scroll.py`）：贴边 12px/帧（≈750px/s），到边缘带内边界只剩 1px/帧 |
+| 边缘带 | 24px → 48px（更早进入减速滚动） |
+| 状态清理 | 拖拽结束/取消停表；搜索过滤 `set_drag_enabled(False)` 一并停表 |
+
+验收（`tools/playlist_drag_check.py`，offscreen 与真实 Windows 平台各跑一遍）：
+
+| 判据 | 结果 |
+|------|------|
+| 实时重排 + 松手信号 | 拖 2→5：`rows_moved(1,4)`，`item 01` 落到第 5 行 |
+| Esc 取消 | 顺序还原、不发信号、退出拖拽态 |
+| 边缘滚动（期间不发鼠标事件） | 30 帧持续滚动，单帧 ≤ 12px、方向正确，回到中部立即停 |
+| 视觉像素复核 | accent 出现在提示条(y1–22)、被拖行(y129–160)、底部滚动带(y385–416) |
+| 过滤时禁用 | 不进入拖拽态、顺序不变 |
+| 单测 | 55 passed（新增 `tests/test_playlist_drag.py` 6 条纯函数） |
+
+可调常量：`_EDGE_PX`（边缘带）/ `_MAX_STEP_PX`（单帧上限）/ `_SCROLL_TICK_MS`（帧间隔）/ `_DRAG_ACCENT`（高亮色）。
+
 ### 内置插件 (6个)
 
 | 插件 | 功能 | OSD |
@@ -309,7 +338,8 @@ video_player_pro/
 │   │   ├── progress_slider.py  # 进度条
 │   │   ├── osd_preview.py      # OSD 模拟预览（设置页自绘，复用 osd_geometry）
 │   │   ├── anchor_grid.py      # 3×3 锚点九宫格（阶段 D）
-│   │   └── no_wheel.py         # 滚轮守卫（滚动页面时别误改控件值）
+│   │   ├── no_wheel.py         # 滚轮守卫（滚动页面时别误改控件值）
+│   │   └── drag_scroll.py      # 拖拽边缘滚动曲线（纯函数）
 │   ├── dialogs/
 │   │   ├── settings_dialog.py  # 设置 (4+1标签页)
 │   │   ├── media_info_dialog.py
@@ -322,7 +352,7 @@ video_player_pro/
 │       └── icons.py            # 内联 SVG 图标（主题着色 + LRU 缓存）
 │
 ├── plugins_available/          # 6 个内置插件
-├── tools/                      # 基线与布局工具（ui_baseline / baseline_compare / settings_layout_check / osd_style_event_check / BASELINE.md）
+├── tools/                      # 基线与交互检查（ui_baseline / baseline_compare / settings_layout_check / osd_style_event_check / playlist_drag_check / BASELINE.md）
 ├── tests/                      # pytest 单测（OSD 几何 / 图标 / UI emoji 闸门 / 配置 / 插件启用策略）
 ├── libs/mpv/libmpv-2.dll       # MPV 动态库
 ├── resources/app.ico           # 应用图标 (可选)
@@ -354,7 +384,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (26项)
+## 六、已修复问题 (27项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -383,6 +413,7 @@ video_player_pro/
 | 24 | 设置页滚动时鼠标滑过下拉框/数值框会顺手改值 | `ui/widgets/no_wheel.py` 滚轮守卫：普通滚轮一律转给滚动区（页面照常滚），`Ctrl+滚轮` 才改值；守卫覆盖全部子控件（含内部编辑框） |
 | 25 | 插件启用/禁用状态丢失；刷新列表后选中跳回第一个，连点会作用到别的插件 | 默认启用（opt-out，`plugins/enable_policy.py`）+ 启用按钮不再要求已加载 + 刷新保持选中 + 保存失败弹窗 |
 | 26 | 随机播放图标线条交叉、箭头没对齐线端且贴边被裁 | 重绘内联 SVG：箭头对齐线段端点，四周留出余量（`debug/baseline/icons/shuffle_compare.png` 有新旧对比） |
+| 27 | 播放列表拖拽看不出在拖哪一行；跨长距离时列表"飞"得控制不了 | 被拖行 accent 高亮 + 顶部「移动中 a → b」提示 + 贴边渐显条；滚动改定帧 + 距离平方曲线（`ui/widgets/drag_scroll.py`） |
 
 ---
 
@@ -479,5 +510,5 @@ build.bat
 | `tools/BASELINE.md` | UI/OSD 基线手册：采集与对比命令、测量口径、P0–P4 实测数据 |
 | `tools/settings_layout_check.py` | 设置对话框布局验收：双尺寸断言控件不被压扁 + 滚动条生效 + 逐页截图 |
 | `tools/osd_style_event_check.py` | OSD 实时刷新验收：渲染层 `update_style`/`repaint_all` + 三个插件订阅 `OSD_STYLE_CHANGED` 并即时重画 |
-| `tests/` | pytest 单测（`python -m pytest tests -q` → 49 passed） |
+| `tests/` | pytest 单测（`python -m pytest tests -q` → 55 passed） |
 | `PROJECT_STATUS.md` | 本文档 — 项目状态 + 架构 + 版本历史 |

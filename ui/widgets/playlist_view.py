@@ -2,8 +2,8 @@
 
 import os
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal, QPoint, QRect
-from PyQt6.QtGui import QAction, QColor, QPen, QPalette
+from PyQt6.QtCore import QSize, Qt, pyqtSignal, QPoint, QRect, QTimer
+from PyQt6.QtGui import QAction, QColor, QLinearGradient, QPainter, QPen, QPalette
 from PyQt6.QtWidgets import (
     QApplication, QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
     QPushButton, QLabel, QFileDialog, QAbstractItemView, QMenu, QLineEdit,
@@ -14,12 +14,16 @@ from core.config import get_config
 from core.playlist import get_playlist_manager
 from ui.styles.icons import make_icon
 from ui.styles.theme import Theme, get_palette
+from ui.widgets import drag_scroll
 
 # 自定义数据角色：当前播放行标记
 _CURRENT_ROLE = Qt.ItemDataRole.UserRole + 1
 # 自定义数据角色：组名
 _GROUP_ROLE = Qt.ItemDataRole.UserRole + 2
 _ACCENT_HEX = "#00e5ff"
+
+# 拖拽高亮用主题 accent 蓝，刻意区别于"正在播放"的青色竖条
+_DRAG_ACCENT = QColor("#0078d4")
 
 # 组色板：精选高饱和、彼此区分度高的颜色（刻意避开当前播放高亮的青色系），
 # 按组名散列取色，保证每个组都能分到一条清晰可见的颜色
@@ -129,15 +133,20 @@ class _PlaylistItemDelegate(QStyledItemDelegate):
 class _DraggableListWidget(QListWidget):
     """播放列表条目控件——实时滑动重排拖拽
 
-    完全弃用 Qt 的 DnD（NoDragDrop），改为鼠标事件驱动：
-    拖拽时被拖行在列表内实时滑动到目标缝隙，其余行随之错开，
-    所见即所得，落点即最终位置，松开立即生效（Esc/移出列表取消）。
-    拖拽期间仅做视图视觉重排，模型在 rows_moved 信号后由 PlaylistView 同步。
+    完全弃用 Qt 的 DnD（NoDragDrop），改为鼠标事件驱动：拖拽时被拖行实时滑到目标缝隙，
+    松开即生效（Esc / 移出列表取消）。拖拽期间只做视图重排，模型在 rows_moved 后同步。
+
+    视觉：被拖行 accent 淡底 + 上下 2px 边；顶部提示条显示"移动中 a → b"；
+    贴边滚动时边缘出现 accent 渐隐条。
+    滚动：QTimer 定帧 + 距离平方曲线（`ui.widgets.drag_scroll`），与鼠标事件频率无关。
     """
 
     rows_moved = pyqtSignal(int, int)  # from_row, to_row
 
-    _EDGE_PX = 24                      # 边缘自动滚动触发距离
+    _EDGE_PX = 48                      # 边缘自动滚动触发距离
+    _MAX_STEP_PX = 12                  # 单帧最大滚动像素（≈750 px/s @16ms）
+    _SCROLL_TICK_MS = 16               # 自动滚动刷新间隔（≈60 帧）
+    _HINT_HEIGHT = 22                  # 顶部拖拽提示条高度
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -152,6 +161,13 @@ class _DraggableListWidget(QListWidget):
         self._drag_from_row = -1
         self._drag_cur_row = -1
         self._grab_keyboard = False
+        self._last_drag_pos = QPoint()
+        self._scroll_dir = 0           # -1 向上 / 0 不滚 / 1 向下（供提示条使用）
+
+        # 边缘自动滚动：定帧驱动（旧实现挂在 mouseMove 上，速度随鼠标事件频率乱跳）
+        self._scroll_timer = QTimer(self)
+        self._scroll_timer.setInterval(self._SCROLL_TICK_MS)
+        self._scroll_timer.timeout.connect(self._on_autoscroll_tick)
 
     def set_drag_enabled(self, enabled: bool):
         """搜索过滤时禁用内部拖拽重排"""
@@ -163,6 +179,7 @@ class _DraggableListWidget(QListWidget):
 
     def mousePressEvent(self, event):
         self._press_pos = event.position().toPoint()
+        self._last_drag_pos = self._press_pos
         self._press_row = self.indexAt(self._press_pos).row()
         self._drag_active = False
         super().mousePressEvent(event)  # 保留单击选中
@@ -176,6 +193,7 @@ class _DraggableListWidget(QListWidget):
                 else:
                     super().mouseMoveEvent(event)
                     return
+            self._last_drag_pos = pos
             self._update_drag(pos)
             return
         super().mouseMoveEvent(event)
@@ -202,14 +220,17 @@ class _DraggableListWidget(QListWidget):
         self._drag_active = True
         self._drag_from_row = self._press_row
         self._drag_cur_row = self._press_row
+        self._last_drag_pos = self._press_pos
+        self._scroll_dir = 0
         self.setCursor(Qt.CursorShape.ClosedHandCursor)
         self._grab_keyboard = True
         self.grabKeyboard()
         self._keep_selection(self.item(self._drag_cur_row))
+        self._scroll_timer.start()
         self.viewport().update()
 
     def _update_drag(self, pos):
-        self._auto_scroll(pos)
+        """按当前鼠标位置把被拖行移到对应缝隙（滚动由定时器单独负责）"""
         new_pos = self._final_row(self._gap_for(pos), self._drag_cur_row)
         if new_pos >= 0 and new_pos != self._drag_cur_row:
             item = self.takeItem(self._drag_cur_row)
@@ -239,6 +260,8 @@ class _DraggableListWidget(QListWidget):
 
     def _finish_drag(self):
         self._drag_active = False
+        self._scroll_dir = 0
+        self._scroll_timer.stop()
         self.setCursor(Qt.CursorShape.ArrowCursor)
         if self._grab_keyboard:
             self.releaseKeyboard()
@@ -278,14 +301,103 @@ class _DraggableListWidget(QListWidget):
 
     # ---------- 边缘自动滚动 ----------
 
-    def _auto_scroll(self, pos):
+    # ---------- 边缘自动滚动 ----------
+
+    def _on_autoscroll_tick(self):
+        """定帧驱动边缘滚动：与鼠标事件频率无关，鼠标停住也会持续滚"""
+        if not self._drag_active:
+            self._scroll_timer.stop()
+            return
+        delta = self._scroll_delta(self._last_drag_pos.y())
+        if delta == 0:
+            if self._scroll_dir != 0:
+                self._scroll_dir = 0
+                self.viewport().update()
+            return
         bar = self.verticalScrollBar()
-        h = self.viewport().height()
-        step = max(1, bar.pageStep() // 8)
-        if pos.y() < self._EDGE_PX:
-            bar.setValue(bar.value() - step)
-        elif pos.y() > h - self._EDGE_PX:
-            bar.setValue(bar.value() + step)
+        before = bar.value()
+        bar.setValue(before + delta)
+        if bar.value() == before:
+            return
+        direction = 1 if delta > 0 else -1
+        if direction != self._scroll_dir:
+            self._scroll_dir = direction
+            self.viewport().update()
+        # 滚动后按同一鼠标位置重算落点，保持"所见即所得"
+        self._update_drag(self._last_drag_pos)
+
+    def _scroll_delta(self, y: int) -> int:
+        """当前光标位置对应的单帧滚动量（正=向下，负=向上，0=不滚）"""
+        return drag_scroll.scroll_delta(
+            y, self.viewport().height(), self._EDGE_PX, self._MAX_STEP_PX)
+
+    # ---------- 拖拽视觉 ----------
+
+    def paintEvent(self, event):
+        """先画列表，再覆盖拖拽提示（被拖行高亮 / 边缘滚动提示 / 顶部提示条）"""
+        super().paintEvent(event)
+        if not self._drag_active:
+            return
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        self._paint_dragged_row(painter)
+        self._paint_scroll_hint(painter)
+        self._paint_drag_hint(painter)
+        painter.end()
+
+    def _paint_dragged_row(self, painter):
+        """被拖行：accent 淡底 + 上下 2px accent 边，做出"被拎起来"的感觉"""
+        if self._drag_cur_row < 0:
+            return
+        index = self.model().index(self._drag_cur_row, 0)
+        if not index.isValid():
+            return
+        rect = self.visualRect(index)
+        if rect.isEmpty():
+            return
+        tint = QColor(_DRAG_ACCENT)
+        tint.setAlpha(34)
+        painter.fillRect(rect, tint)
+        painter.setPen(QPen(_DRAG_ACCENT, 2))
+        painter.drawLine(rect.left() + 1, rect.top() + 1,
+                         rect.right() - 1, rect.top() + 1)
+        painter.drawLine(rect.left() + 1, rect.bottom() - 1,
+                         rect.right() - 1, rect.bottom() - 1)
+
+    def _paint_scroll_hint(self, painter):
+        """正在自动滚动时，贴边 12px 画一条 accent 渐隐条"""
+        if self._scroll_dir == 0:
+            return
+        width = self.viewport().width()
+        height = self.viewport().height()
+        band = 12
+        solid = QColor(_DRAG_ACCENT)
+        solid.setAlpha(110)
+        clear = QColor(_DRAG_ACCENT)
+        clear.setAlpha(0)
+        if self._scroll_dir < 0:
+            rect = QRect(0, 0, width, band)
+            gradient = QLinearGradient(0, 0, 0, band)
+            gradient.setColorAt(0.0, solid)
+            gradient.setColorAt(1.0, clear)
+        else:
+            rect = QRect(0, height - band, width, band)
+            gradient = QLinearGradient(0, height - band, 0, height)
+            gradient.setColorAt(0.0, clear)
+            gradient.setColorAt(1.0, solid)
+        painter.fillRect(rect, gradient)
+
+    def _paint_drag_hint(self, painter):
+        """顶部提示条：移动中 12 → 34 · Esc 取消"""
+        rect = QRect(0, 0, self.viewport().width(), self._HINT_HEIGHT)
+        painter.fillRect(rect, QColor(0, 0, 0, 170))
+        painter.fillRect(QRect(0, 0, 3, self._HINT_HEIGHT), _DRAG_ACCENT)
+        painter.setPen(QPen(QColor("#ffffff")))
+        text = (f"移动中 {self._drag_from_row + 1} → {self._drag_cur_row + 1}"
+                "　·　Esc 取消")
+        painter.drawText(rect.adjusted(10, 0, -8, 0),
+                         Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
+                         text)
 
 
 class PlaylistView(QWidget):

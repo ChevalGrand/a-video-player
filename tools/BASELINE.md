@@ -338,3 +338,30 @@ python tools\settings_layout_check.py         # 新增「保存」检查：临�
 | 写盘失败 | `save()` 返回 `False` → 弹窗提示（`test_save_returns_false_when_unwritable` 覆盖） |
 
 单测：`python -m pytest tests -q` → **49 passed**（新增 `tests/test_plugin_enable_policy.py` 5 条）。
+
+## 播放列表拖拽交互（方案 A）实测
+
+```powershell
+python tools\playlist_drag_check.py     # offscreen 与真实 Windows 平台各跑一遍都 PASS
+```
+
+| 判据 | 实测 |
+|---|---|
+| 实时重排 | 拖第 2 行到第 5 行：拖拽中 `_drag_cur_row` 实时跟随，松手 `rows_moved(1, 4)`，`item 01` 落到第 5 行 |
+| Esc 取消 | 顺序还原、不发信号、退出拖拽态 |
+| 边缘滚动（期间**不发**鼠标事件） | 30 帧持续滚动，单帧 ≤ `_MAX_STEP_PX`(12)，贴边 4px 时首帧 = 10px，方向正确 |
+| 移回中部 | 立即停止滚动，边缘提示消失 |
+| 过滤时禁用 | `set_drag_enabled(False)` 后不进入拖拽态、顺序不变 |
+| 视觉像素复核 | `drag_active.png`：accent 出现在提示条 y1–22 与被拖行 y129–160；`drag_autoscroll.png` 另有底部滚动带 y385–416 |
+| 单测 | `python -m pytest tests -q` → **55 passed**（`tests/test_playlist_drag.py` 6 条纯函数） |
+
+速度曲线（`ui/widgets/drag_scroll.py`，边缘带 48px、单帧上限 12px、16ms 一帧）：
+
+| 距边缘 | 单帧 | 折算 |
+|---|---|---|
+| 0px（贴边） | 12px | ≈750 px/s |
+| 24px（带中） | 3px | ≈190 px/s |
+| 44px（带内边界） | 1px | ≈60 px/s |
+
+对比旧实现：每来一个 mouseMove 事件就滚 `pageStep//8`，速度 = 步进 × 事件频率（60–125Hz），
+且鼠标停在边缘不动时完全不滚。
