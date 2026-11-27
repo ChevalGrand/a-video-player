@@ -56,8 +56,8 @@ ICONS: dict[str, str] = {
     # —— 播放模式（描边） ——
     "shuffle": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"'
                ' stroke="{c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
-               '<path d="M4 7h3.2l9.6 10H20"/><path d="M4 17h3.2l9.6-10H20"/>'
-               '<path d="M17.4 4.2 20 7l-2.6 2.8M17.4 17.2 20 20l-2.6 2.8"/></svg>',
+               '<path d="M4 8h3.6l8.8 8H20"/><path d="M4 16h3.6l8.8-8H20"/>'
+               '<path d="M17 5l3 3-3 3"/><path d="M17 13l3 3-3 3"/></svg>',
     "repeat_all": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"'
                   ' stroke="{c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
                   '<path d="M6 7h9.5a3 3 0 0 1 3 3v1"/><path d="M18 17H8.5a3 3 0 0 1-3-3v-1"/>'

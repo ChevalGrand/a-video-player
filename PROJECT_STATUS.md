@@ -235,7 +235,7 @@ python main.py
 
 | 问题 | 根因 | 处理 |
 |------|------|------|
-| 滚动设置页时，鼠标滑过下拉框/数值框会把值改掉 | `QComboBox`/`QAbstractSpinBox`/`QSlider` 自带 `wheelEvent`，吃到滚轮就改值，外层 `QScrollArea` 也收不到 | `ui/widgets/no_wheel.py`：`WheelGuard` 事件过滤器。控件**无焦点**时吞掉原事件并转发给滚动区 viewport（页面照常滚）；**有焦点**时放行 |
+| 滚动设置页时，鼠标滑过下拉框/数值框会把值改掉 | `QComboBox`/`QAbstractSpinBox`/`QSlider` 自带 `wheelEvent`，吃到滚轮就改值；且真实事件目标常是控件**内部的 QLineEdit**（QSpinBox / 可编辑 combo），只守本体会漏 | `ui/widgets/no_wheel.py`：守卫装到滚动区**全部子控件**，按"祖先里有敏感控件"判断；普通滚轮一律转给滚动区 viewport（页面照常滚），`Ctrl+滚轮` 才改值 |
 | 插件启用/禁用状态下次启动就丢 | ① `save()` 遇到内存里的 `None` 整份写盘失败（上一轮已修）；② 列表刷新永远选中第 0 行，连点「启用→禁用」会作用到别的插件；③ 未加载插件的「启用」按钮是灰的，点了没反应 | ① 已有兜底；② `_refresh_list()` 按插件名保持选中；③ `_btn_enable` 只依赖 `enabled`，启用时自动先加载；④ `save()` 返回 bool，失败弹窗告知 |
 
 附带的一致性改动：`plugins.enabled` 从 **opt-in** 改为 **opt-out**（`plugins/enable_policy.py`）。
@@ -244,7 +244,7 @@ python main.py
 
 | 验收指标 | 结果 |
 |------|------|
-| 滚轮：字号 spin / 缩放 combo / 字体 combo | 值均**不变**，滚动条从 0 → 60（页面滚了） |
+| 滚轮：select/缩放/字体 combo + 字号 spin（含内部编辑框） | 值均**不变**，滚动条 0 → 60；有焦点也不变；Ctrl+滚轮才改值 |
 | 插件 opt-out | 只把 `system_time` 写 false → 重启加载 6/7，`system_time` 不在其中 |
 | 未加载插件的启用按钮 | 可用；点击后先加载再启用，落盘 `true` |
 | 连点启用→禁用 | 两次都作用在同一个插件（选中不再跳回第 0 行） |
@@ -354,7 +354,7 @@ video_player_pro/
 
 ---
 
-## 六、已修复问题 (25项)
+## 六、已修复问题 (26项)
 
 | # | 问题 | 修复方案 |
 |---|------|----------|
@@ -380,8 +380,9 @@ video_player_pro/
 | 21 | 设置页改完 OSD 样式后已显示的 OSD 不刷新 | `OSD_STYLE_CHANGED` 事件 + 插件订阅 + `update_ass_osd` 带样式参数（阶段 C） |
 | 22 | 改 OSD 设置点保存时报 `NoneType is not TOML serializable`，改动全丢 | `set(key, None)` 改为"恢复默认/删键"，`save()` 兜底剔除 None（`tests/test_config_manager_none.py`） |
 | 23 | 锚点用下拉框选，要展开列表、还容易被滚轮误改 | 3×3 九宫格按钮（`ui/widgets/anchor_grid.py`），文案统一为 左上/上中/…/右下（阶段 D） |
-| 24 | 设置页滚动时鼠标滑过下拉框/数值框会顺手改值 | `ui/widgets/no_wheel.py` 滚轮守卫：无焦点时把滚轮转给滚动区（页面照常滚），有焦点才改值 |
+| 24 | 设置页滚动时鼠标滑过下拉框/数值框会顺手改值 | `ui/widgets/no_wheel.py` 滚轮守卫：普通滚轮一律转给滚动区（页面照常滚），`Ctrl+滚轮` 才改值；守卫覆盖全部子控件（含内部编辑框） |
 | 25 | 插件启用/禁用状态丢失；刷新列表后选中跳回第一个，连点会作用到别的插件 | 默认启用（opt-out，`plugins/enable_policy.py`）+ 启用按钮不再要求已加载 + 刷新保持选中 + 保存失败弹窗 |
+| 26 | 随机播放图标线条交叉、箭头没对齐线端且贴边被裁 | 重绘内联 SVG：箭头对齐线段端点，四周留出余量（`debug/baseline/icons/shuffle_compare.png` 有新旧对比） |
 
 ---
 

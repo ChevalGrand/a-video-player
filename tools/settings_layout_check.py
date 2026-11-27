@@ -385,7 +385,8 @@ def check_settings_save(out_dir: Path) -> list:
     return problems
 
 
-def _send_wheel(widget, delta: int = -120) -> None:
+def _send_wheel(widget, delta: int = -120,
+                modifiers=None) -> None:
     """向控件派发一个滚轮事件（离屏环境同样会走 eventFilter）"""
     from PyQt6.QtCore import QPoint, QPointF, Qt
     from PyQt6.QtGui import QWheelEvent
@@ -393,7 +394,8 @@ def _send_wheel(widget, delta: int = -120) -> None:
     pos = QPointF(widget.width() / 2, widget.height() / 2)
     event = QWheelEvent(
         pos, QPointF(widget.mapToGlobal(pos.toPoint())), QPoint(0, 0), QPoint(0, delta),
-        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier if modifiers is None else modifiers,
         Qt.ScrollPhase.NoScrollPhase, False)
     QApplication.sendEvent(widget, event)
 
@@ -416,23 +418,48 @@ def check_wheel_guard() -> list:
         dialog.close()
         return problems
 
+    spin = dialog._spin_osd_font_size
+    scale = dialog._combo_osd_scale_mode
+    font = dialog._combo_osd_font
+    # 真实滚轮事件的目标是"鼠标下最深的子控件"：QSpinBox 与可编辑 QComboBox
+    # 内部都有一个 QLineEdit，所以必须连它一起测，否则测不出实际问题
     cases = (
-        ("字号 spin", dialog._spin_osd_font_size, lambda w: w.value()),
-        ("缩放 combo", dialog._combo_osd_scale_mode, lambda w: w.currentIndex()),
-        ("字体 combo", dialog._combo_osd_font, lambda w: w.currentIndex()),
+        ("字号 spin", spin, lambda: spin.value()),
+        ("字号 spin 内部编辑框", spin.lineEdit(), lambda: spin.value()),
+        ("缩放 combo", scale, lambda: scale.currentIndex()),
+        ("字体 combo（可编辑）", font, lambda: font.currentIndex()),
+        ("字体 combo 内部编辑框", font.lineEdit(), lambda: font.currentIndex()),
     )
-    for label, widget, getter in cases:
+    for label, target, getter in cases:
         bar = scroll.verticalScrollBar()
         bar.setValue(0)
-        widget.clearFocus()
+        target.clearFocus()
         app.processEvents()
-        before = getter(widget)
-        _send_wheel(widget, -120)
+        before = getter()
+        _send_wheel(target, -120)
         app.processEvents()
-        if getter(widget) != before:
+        if getter() != before:
             problems.append(f"{label}：无焦点时仍被滚轮改值")
         if bar.maximum() > 0 and bar.value() == 0:
             problems.append(f"{label}：滚轮没有转给页面（滚动条未动）")
+
+    # 策略是确定性的：获得焦点后普通滚轮也不该改值
+    spin.setFocus()
+    app.processEvents()
+    before = spin.value()
+    _send_wheel(spin, -120)
+    app.processEvents()
+    if spin.value() != before:
+        problems.append("字号 spin：获得焦点后仍被普通滚轮改值")
+
+    # Ctrl+滚轮 是显式改值通道
+    from PyQt6.QtCore import Qt
+
+    before = spin.value()
+    _send_wheel(spin, -120, Qt.KeyboardModifier.ControlModifier)
+    app.processEvents()
+    if spin.value() == before:
+        problems.append("字号 spin：Ctrl+滚轮没能改值（显式通道失效）")
 
     dialog.close()
     return problems

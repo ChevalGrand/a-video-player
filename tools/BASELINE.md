@@ -316,13 +316,17 @@ python tools\settings_layout_check.py         # 新增「保存」检查：临�
 
 | 判据 | 实测 |
 |---|---|
-| 字号 spin / 缩放 combo / 字体 combo（无焦点） | 值全部**不变** |
+| 字号 spin / 缩放 combo / 字体 combo，**以及它们的内部 QLineEdit** | 值全部**不变**（真实 Windows 平台同样验证） |
 | 同一次滚轮是否滚动了页面 | 垂直滚动条 0 → 60 |
+| 控件获得焦点后 | 普通滚轮**仍然不改值**（策略确定，不看焦点） |
+| `Ctrl + 滚轮` | 字号 16 → 6，改值通道保留 |
 | 守卫是否装上 | 滚动区有 `_wheel_guard` |
 
-实现要点：事件过滤器装在滚动区及其中的 `QComboBox` / `QAbstractSpinBox` / `QSlider` 上；
-控件没有焦点时 `return True`（原控件不吃），并把复制的 `QWheelEvent` 转给滚动区
-**viewport**（实测转给 `QAbstractScrollArea` 本身不会滚动）；控件获得焦点后放行，滚轮照常改值。
+实现要点：事件过滤器装在滚动区**全部子控件**上（真实滚轮事件的目标常是 `QSpinBox` /
+可编辑 `QComboBox` 内部的 `QLineEdit`，只守本体会漏），命中「祖先里有 `QComboBox` /
+`QAbstractSpinBox` / `QSlider`」就 `return True` 吞掉原事件，并把复制的 `QWheelEvent`
+转给滚动区 **viewport**（实测转给 `QAbstractScrollArea` 本身不会滚动）。
+策略是确定性的：**不看焦点**，普通滚轮永远只滚页面；`Ctrl+滚轮` 才放行去改值。
 
 ### 插件启用状态
 
