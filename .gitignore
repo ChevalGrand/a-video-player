@@ -45,12 +45,13 @@ screenshots/
 *.tmp
 config.toml.bak
 
-# VLC/MPV
-*.dll.bak
-
 #data
 data/
 
+# VLC/MPV
+*.dll.bak
+# libmpv 运行时库体积 >100MB，不入库，自行下载（见 README「环境要求」）
+libs/mpv/libmpv-2.dll
 # Nuitka build
 main.build/
 main.dist/

@@ -20,8 +20,9 @@ if /I "%~1"=="clean" set "CLEAN_FLAG=--clean"
 if /I "%~1"=="--clean" set "CLEAN_FLAG=--clean"
 
 echo [1/6] Preparing staging folder (dist is NOT touched)...
-if exist "build_out\main.dist" rmdir /s /q "build_out\main.dist"
+if not exist "libs\mpv\libmpv-2.dll" goto :missing_libmpv
 if not exist "build_out" mkdir "build_out"
+if exist "build_out\main.dist" rmdir /s /q "build_out\main.dist"
 
 echo [2/6] Building with Nuitka (standalone)...
 set "ICON_FLAG="
@@ -83,6 +84,16 @@ echo [FAIL] The built exe cannot start (selftest import failed).
 echo        dist\main.dist was NOT touched - your install and data are safe.
 echo        Fix: a module is imported dynamically / lazily but Nuitka cannot see it.
 echo        Add it to the --include-module list in build.bat and in main.py SELFTEST_MODULES.
+echo.
+pause
+exit /b 1
+
+:missing_libmpv
+echo.
+echo [FAIL] libs\mpv\libmpv-2.dll not found.
+echo        The repo does not ship this 100MB+ runtime; download a 64-bit build:
+echo        https://sourceforge.net/projects/mpv-player-windows/files/libmpv/
+echo        Put it at libs\mpv\libmpv-2.dll and run build.bat again.
 echo.
 pause
 exit /b 1

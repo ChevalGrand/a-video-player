@@ -8,7 +8,12 @@
 
 - Windows 10+
 - Python 3.11+
-- MPV 动态库（`libs/mpv/libmpv-2.dll` 已预置）
+- MPV 动态库 `libs/mpv/libmpv-2.dll`（**仓库不包含，需自行下载**，见下）
+
+> **下载 libmpv**：从 <https://sourceforge.net/projects/mpv-player-windows/files/libmpv/>
+> （或 <https://github.com/shinchiro/mpv-winbuild-cmake/releases>）下载 64 位
+> `libmpv-2.dll`，放到 `libs/mpv/libmpv-2.dll`。缺这个文件时播放器会提示无法加载
+> libmpv，`build.bat` 也会在第一步直接报错并给出下载地址。
 
 ### 安装
 
