@@ -467,6 +467,7 @@ class PlaylistView(QWidget):
     set_video_shortcut_requested = pyqtSignal(int, str)  # 行索引, 文件路径
     clear_video_shortcut_requested = pyqtSignal(str)  # 文件路径
     group_move_requested = pyqtSignal(int, str)  # 行索引, 目标组名（""=移出组）
+    replace_requested = pyqtSignal(int)  # 行索引（替换为另一个视频文件）
 
     SUPPORTED_EXTENSIONS = {
         ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm",
@@ -775,6 +776,13 @@ class PlaylistView(QWidget):
             action_set.triggered.connect(lambda: self.set_video_shortcut_requested.emit(row, file_path))
             menu.addAction(action_set)
 
+
+        # 替换视频（保留组与快捷键；新旧时长相同则继承书签）
+        menu.addSeparator()
+        action_replace = QAction("替换视频…", self)
+        action_replace.triggered.connect(
+            lambda: self.replace_requested.emit(row))
+        menu.addAction(action_replace)
         menu.exec(self._list_widget.mapToGlobal(pos))
 
     def _prompt_group_move(self, row: int):

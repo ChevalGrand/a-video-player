@@ -88,6 +88,24 @@ class PlaylistManager:
             ))
         return result
     
+    def replace_item(self, index: int, new_file_path: str,
+                     keep_bookmarks: bool = False) -> bool:
+        """替换条目指向的文件（保留组与快捷键，立即保存播放列表）
+
+        书签是否保留由调用方判断（新旧视频时长相同才继承）。
+        """
+        result = self._model.replace_item(index, new_file_path,
+                                          keep_bookmarks=keep_bookmarks)
+        if not result:
+            return False
+        self._event_bus.emit(Event(
+            type=EventType.PLAYLIST_CHANGED,
+            data={"action": "replace", "index": index, "path": new_file_path},
+            source="playlist_manager"
+        ))
+        self.save()
+        return True
+
     def clear(self):
         """清空播放列表"""
         self._model.clear()

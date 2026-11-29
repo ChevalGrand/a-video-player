@@ -8,34 +8,11 @@ from core.logger import get_logger
 
 _log = get_logger("player")
 
-# 设置 MPV DLL 路径（必须在 import mpv 之前）
-def _setup_mpv_path():
-    """设置 MPV DLL 搜索路径，返回找到的目录或 None
-    
-    搜索顺序：
-    - frozen: exe 同目录 libmpv-2.dll → exe/libs/mpv/
-    - 开发: 项目根/libs/mpv/
-    找到后前置到 PATH（python-mpv 依赖 PATH 找 DLL）。
-    """
-    candidates = []
-    if getattr(sys, 'frozen', False):
-        base_dir = os.path.dirname(sys.executable)
-        candidates.append(base_dir)                       # exe 同目录（libmpv-2.dll）
-        candidates.append(os.path.join(base_dir, 'libs', 'mpv'))
-    else:
-        project_root = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), '..', '..')
-        candidates.append(os.path.join(project_root, 'libs', 'mpv'))
-    
-    for path in candidates:
-        if os.path.exists(path):
-            os.environ['PATH'] = path + os.pathsep + os.environ.get('PATH', '')
-            _log.debug("MPV path added: %s", path)
-            return path
-    return None
+# 设置 MPV DLL 路径（必须在 import mpv 之前；实现放在 mpv_dll，供探针模块共用
+# 而不必连带导入 PyQt6）
+from core.player.mpv_dll import setup_mpv_path
 
-# 初始化时设置 MPV 路径
-_mpv_path = _setup_mpv_path()
+_mpv_path = setup_mpv_path()
 
 import mpv
 from PyQt6.QtCore import QObject, pyqtSignal

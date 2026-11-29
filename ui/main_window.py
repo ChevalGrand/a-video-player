@@ -18,6 +18,8 @@ from core.player.mpv_osd_renderer import MPVOSDRenderer
 from core.config import get_config
 from core.playlist import get_playlist_manager
 from core.bookmark_manager import get_bookmark_manager
+from core.media_probe import durations_match, probe_duration, shutdown_probe
+from core.bookmark_manager import get_bookmark_manager
 from plugins import PluginManager, PlayerAPI
 
 from ui.widgets.video_widget import VideoWidget
@@ -786,6 +788,8 @@ class MainWindow(QMainWindow):
         self._playlist_view.set_video_shortcut_requested.connect(self._on_set_video_shortcut)
         self._playlist_view.clear_video_shortcut_requested.connect(self._on_clear_video_shortcut)
         self._playlist_view.group_move_requested.connect(self._on_move_to_group)
+        self._playlist_view.replace_requested.connect(self._on_replace_video)
+        self._playlist_view.group_move_requested.connect(self._on_move_to_group)
         
         # 视频控件
         self._video_widget.double_clicked.connect(self._toggle_fullscreen)
@@ -1108,6 +1112,91 @@ class MainWindow(QMainWindow):
         # 同步清除内嵌
         self._write_embedded_shortcut(file_path, "")
         self._sync_video_shortcuts_to_playlist()
+
+    def _on_replace_video(self, row_index: int):
+        """把选中条目的文件替换为另一个视频
+
+        继承：组、视频快捷键（config 里的映射同步改指新文件）；
+        书签：新旧视频时长相同（容差 1s）才继承，否则清空并二次确认。
+        """
+        items = self._playlist_manager.get_items()
+        if not (0 <= row_index < len(items)):
+            return
+        old_item = items[row_index]
+        old_path = old_item.file_path
+
+        new_path, _ = QFileDialog.getOpenFileName(
+            self, "替换视频", os.path.dirname(old_path) or "",
+            "媒体文件 (*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.webm *.m4v *.ts "
+            "*.mts *.m2ts *.vob *.ogv *.3gp *.mp3 *.wav *.flac *.aac *.ogg "
+            "*.wma *.m4a);;所有文件 (*)"
+        )
+        if not new_path:
+            return
+        if os.path.normcase(os.path.normpath(new_path)) == \
+                os.path.normcase(os.path.normpath(old_path)):
+            self.statusBar().showMessage("新旧文件相同，未做替换", 3000)
+            return
+        duplicate = self._playlist_manager.find_by_path(new_path)
+        if duplicate >= 0 and duplicate != row_index:
+            QMessageBox.warning(self, "替换视频",
+                                "该文件已在播放列表中，请先移除原有条目。")
+            return
+
+        old_bookmarks = list(old_item.bookmarks or [])
+        keep_bookmarks = False
+        note = ""
+        if old_bookmarks:
+            old_duration = probe_duration(old_path)
+            new_duration = probe_duration(new_path)
+            if durations_match(old_duration, new_duration):
+                keep_bookmarks = True
+                note = f"，{len(old_bookmarks)} 个书签已继承"
+            else:
+                answer = QMessageBox.question(
+                    self, "替换视频",
+                    f"时长不同（原 {self._format_duration_text(old_duration)} → "
+                    f"新 {self._format_duration_text(new_duration)}），"
+                    f"该条目的 {len(old_bookmarks)} 个书签不会继承。\n\n仍要替换吗？",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                if answer != QMessageBox.StandardButton.Yes:
+                    return
+
+        if not self._playlist_manager.replace_item(
+                row_index, new_path, keep_bookmarks=keep_bookmarks):
+            QMessageBox.warning(self, "替换视频", "替换失败，详见日志。")
+            return
+
+        self._remap_video_shortcut(old_path, new_path)
+        self._playlist_view.refresh()
+        self.statusBar().showMessage(
+            f"已替换为: {os.path.basename(new_path)}{note}", 4000)
+
+        # 替换的就是正在播放的条目：切到新文件，避免「列表指向 A 却在放 B」
+        if row_index == self._playlist_manager.current_index and \
+                self._player.get_duration() > 0:
+            self._play_at_index(row_index)
+
+    def _remap_video_shortcut(self, old_path: str, new_path: str):
+        """条目路径变化后，把指向旧路径的视频快捷键改指新路径并落盘"""
+        old_norm = os.path.normcase(os.path.normpath(old_path))
+        changed = False
+        for name, path in list(self._video_shortcuts.items()):
+            if os.path.normcase(os.path.normpath(path)) == old_norm:
+                self._video_shortcuts[name] = new_path
+                changed = True
+        if changed:
+            self._config.set("video_shortcuts", self._video_shortcuts)
+            self._config.save()
+        self._sync_video_shortcuts_to_playlist()
+
+    def _format_duration_text(self, seconds) -> str:
+        """秒 → mm:ss / HH:MM:SS（未知时长显示「未知」）"""
+        if not seconds:
+            return "未知"
+        return self._format_time(int(round(seconds * 1000)))
 
     def _write_embedded_shortcut(self, file_path: str, shortcut: str):
         """把视频快捷键写入播放列表条目内嵌并保存（条目不存在或未变化则跳过）"""
@@ -2290,6 +2379,12 @@ class MainWindow(QMainWindow):
         """关闭事件"""
         # 停止定时器，避免关闭后访问已销毁的子部件
         self._hide_control_timer.stop()
+
+        # 释放时长探测实例（独立 mpv 句柄）
+        try:
+            shutdown_probe()
+        except Exception:
+            pass
         self._mouse_check_timer.stop()
         
         # 退订事件总线，避免单例 EventBus 持有已销毁对象的引用

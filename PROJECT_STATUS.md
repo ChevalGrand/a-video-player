@@ -285,6 +285,34 @@ python main.py
 
 可调常量：`_EDGE_PX` / `_MAX_STEP_PX` / `_SCROLL_TICK_MS` / `_DRAG_ACCENT`；虚影抬升量在 `_paint_ghost()`。
 
+### Phase 13: 播放列表「替换视频」✅
+
+右键条目 → **替换视频…**：选一个新视频替换该条目的文件，**组与视频快捷键跟着条目走**
+（`video_shortcuts` 里指向旧文件的映射同步改指新文件），不用先删再添加。
+
+| 行为 | 说明 |
+|------|------|
+| 继承 | 组、视频快捷键（`config.video_shortcuts` 同步重映射）、行位置、当前播放标记 |
+| 重置 | 标题改新文件名、时长、`audio_track` / `subtitle_track`（旧文件的轨道 id 无意义） |
+| 书签 | **新旧时长相同时继承**；不同则弹窗说明「N 个书签不会继承」再让用户确认 |
+| 重复 | 目标文件已在列表里 → 警告并中止（避免两条指向同一文件） |
+| 正在播放的条目 | 替换后自动切到新文件，避免「列表指向 A 却在放 B」 |
+
+时长探测走独立 libmpv 实例（`core/media_probe.py`）：`vo=null`、`ao=null`、`pause=True`
+只解析容器头，不打扰正在播放的播放器。实测开销：
+
+| 场景 | 耗时 |
+|------|------|
+| 探针实例创建（进程内只建一次） | ~5 ms |
+| 单文件探测（首次） | 40–150 ms |
+| 之后探测同一/其它文件 | 6–20 ms |
+
+只有「旧条目确实带书签」时才探测（要比较时长才决定是否继承），普通替换零额外开销；
+因此直接同步在 UI 线程做，不需要后台线程或时长缓存。
+
+验收：`tests/test_playlist_replace.py`（8 条：模型层保留/重置、容差判定、子进程真实探测）；
+另用桩对象跑过 5 个交互场景（继承 / 时长不同 / 取消 / 重复 / 选到自身）。
+
 ### 内置插件 (6个)
 
 | 插件 | 功能 | OSD |
@@ -312,11 +340,13 @@ video_player_pro/
 │
 ├── core/
 │   ├── logger.py               # 日志系统
+│   ├── media_probe.py          # 时长探测（独立 libmpv 实例，替换视频用）
 │   ├── bookmark_manager.py     # 书签 CRUD + 持久化
 │   ├── player/
 │   │   ├── mpv_player.py       # MPV 封装 (562行)
 │   │   ├── mpv_osd_renderer.py # ASS OSD 渲染器
 │   │   ├── osd_geometry.py     # OSD 几何（锚点/字号换算，纯函数、无 Qt 依赖）
+│   │   ├── mpv_dll.py          # libmpv DLL 路径设置（不导入 Qt，探针复用）
 │   │   └── playback_state.py   # PlaybackState + MediaInfo
 │   ├── playlist/
 │   │   ├── playlist_manager.py # 管理器 (单例)

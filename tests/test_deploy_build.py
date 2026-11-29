@@ -115,15 +115,25 @@ def test_prune_backups_keeps_newest(tmp_path):
 
 # --------------------------------------------------------------------------- #
 # 真实 robocopy 端到端
-# --------------------------------------------------------------------------- #
+#: robocopy 默认按「大小 + 修改时间（2s 容差）」判重，测试数据必须让新旧文件大小/时间
+#: 都不同，否则会被判成「未变化」而跳过（真实构建不会出现这种情况）
+_STAGING_TS = 2_000_000_000.0   # 2033：新构建产物
+_INSTALL_TS = 1_600_000_000.0   # 2020：旧安装
+
+
+def _write(path: Path, text: str, mtime: float) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    os.utime(path, (mtime, mtime))
+
 
 def _make_staging(root: Path) -> Path:
     staging = root / "build_out" / "main.dist"
     (staging / "PyQt6").mkdir(parents=True)
-    (staging / "main.exe").write_text("new-exe", encoding="utf-8")
-    (staging / "qt6core.dll").write_text("new-dll", encoding="utf-8")
-    (staging / "PyQt6" / "Qt6Core.dll").write_text("new-qt", encoding="utf-8")
-    (staging / "config.toml").write_text("repo-default", encoding="utf-8")
+    _write(staging / "main.exe", "new-exe-payload", _STAGING_TS)
+    _write(staging / "qt6core.dll", "new-dll-payload", _STAGING_TS)
+    _write(staging / "PyQt6" / "Qt6Core.dll", "new-qt", _STAGING_TS)
+    _write(staging / "config.toml", "repo-default", _STAGING_TS)
     return staging
 
 
@@ -131,16 +141,16 @@ def _make_install(root: Path) -> Path:
     target = root / "dist" / "main.dist"
     (target / "data" / "thumbnails").mkdir(parents=True)
     (target / "screenshots").mkdir(parents=True)
-    (target / "data" / "playlist.json").write_text('{"items": 3}', encoding="utf-8")
+    _write(target / "data" / "playlist.json", '{"items": 3}', _INSTALL_TS)
     (target / "data" / "bookmarks").mkdir()
-    (target / "data" / "bookmarks" / "b1.json").write_text('{"t": 12}', encoding="utf-8")
-    (target / "data" / "thumbnails" / "01.jpg").write_text("img", encoding="utf-8")
-    (target / "screenshots" / "shot.png").write_text("png", encoding="utf-8")
-    (target / "main.exe").write_text("old-exe", encoding="utf-8")
-    (target / "qt6core.dll").write_text("old-dll", encoding="utf-8")
-    (target / "old_only.dll").write_text("stale", encoding="utf-8")
-    (target / "config.toml").write_text("user-settings", encoding="utf-8")
-    (target / "player.log").write_text("runtime log", encoding="utf-8")
+    _write(target / "data" / "bookmarks" / "b1.json", '{"t": 12}', _INSTALL_TS)
+    _write(target / "data" / "thumbnails" / "01.jpg", "img", _INSTALL_TS)
+    _write(target / "screenshots" / "shot.png", "png", _INSTALL_TS)
+    _write(target / "main.exe", "old-exe", _INSTALL_TS)
+    _write(target / "qt6core.dll", "old-dll", _INSTALL_TS)
+    _write(target / "old_only.dll", "stale", _INSTALL_TS)
+    _write(target / "config.toml", "user-settings", _INSTALL_TS)
+    _write(target / "player.log", "runtime log", _INSTALL_TS)
     return target
 
 
@@ -154,8 +164,8 @@ def test_deploy_preserves_user_data(tmp_path):
     assert code == 0
 
     # 程序文件更新了，旧程序文件被清掉
-    assert (target / "main.exe").read_text(encoding="utf-8") == "new-exe"
-    assert (target / "qt6core.dll").read_text(encoding="utf-8") == "new-dll"
+    assert (target / "main.exe").read_text(encoding="utf-8") == "new-exe-payload"
+    assert (target / "qt6core.dll").read_text(encoding="utf-8") == "new-dll-payload"
     assert (target / "PyQt6" / "Qt6Core.dll").is_file()
     assert not (target / "old_only.dll").exists()
 

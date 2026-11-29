@@ -108,6 +108,26 @@ class PlaylistModel:
             return True
         return False
     
+    def replace_item(self, index: int, new_file_path: str,
+                     keep_bookmarks: bool = False) -> bool:
+        """把条目指向的文件换成 new_file_path
+
+        保留：组、视频快捷键、当前播放标记（条目本身不动，只换指向）；
+        重置：标题（改为新文件名）、时长、轨道偏好（新文件的轨道 id 没有意义）；
+        书签：keep_bookmarks=True 才保留，由调用方按「新旧时长是否相同」决定。
+        """
+        if not (0 <= index < len(self._items)):
+            return False
+        item = self._items[index]
+        item.file_path = new_file_path
+        item.title = os.path.basename(new_file_path) or new_file_path
+        item.duration = 0
+        item.audio_track = 0
+        item.subtitle_track = 0
+        if not keep_bookmarks:
+            item.bookmarks = []
+        return True
+
     def clear(self):
         """清空播放列表"""
         self._items.clear()
