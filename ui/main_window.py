@@ -175,6 +175,14 @@ class PlayerAPIImpl(PlayerAPI):
     
     def play_at(self, index: int) -> None:
         self._window._play_at_index(index)
+
+    def get_playlist_items(self) -> list[dict]:
+        """获取播放列表条目快照（含 index/title/group/is_current）"""
+        return self._playlist_manager.get_items_view()
+
+    def set_playback_order_provider(self, direction: str, callback=None) -> None:
+        """注册/撤销自定义播放顺序提供者（callback=None 表示撤销该方向）"""
+        self._playlist_manager.set_playback_order_provider(direction, callback)
     
     def subscribe(self, event_type: EventType, handler, priority: int = 0) -> None:
         self._event_bus.subscribe(event_type, handler, priority)

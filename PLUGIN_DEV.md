@@ -202,9 +202,15 @@ api.get_plugin_config("my_name") -> dict # 读取插件专属配置
 
 ```python
 api.get_playlist() -> list[str]         # 获取播放列表（文件路径列表）
+api.get_playlist_items() -> list[dict]  # 条目快照（含 group/shortcut/is_current），按组编排用这个
 api.add_to_playlist(file_path)          # 添加到播放列表
 api.remove_from_playlist(index)         # 从播放列表移除
 api.play_at(index)                      # 播放指定索引的媒体
+
+# 接管「下一集/上一集」的顺序（自定义播放控制插件就是这么做的）
+api.set_playback_order_provider("next", callback)      # callback(current_index, items) -> int | None
+api.set_playback_order_provider("previous", callback)
+api.set_playback_order_provider("next", None)          # 撤销（务必在 on_unload 里调用）
 ```
 
 ---
@@ -587,6 +593,14 @@ OSD_STYLE_CHANGED   # OSD 样式（字体/字号缩放/颜色/粗体/位置）�
 ---
 
 ## API 变更记录
+### 2026-11-30 播放顺序钩子（自定义播放控制 M1）
+
+| 新增 / 变更 | 说明 |
+|------|------|
+| `get_playlist_items()` | 播放列表条目快照：`index` / `path` / `title` / `group` / `shortcut` / `duration` / `is_current`（书签是拷贝，插件改它不会污染列表） |
+| `set_playback_order_provider(direction, callback)` | 接管「下一集/上一集」的顺序。`direction` = `"next"` / `"previous"`；`callback(current_index, items) -> int \| None`，返回 `None` / 越界 / 抛异常一律回落内置循环与随机。传 `None` 撤销该方向 |
+| `PlaylistManager.set_playback_order_provider()` 等 | 核心实现；手动「下一集/上一集」与自动续播都走 `get_next_index()`，所以口径一致 |
+| 约定 | 插件必须在 `on_unload()` 里撤销 provider，否则卸载后钩子悬空（会继续被调用） |
 
 ### 阶段 C：OSD 样式实时刷新（`OSD_STYLE_CHANGED`）
 

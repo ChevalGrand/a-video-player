@@ -5,7 +5,7 @@ import os
 import threading
 import logging
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from eventbus import EventBus, Event, EventType
 from core.playlist.playlist_model import PlaylistModel, PlaylistItem
@@ -36,6 +36,8 @@ class PlaylistManager:
         self._model = PlaylistModel()
         self._config = get_config()
         self._current_path: Optional[str] = None  # 最近一次 load/save 的列表路径
+        # 自定义播放顺序提供者：direction -> callback（插件钩子）
+        self._order_providers: dict[str, Callable] = {}
     
     @property
     def model(self) -> PlaylistModel:
@@ -127,7 +129,15 @@ class PlaylistManager:
         return result
     
     def get_next_index(self) -> int:
-        """获取下一个播放索引"""
+        """获取下一个播放索引
+
+        若插件注册了自定义播放顺序提供者
+        （``set_playback_order_provider("next", cb)``），优先采用它的返回值；
+        返回 None / 越界 / 抛异常时回落到内置的循环模式与随机逻辑。
+        """
+        provided = self._provided_index("next")
+        if provided is not None:
+            return provided
         loop_mode = self._config.get("playlist.loop_mode", "none")
         shuffle = self._config.get("playlist.shuffle", False)
         group_name = ""
@@ -135,11 +145,72 @@ class PlaylistManager:
             current = self._model.current_item
             group_name = current.group if current else ""
         return self._model.get_next_index(loop_mode, shuffle, group_name)
-    
+
     def get_previous_index(self) -> int:
-        """获取上一个播放索引"""
+        """获取上一个播放索引（同样优先走自定义播放顺序提供者）"""
+        provided = self._provided_index("previous")
+        if provided is not None:
+            return provided
         loop_mode = self._config.get("playlist.loop_mode", "none")
         return self._model.get_previous_index(loop_mode)
+
+    # === 自定义播放顺序（插件钩子，见 PLUGIN_DEV.md） ===
+
+    def set_playback_order_provider(self, direction: str, callback) -> None:
+        """注册自定义播放顺序提供者（插件用）
+
+        Args:
+            direction: ``"next"`` 或 ``"previous"``
+            callback: ``(current_index: int, items: list[dict]) -> int | None``
+                ``items`` 是 :meth:`get_items_view` 的快照；返回 ``None`` 表示
+                「这次交回内置顺序」，返回越界索引同样回落。
+
+        插件应在 ``on_load`` 里注册、``on_unload`` 里
+        ``clear_playback_order_provider()``，避免卸载后钩子悬空。
+        """
+        if direction not in ("next", "previous"):
+            raise ValueError(f"unknown direction: {direction!r}")
+        if callback is None:
+            self._order_providers.pop(direction, None)
+        else:
+            self._order_providers[direction] = callback
+
+    def clear_playback_order_provider(self, direction: str | None = None) -> None:
+        """撤销自定义播放顺序提供者（``direction=None`` 表示全部撤销）"""
+        if direction is None:
+            self._order_providers.clear()
+        else:
+            self._order_providers.pop(direction, None)
+
+    def has_playback_order_provider(self, direction: str = "next") -> bool:
+        """该方向是否已被插件接管"""
+        return direction in self._order_providers
+
+    def _provided_index(self, direction: str) -> int | None:
+        """询问提供者该播哪个索引；异常/无效返回值一律当作「没接管」"""
+        provider = self._order_providers.get(direction)
+        if provider is None:
+            return None
+        try:
+            index = provider(self._model.current_index, self.get_items_view())
+        except Exception as e:
+            _log.exception("playback order provider failed (%s): %s", direction, e)
+            return None
+        if isinstance(index, int) and not isinstance(index, bool) \
+                and 0 <= index < self._model.length:
+            return index
+        return None
+
+    def get_items_view(self) -> list[dict]:
+        """播放列表只读快照（含 index/group/is_current），供插件使用"""
+        view = []
+        for index, item in enumerate(self._model.items):
+            entry = self._serialize_item(item)
+            entry["bookmarks"] = [dict(b) for b in (item.bookmarks or [])]
+            entry["index"] = index
+            entry["is_current"] = item.is_current
+            view.append(entry)
+        return view
     
     def set_current(self, index: int):
         """设置当前播放索引"""

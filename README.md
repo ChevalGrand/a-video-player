@@ -134,6 +134,7 @@ OSD 位置默认以视频区（mpv 窗口，含黑边）为基准、用"离对�
 | `subtitle_loader` | 自动查找并加载外部字幕 |
 | `osd_test` | OSD 样式测试 |
 | `segment_player` | 视频片段管理（支持片段播放、快捷键） |
+| `custom_playback` | 自定义播放控制（按组编排顺序与循环，预设存 `data/custom_playback/presets.json`） |
 
 管理入口：`插件 → 插件管理`
 

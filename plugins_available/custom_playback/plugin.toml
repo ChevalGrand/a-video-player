@@ -1,0 +1,7 @@
+name = "custom_playback"
+version = "0.1.0"
+author = "VideoPlayerPro"
+description = "自定义播放控制 - 按组编排播放顺序与循环（预设存 data/custom_playback/presets.json）"
+website = ""
+min_player_version = "1.0.0"
+dependencies = []

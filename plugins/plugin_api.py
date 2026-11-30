@@ -224,6 +224,33 @@ class PlayerAPI(ABC):
         """播放指定索引的媒体"""
         ...
     
+    @abstractmethod
+    def get_playlist_items(self) -> list[dict]:
+        """获取播放列表条目快照
+
+        Returns:
+            list[dict]: 每条包含 ``index`` / ``path`` / ``title`` / ``group``（可能为空串）
+                / ``duration`` / ``is_current`` 等字段
+        """
+        ...
+
+    @abstractmethod
+    def set_playback_order_provider(self, direction: str, callback=None) -> None:
+        """注册自定义播放顺序提供者（决定「下一集/上一集」播哪个）
+
+        核心在 ``PlaylistManager.get_next_index()`` / ``get_previous_index()`` 里
+        优先询问提供者，因此自动续播与手动「下一集/上一集」都走同一套顺序。
+
+        Args:
+            direction: ``"next"`` 或 ``"previous"``
+            callback: ``(current_index: int, items: list[dict]) -> int | None``；
+                ``items`` 来自 :meth:`get_playlist_items`；返回 ``None`` 表示
+                「这次交回内置的循环/随机逻辑」。传 ``None`` 表示撤销该方向。
+
+        约定：插件必须在 ``on_unload()`` 里撤销，避免卸载后钩子悬空。
+        """
+        ...
+
     # === 事件订阅 ===
     
     @abstractmethod

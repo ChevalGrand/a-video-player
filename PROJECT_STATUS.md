@@ -313,7 +313,41 @@ python main.py
 验收：`tests/test_playlist_replace.py`（8 条：模型层保留/重置、容差判定、子进程真实探测）；
 另用桩对象跑过 5 个交互场景（继承 / 时长不同 / 取消 / 重复 / 选到自身）。
 
-### 内置插件 (6个)
+### Phase 14: 自定义播放控制插件（M1）✅
+
+播放列表原生只有「无 / 单曲 / 全部 / 组内」四种循环，做不到「A 组循环 2 遍 → B 组 1 遍」
+这类段间轮转。M1 落地「核心钩子 + 预设引擎 + 插件骨架」，预设手工编辑 JSON 即可生效。
+
+**核心侧（通用，不含业务逻辑）**
+
+| 改动 | 位置 | 说明 |
+|------|------|------|
+| 播放顺序钩子 | `PlaylistManager.set_playback_order_provider("next"/"previous", cb)` | `get_next_index()` / `get_previous_index()` 先问 provider；返回 `None` / 越界 / 抛异常一律回落内置逻辑 |
+| 列表快照 | `PlayerAPI.get_playlist_items()` | `index/path/title/group/shortcut/duration/is_current`（书签为拷贝） |
+
+`_on_next` / `_on_previous` / 自动续播都经过 `get_next_index()`，所以**手动下一集与自动续播
+同一套顺序**；这也是没采用「插件 `cancel()` 掉 `MEDIA_ENDED` 再自己 `play_at()`」方案的原因
+——那条路只能管自动续播，且会吞掉其它插件对 `MEDIA_ENDED` 的处理。
+
+**插件侧（`plugins_available/custom_playback/`，单文件）**
+
+| 能力 | 实现 |
+|------|------|
+| 预设结构 | 有序步骤：`source`（group / playlist / paths）+ `order`（as_listed / shuffle）+ `repeat`（遍数）+ `advance`（next_step / stop），预设级 `wrap`（loop_preset / stop） |
+| 顺序解析 | 每次调用按**当前**列表快照重算，增删/重排/替换视频都不留坏索引；缺失组自动跳过 |
+| 随机 | 以 (预设名, 步骤 id, 遍号) 为随机种子 → 同一遍顺序稳定，next/previous 对得上且无需存顺序 |
+| 游标 | `{"step","pass","pos"}` 普通 dict；同一首出现在多遍时靠它区分第几遍 |
+| 对齐 | 游标与当前条目不符（手动双击/换列表）→ 重新对齐；条目不在预设范围则回落内置 |
+| 预设存储 | `data/custom_playback/presets.json`（原子写，首次运行写入一份**带示例的骨架**）；激活的预设名存 `plugins.config.custom_playback.active` |
+| 入口 | 菜单 `播放 → 自定义播放`：预设列表（单选勾选）/ 关闭预设 / 重新加载预设文件 |
+
+M1 未做（后续阶段）：单曲重复次数、逐条自定义顺序、上一集历史栈、预设编辑 GUI（M3）、
+OSD 常显指示。
+
+验收：`tests/test_custom_playback.py` 19 条（引擎 / 存储 / 插件行为）+
+`tests/test_playlist_order_provider.py` 19 条（钩子优先级、回落、快照）；pytest 119 passed。
+
+### 内置插件 (7个)
 
 | 插件 | 功能 | OSD |
 |------|------|:---:|
@@ -323,6 +357,7 @@ python main.py
 | `screenshot` | F12 截图保存 | — |
 | `subtitle_loader` | 自动查找外部字幕 | — |
 | `osd_test` | OSD 样式测试套件 | ASS |
+| `custom_playback` | 按组编排播放顺序与循环（预设，M1） | — |
 
 ---
 
@@ -388,7 +423,7 @@ video_player_pro/
 │       ├── theme.py            # 暗色 + 亮色 QSS + Palette 调色板
 │       └── icons.py            # 内联 SVG 图标（主题着色 + LRU 缓存）
 │
-├── plugins_available/          # 6 个内置插件
+├── plugins_available/          # 7 个内置插件
 ├── tools/                      # 基线与交互检查（ui_baseline / baseline_compare / settings_layout_check / osd_style_event_check / playlist_drag_check / BASELINE.md）
 ├── tests/                      # pytest 单测（OSD 几何 / 图标 / UI emoji 闸门 / 配置 / 插件启用策略）
 ├── libs/mpv/libmpv-2.dll       # MPV 动态库
